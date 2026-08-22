@@ -82,13 +82,25 @@ presets:
       review: .pi/presets/ds-v4-flash-creative-0.2/review.md
 ```
 
-The active operation chooses which assets are loaded: `draft` uses `system`, `append`, and
-`prose`; `spec` uses `spec`; `validate`, `accept`, and `commit` load none of these prose assets;
-and `review` uses `system`, `prose`, and `review`.
+When present, `system` replaces Pi's default/custom base prompt and `append` follows it for every
+active writer operation. Pi-managed `AGENTS.md`, skills, append-system text, and working-directory
+context are then restored around that replacement. Global `style.rules` apply to every draft and
+review. The active operation chooses the remaining preset assets: `draft` adds `prose`, `spec` uses
+`spec`, validation/acceptance/commit add no supplemental prose asset, and `review` adds `prose` plus
+`review`.
+
+The system prompt contains only stable loadout and Pi-managed instructions. Beat contracts,
+manuscript excerpts, lore, continuity, operation instructions, and prose rules are sent as a hidden
+per-turn context message, so changing story state does not invalidate the provider's system-prompt
+cache.
+
+As with Pi's own custom system prompt, replacement intentionally removes Pi's default
+coding-assistant persona and built-in behavioral/tool guidance. The tools themselves remain
+available; put any required tool-use guidance in the replacement file.
 
 Loadouts can bind tuned prompt sets to particular models, genres, languages, voices, audiences, or
-review workflows. Switching a preset changes only the extension's operation-specific writing brief;
-you do not need to replace Pi's `SYSTEM.md` or repurpose `AGENTS.md` as a prose-style switch.
+review workflows. Switching a preset can replace the effective system prompt without rewriting the
+project's physical `SYSTEM.md` or repurposing `AGENTS.md` as a prose-style switch.
 
 Activate it from Pi:
 
@@ -150,11 +162,12 @@ review prompts receive only recent and entity-relevant entries under `continuity
 the full manuscript and full timeline are never injected automatically.
 
 `/writer context` and the read-only `writer_get_context` tool show bounded source-cited context.
-`/writer prompt` shows the operation-resolved writer brief and its manifest. `writer_get_timeline`
-performs bounded long-range entity or plot-thread retrieval, while `/writer timeline audit` reports
-missing, stale, duplicate, and uncertain entries. Run `/writer preset` for the interactive picker or
-`/writer preset <name>` for direct activation; `list` and `clear` remain explicit actions. The active
-preset is always visible in Pi's writer widget.
+`/writer prompt` shows the operation-resolved writer brief and its manifest. `/writer debug [USER_INPUT]`
+shows a readable multiline-YAML dry run of the effective system prompt and optional simulated user message
+without invoking the model. `writer_get_timeline` performs bounded long-range entity or plot-thread retrieval, while
+`/writer timeline audit` reports missing, stale, duplicate, and uncertain entries. Run `/writer
+preset` for the interactive picker or `/writer preset <name>` for direct activation; `list` and
+`clear` remain explicit actions. The active preset is always visible in Pi's writer widget.
 
 ![Responsibility map for story-spec, pi-creative-writing, prose contracts, and spicy-writer](docs/assets/integration.svg)
 

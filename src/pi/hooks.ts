@@ -1,14 +1,16 @@
 import path from "node:path";
 import { type ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { compileWriterPrompt } from "../prompt/compiler.js";
 import { resolveOperation } from "../prompt/operation.js";
-import { loadConfig, presetAssets } from "../project/config.js";
+import { assertWriterBriefAvailable, buildWriterTurnPrompt } from "../prompt/turn.js";
+import { loadConfig } from "../project/config.js";
 import { loadSessionState } from "../project/session.js";
 import { loadWorkspace } from "../project/workspace.js";
 import { TimelineBootstrapController } from "../timeline/bootstrap/controller.js";
 import { loadLedger, loadSpec, ledgerPathFor } from "../workflow/spec.js";
 import { refreshWriterStatus } from "./ui.js";
 import { guardWriterMutation } from "./mutation-guard.js";
+
+const writerContextType = "pi-creative-writing-context";
 
 export function writerFailurePrompt(message: string): string {
   return [
@@ -18,6 +20,10 @@ export function writerFailurePrompt(message: string): string {
     "Recommend /writer config or /writer status.",
     "</writer-harness-error>",
   ].join("\n");
+}
+
+function writerContextMessage(content: string) {
+  return { customType: writerContextType, content, display: false } as const;
 }
 
 export function registerWriterHooks(
@@ -44,7 +50,7 @@ export function registerWriterHooks(
     } catch (error) {
       const message = (error as Error).message;
       ctx.ui.setWidget("writer-status", ["Writer · state error"], { placement: "aboveEditor" });
-      return { systemPrompt: `${event.systemPrompt}\n\n${writerFailurePrompt(message)}` };
+      return { message: writerContextMessage(writerFailurePrompt(message)) };
     }
     if (!state.activeSpec) return;
     try {
@@ -61,26 +67,47 @@ export function registerWriterHooks(
         state.mode ?? config.mode,
         ledger.states[ledger.activeBeat],
       );
-      const compiled = await compileWriterPrompt({
+      const turn = await buildWriterTurnPrompt({
         root: ctx.cwd,
         config,
         mode: state.mode ?? config.mode,
+        presetName: state.activePreset,
         spec,
         beatIndex: ledger.activeBeat,
-        basePromptChars: event.systemPrompt.length,
         operation,
-        assetPaths: presetAssets(config, state.activePreset, operation),
-        loadedContextPaths: event.systemPromptOptions.contextFiles?.map((file) => file.path),
+        baseSystemPrompt: event.systemPrompt,
+        systemPromptOptions: event.systemPromptOptions,
       });
-      if (!compiled.text) return;
-      return { systemPrompt: `${event.systemPrompt}\n\n${compiled.text}` };
+      assertWriterBriefAvailable(turn);
+      return {
+        systemPrompt: turn.systemPrompt,
+        message: writerContextMessage(turn.compilation.text),
+      };
     } catch (error) {
       const message = (error as Error).message;
       ctx.ui.setWidget("writer-status", ["Writer · blocked by project error"], {
         placement: "aboveEditor",
       });
-      return { systemPrompt: `${event.systemPrompt}\n\n${writerFailurePrompt(message)}` };
+      return { message: writerContextMessage(writerFailurePrompt(message)) };
     }
+  });
+
+  pi.on("context", async (event) => {
+    let latest = -1;
+    for (let index = event.messages.length - 1; index >= 0; index--) {
+      const message = event.messages[index] as { customType?: string };
+      if (message.customType === writerContextType) {
+        latest = index;
+        break;
+      }
+    }
+    if (latest < 0) return;
+    return {
+      messages: event.messages.filter((message, index) => {
+        const candidate = message as { customType?: string };
+        return candidate.customType !== writerContextType || index === latest;
+      }),
+    };
   });
 
   pi.on("session_start", async (_event, ctx) => {

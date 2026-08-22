@@ -110,12 +110,12 @@ resolves to `~/Obsidian/FooVault/BarProject/Lore`. It never resolves to
 
 ## `style`
 
-`style` is the fallback prompt-asset configuration used when no preset is active.
+`style` contains the fallback base-prompt assets and the global prose-rule list.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `style.system` | `.pi/SYSTEM.md` | Primary writing instruction file. |
-| `style.append_system` | `.pi/APPEND_SYSTEM.md` | Additional writing instruction file. |
+| `style.system` | `.pi/SYSTEM.md` | Replacement base system prompt when no preset is active. |
+| `style.append_system` | `.pi/APPEND_SYSTEM.md` | System instruction appended after that replacement. |
 | `style.rules` | `[]` | Ordered list of project-relative Markdown prose contracts and writing-rule files. |
 
 Yes, `rules` is a YAML list of paths to Markdown files. It is not a list of inline rule strings:
@@ -127,9 +127,11 @@ style:
     - .pi/rules/dialogue.md
 ```
 
-Fallback style files are selected only for `draft` and `review`. When a preset is active, the
-preset's operation-specific assets replace this fallback as a whole; the extension does not append
-legacy style files to preset assets.
+Fallback `system` and `append_system` apply on every active writer operation only when no preset is
+active. `style.rules` are global: they are selected for `draft` and `review` whether or not a preset
+is active. A preset's operation-specific `prose` and `review` assets are appended after those global
+rules. Duplicate paths are included only once. To disable shared rules for one project, set
+`style.rules: []` in its root `writer.override.yaml`.
 
 Unlike optional preset slots, each `style` path is required to be a non-empty project-relative
 string, and each `style.rules` entry must be non-empty. If you do not want a fallback rule file, use
@@ -177,14 +179,16 @@ objects, organizations, or plot threads.
 
 | Key | Default | Purpose |
 |---|---:|---|
-| `prompt.max_total_chars` | `40000` | Ceiling for the complete Pi base prompt plus the injected writer brief. |
-| `prompt.max_injected_chars` | `12000` | Ceiling for the writer brief alone. |
+| `prompt.max_total_chars` | `40000` | Ceiling for the effective system prompt plus the dynamic writer context message. |
+| `prompt.max_injected_chars` | `12000` | Ceiling for the dynamic writer context message alone. |
 | `prompt.max_rule_chars` | `6000` | Ceiling for selected prompt-asset contents within that brief. |
 
-The available injection budget is the smaller of `max_injected_chars` and the space left under
+The available context-message budget is the smaller of `max_injected_chars` and the space left under
 `max_total_chars` after Pi's existing prompt. Sources are truncated to fit and listed in the prompt
-manifest. These are deterministic character budgets; the displayed token count is only an
-estimate.
+manifest. If the effective system prompt leaves no room at all, the extension blocks the model turn
+instead of silently omitting the writer harness and prose rules. `/writer prompt` and `/writer
+debug` show the base, available, and injected character counts. These are deterministic character
+budgets; the displayed token count is only an estimate.
 
 ## `profiles`
 
@@ -211,9 +215,9 @@ runtime replacement for omitting a preset slot or clearing `style.rules`.
 ## `presets`
 
 A preset is a named loadout containing an optional Pi model ID and zero or more instruction assets.
-It lets the writing harness change model-facing instructions as one coherent unit without replacing
+It lets the writing harness change model-facing instructions as one coherent unit without editing
 Pi's project-wide `SYSTEM.md`, editing `AGENTS.md`, or manually shuffling prompt files between
-sessions.
+sessions. A configured preset `system` is nevertheless a real per-turn base-prompt replacement.
 
 ### What loadouts can express
 
@@ -227,8 +231,8 @@ sessions.
 | Model evaluation | Compare models with their own tuned prompt sets while keeping the same sealed spec, lore, manuscript, and ledger. |
 | Shared defaults with local variation | Inherit a common loadout from a symlinked `.pi/`, then replace only the model or affected assets in `writer.override.yaml`. |
 
-The result is scoped flexibility: Pi still owns its base prompt and `AGENTS.md`, while the extension
-selects only the writing instructions required for the current operation and active loadout.
+The result is scoped flexibility: the loadout may own the effective base prompt, while Pi continues
+to supply `AGENTS.md`, loaded skills, append-system configuration, and the working directory.
 
 ### Example loadout
 
@@ -250,19 +254,32 @@ unauthenticated. A missing, `null`, or blank model leaves Pi's current model unc
 
 ### Asset slots by operation
 
-| Operation | Selected slots |
+| Operation | Base slots | Supplemental slots |
 |---|---|
-| `spec` | `spec` |
-| `draft` | `system`, `append`, `prose` |
-| `validate` | none |
-| `accept` | none |
-| `commit` | none |
-| `review` | `system`, `prose`, `review` |
+| `spec` | `system`, `append` | `spec` |
+| `draft` | `system`, `append` | global `style.rules`, then `prose` |
+| `validate` | `system`, `append` | none |
+| `accept` | `system`, `append` | none |
+| `commit` | `system`, `append` | none |
+| `review` | `system`, `append` | global `style.rules`, then `prose`, `review` |
 
-Asset order is the order shown in the table. Omitted, `null`, or blank slots are skipped. Every
-non-empty asset path must be project-relative and remain inside the project. The accepted `lore`
-asset slot is currently not selected by any operation; linked canon comes from `paths.lore` under
-profile control instead.
+When `system` is present, its contents replace Pi's existing base prompt for that turn. The
+extension then adds Pi's append-system text, the loadout's `append`, project context files such as
+`AGENTS.md`, loaded skills, and the current working directory. The bounded writer brief is sent as a
+separate hidden context message rather than appended to the system prompt. If a preset omits
+`system`, Pi's existing system prompt remains in place; an `append` asset can still be added.
+Duplicate append text is suppressed.
+
+This has the same consequence as Pi's own custom system-prompt feature: the replacement does not
+retain Pi's default coding-assistant persona, built-in tool descriptions, or default behavioral
+guidelines. Tools remain registered and callable, but a replacement intended to guide tool use must
+state that guidance itself. Project context, skills, append-system text, and the working directory
+are retained because Pi normally attaches those after a custom prompt too.
+
+Supplemental asset order is the order shown in the table. Omitted, `null`, or blank slots are
+skipped. Every non-empty asset path must be project-relative and remain inside the project. The
+accepted `lore` asset slot is currently not selected by any operation; linked canon comes from
+`paths.lore` under profile control instead.
 
 ## `spec`
 

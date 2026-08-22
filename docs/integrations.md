@@ -104,8 +104,9 @@ voice contract from being mistaken for plot truth or mechanical validation crite
 
 For projects with different languages, keep common assets in the shared `.pi/writer.yaml` and
 override only the `prose`, `append`, or `review` slot from project-root `writer.override.yaml`.
-This changes the extension's operation-specific writing brief without replacing Pi's `SYSTEM.md` or
-using `AGENTS.md` as a rotating prose preset.
+This can replace the effective system prompt without modifying Pi's physical `SYSTEM.md` or using
+`AGENTS.md` as a rotating prose preset. Pi-managed project instructions and skills remain attached
+to the replacement.
 
 ## `spicy-writer` relationship
 
@@ -116,7 +117,7 @@ with evidence and severity; and avoid rewriting the story itself.
 The extension supports this boundary in two limited ways:
 
 1. `critique` mode resolves to the `review` context profile.
-2. An active preset's review operation selects `system`, `prose`, and `review` instruction assets.
+2. An active preset can replace the base with `system`; review adds `prose` and `review` assets.
 
 For example:
 

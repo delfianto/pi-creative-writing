@@ -4,6 +4,7 @@ import { writerArgumentCompletions, writerHelp } from "../../src/pi/commands/reg
 
 test("lists every top-level writer workflow command", () => {
   assert.match(writerHelp, /\/writer config/);
+  assert.match(writerHelp, /\/writer debug \[user-input\]/);
   assert.match(writerHelp, /\/writer spec \[path\]\|clear/);
   assert.match(writerHelp, /\/writer preset \[name\]\|list\|clear/);
   assert.doesNotMatch(writerHelp, /preset use/);

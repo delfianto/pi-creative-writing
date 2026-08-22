@@ -67,7 +67,9 @@ of these files.
 
 The extension does not concatenate every prompt file. It derives an operation from the selected
 mode and active beat state, applies the matching profile, resolves only the relevant preset slots,
-and enforces character budgets. `/writer context` and `/writer prompt` make the result inspectable.
+and enforces character budgets. `/writer context` and `/writer prompt` make the source snapshot and
+bounded brief inspectable; `/writer debug [USER_INPUT]` dry-runs the stable system prompt, hidden
+writer context message, and user message without calling the model.
 
 ### Resumable plot continuity
 
@@ -144,7 +146,8 @@ The extension does not:
 - scan the entire vault and inject it into every turn;
 - invoke `spicy-writer` or perform its review automatically;
 - perform the `spicy-writer` review or rewrite prose from a review;
-- replace Pi's base prompt, `AGENTS.md`, or Pi-managed skill instructions.
+- rewrite or discard `AGENTS.md` or Pi-managed skill instructions when a loadout replaces the base
+  system prompt.
 
 Those boundaries are intentional. See [Skill integration](integrations.md) for artifact ownership
 and validator integration.

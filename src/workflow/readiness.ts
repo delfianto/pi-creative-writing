@@ -1,7 +1,7 @@
 import { stat } from "node:fs/promises";
 import path from "node:path";
 import { resolveOperation } from "../prompt/operation.js";
-import { loadConfig, presetAssets } from "../project/config.js";
+import { loadConfig, resolvePromptAssets } from "../project/config.js";
 import { loadSessionState } from "../project/session.js";
 import { loadWorkspace } from "../project/workspace.js";
 import { loadLedger, loadSpec, ledgerPathFor } from "./spec.js";
@@ -42,7 +42,10 @@ export async function inspectExecutionReadiness(root: string): Promise<Execution
       issues.push("Writer mode must be draft or rewrite for execution.");
     if (ledger.activeBeat !== null) {
       const operation = resolveOperation(mode, ledger.states[ledger.activeBeat]);
-      for (const asset of presetAssets(config, state.activePreset, operation)) {
+      const assets = resolvePromptAssets(config, state.activePreset, operation);
+      for (const asset of [assets.system, assets.append, ...assets.instructions].filter(
+        (item): item is string => Boolean(item),
+      )) {
         if (!(await fileExists(path.resolve(root, asset))))
           issues.push(`Active ${operation} asset does not exist: ${asset}.`);
       }

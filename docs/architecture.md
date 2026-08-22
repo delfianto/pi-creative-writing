@@ -8,9 +8,11 @@ The model is a candidate-prose and analysis engine. It does not own canon, the a
 state transitions, validation results, or the acceptance ledger. Those facts are reconstructed from
 files for every command or tool call.
 
-Pi continues to own its base system prompt, `AGENTS.md` discovery, loaded skills, provider policy,
-and conversation context. The extension does not strip or reinject those sources. It appends one
-bounded `<writer-harness>` brief during Pi's `before_agent_start` event.
+Pi owns `AGENTS.md` discovery, loaded skills, provider policy, and conversation context. During an
+active writer operation, a selected `system` asset may replace Pi's base system prompt for that
+turn. The extension reconstructs Pi-managed project context and skills after the replacement, then
+injects one bounded `<writer-harness>` message during Pi's `before_agent_start` event. Dynamic story
+state is never appended to the system prompt.
 
 ## Runtime module boundaries
 
@@ -22,7 +24,7 @@ module lives with the capability that owns it:
 |---|---|---|
 | Project state | `project/config.ts`, `workspace.ts`, `session.ts`, `audit.ts`, `spec-discovery.ts` | Resolve project-relative configuration, persistent selections, workspace readiness, and available specs. |
 | Writing workflow | `workflow/spec.ts`, `transaction.ts`, `state-machine.ts`, `markers.ts`, `draft.ts`, `validation.ts` | Enforce sealed contracts, ledger transitions, canonical manuscript addressing, guarded writes, and mechanical validation. |
-| Prompt assembly | `prompt/compiler.ts`, `context.ts`, `operation.ts` | Select an operation and compile bounded, source-cited context and instruction assets. |
+| Prompt assembly | `prompt/compiler.ts`, `context.ts`, `operation.ts`, `system.ts`, `turn.ts` | Select an operation, apply base-prompt replacement, and compile bounded, source-cited context and supplemental instruction assets. |
 | Timeline domain | `timeline/model.ts`, `discovery.ts`, `continuity.ts`, `retrieval.ts`, `audit.ts`, `repository.ts`, `render.ts` | Normalize, incrementally update, persist, query, render, and audit derived continuity without depending on command routing. |
 | Timeline bootstrap | `timeline/bootstrap/service.ts`, `controller.ts`, `checkpoint.ts`, `splitter.ts`, `analyzer.ts` | Prepare and supervise resumable indexing, split bounded inputs, and adapt Pi direct completions to the analyzer interface. |
 | Pi adapters | `pi/commands/`, `pi/tools/`, `pi/hooks.ts`, `pi/ui.ts`, `pi/status.ts` | Parse Pi input, present UI output, and translate calls into project, workflow, prompt, and timeline capabilities. |
@@ -138,9 +140,10 @@ else critique mode             → review
 else draft/rewrite mode        → draft
 ```
 
-That operation selects one context profile and, when a preset is active, a fixed list of asset
-slots. This prevents a prose-heavy loadout from leaking into mechanical validation merely because
-the files are available.
+That operation selects one context profile and a fixed list of supplemental asset slots. Base
+`system` and `append` slots apply throughout an active transaction, while operation-specific
+`prose`, `spec`, and `review` assets cannot leak into mechanical validation merely because the files
+are available.
 
 ## Context assembly
 
@@ -151,7 +154,6 @@ The raw snapshot contains:
   characters for the first beat);
 - prose already present in the active beat span;
 - Markdown lore notes whose basenames match wikilinks in the active contract;
-- fallback system/append-system contents for inspection.
 - recent and active-contract-entity-matching timeline capsules when an index exists.
 
 The selected profile then gates contract, prose, and lore. For drafting, `prose` means preceding
@@ -184,19 +186,36 @@ current target digest.
 
 ## Prompt composition and budgets
 
-Prompt compilation happens in this order:
+Prompt construction happens in this order:
 
-1. Build a short invariant writer-harness instruction block.
-2. Resolve instruction assets from the active preset and operation, or use fallback `style` assets
-   for draft/review when no preset is active.
-3. Exclude any asset path Pi reports as already loaded context.
-4. Truncate combined assets to `prompt.max_rule_chars`.
-5. Add only context classes enabled by the operation profile.
-6. Truncate the entire brief to both `max_injected_chars` and the room remaining beneath
-   `max_total_chars` after Pi's base prompt.
+1. Resolve the active preset's base assets, or fallback `style.system` and `style.append_system`
+   when no preset is active. Select global `style.rules` for every draft/review operation.
+2. If a `system` asset is selected, replace Pi's base prompt with it; otherwise retain Pi's current
+   prompt. Add Pi append-system text and the selected `append` asset without duplicating identical
+   content.
+3. Restore Pi-managed project context files, loaded skills, and the working directory after a true
+   replacement.
+4. Build a short invariant writer-harness instruction block for a hidden context message.
+5. Add only operation-specific preset assets after the global rules and exclude paths Pi already
+   loaded.
+6. Truncate supplemental assets to `prompt.max_rule_chars` and add only context classes enabled by
+   the operation profile.
+7. Truncate the context message to both `max_injected_chars` and the room remaining beneath
+   `max_total_chars` after the effective replaced/retained system prompt.
+
+The stable system prompt and dynamic context message remain separate. Before every provider call,
+the `context` hook removes older extension context messages and retains only the newest one. This
+prevents stale beat context from accumulating while preserving a cacheable system-prompt prefix.
+
+An effective system prompt that leaves zero characters for the writer brief is a blocking project
+error. The extension never proceeds with the invariant harness and instruction assets silently
+absent.
 
 `/writer prompt` exposes the operation, source manifest, character count, approximate token count,
-and whether truncation occurred. Missing optional prompt assets produce no content at compile time;
+and whether truncation occurred. `/writer debug [USER_INPUT]` additionally rebuilds and displays the
+stable system prompt, hidden context message, and optional simulated user message without sending a
+model request. It is a pre-provider dry run: later extension hooks and provider-level payload
+rewriting are outside its view. Missing optional prompt assets produce no content at compile time;
 `/writer config` is the explicit place to detect them.
 
 ## Filesystem safety

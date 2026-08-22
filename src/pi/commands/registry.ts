@@ -23,6 +23,7 @@ const completionValues = [
   "execute",
   "status",
   "config",
+  "debug",
   "spec",
   "spec clear",
   "preset",

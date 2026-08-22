@@ -16,14 +16,20 @@ export interface WriterPreset {
   model?: string;
   assets: Partial<Record<AssetSlot, string>>;
 }
-const slots: Record<ContextOperation, AssetSlot[]> = {
+const instructionSlots: Record<ContextOperation, AssetSlot[]> = {
   spec: ["spec"],
-  draft: ["system", "append", "prose"],
+  draft: ["prose"],
   validate: [],
   accept: [],
   commit: [],
-  review: ["system", "prose", "review"],
+  review: ["prose", "review"],
 };
+
+export interface ResolvedPromptAssets {
+  system?: string;
+  append?: string;
+  instructions: string[];
+}
 
 export interface WriterConfig {
   mode: WriterMode;
@@ -271,15 +277,30 @@ export async function loadConfig(root: string): Promise<WriterConfig> {
   };
 }
 
-export function presetAssets(
+export function resolvePromptAssets(
   config: WriterConfig,
   presetName: string | undefined,
   operation: ContextOperation,
-): string[] {
+): ResolvedPromptAssets {
   const preset = presetName ? config.presets[presetName] : undefined;
+  if (presetName && !preset) throw new WriterConfigError(`Unknown writer preset: ${presetName}.`);
+  const globalRules = operation === "draft" || operation === "review" ? config.style.rules : [];
   if (!preset)
-    return operation === "draft" || operation === "review"
-      ? [config.style.system, config.style.appendSystem, ...config.style.rules]
-      : [];
-  return slots[operation].flatMap((slot) => (preset.assets[slot] ? [preset.assets[slot]!] : []));
+    return {
+      system: config.style.system,
+      append: config.style.appendSystem,
+      instructions: [...globalRules],
+    };
+  return {
+    system: preset.assets.system,
+    append: preset.assets.append,
+    instructions: [
+      ...new Set([
+        ...globalRules,
+        ...instructionSlots[operation].flatMap((slot) =>
+          preset.assets[slot] ? [preset.assets[slot]!] : [],
+        ),
+      ]),
+    ],
+  };
 }

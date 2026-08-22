@@ -254,6 +254,7 @@ apply the correction revision.
 | `/writer preset clear` | Clear the preset and return to fallback `style` assets. |
 | `/writer context` | Show the raw bounded snapshot for the active beat. |
 | `/writer prompt` | Show the resolved operation, brief, manifest, and budget information. |
+| `/writer debug [USER_INPUT]` | Dry-run and display the stable system prompt, hidden writer context message, explicit channel-routing checks, optional simulated user input, resolved assets, manifest, and budgets as readable multiline YAML without invoking the model. |
 | `/writer execute` | Execute the active beat end-to-end through the model and guarded tools. |
 | `/writer beat edit N INSTRUCTION` | Repair the active beat or initiate a controlled revision for a passed beat. |
 | `/writer timeline` | Show bootstrap state, indexed entry count, model, and output path. |
@@ -262,6 +263,21 @@ apply the correction revision.
 | `/writer timeline resume` | Retry pending/failed/changed chapters while skipping current completed entries. |
 | `/writer timeline cancel` | Abort the active worker after preserving its checkpoint. |
 | `/writer timeline rebuild` | Back up and deliberately replace an existing index. |
+
+`/writer debug` intentionally displays project instructions and loaded skill metadata that Pi places
+in the effective system prompt. Treat its output as local diagnostic data. It represents the payload
+after this extension's composition step; extensions loaded later and provider-level request hooks
+may still alter the actual request. For readability, the display normalizes CRLF and lone carriage
+returns to line feeds; this presentation-only normalization does not alter the model prompt. The
+leading `routing` section reports whether the writer harness or beat prose occurs in the stable
+system prompt or only in the transient writer context.
+
+Pi discovers skills independently of writer presets. It always places the name, description, and
+location of every model-invocable discovered skill in `<available_skills>`; the full `SKILL.md` is
+loaded only when invoked. A project `.agents` symlink to a shared skill repository therefore exposes
+that repository's complete catalog. Use `pi --no-skills --skill PATH ...` when a writing session
+should advertise only explicitly selected skills. `--no-context-files`/`-nc` controls
+`AGENTS.md`/`CLAUDE.md` separately and does not disable skills.
 
 The widget above Pi's editor shows the selected spec, mode, and preset. `Writer ✓` means the active
 execution—not every inactive preset—is ready. It refreshes on session start and workflow changes.

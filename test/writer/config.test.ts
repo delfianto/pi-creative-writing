@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { loadConfig, presetAssets } from "../../src/project/config.js";
+import { loadConfig, resolvePromptAssets } from "../../src/project/config.js";
 import { loadWorkspace } from "../../src/project/workspace.js";
 
 test("uses defaults when writer.yaml is absent", async () => {
@@ -78,11 +78,27 @@ presets:
     spec: ".pi/presets/focused/spec.md",
     lore: ".pi/presets/focused/lore.md",
   });
-  assert.deepEqual(presetAssets(config, "focused", "draft"), [".pi/presets/focused/system.md"]);
-  assert.deepEqual(presetAssets(config, "focused", "spec"), [".pi/presets/focused/spec.md"]);
-  assert.deepEqual(presetAssets(config, "focused", "review"), [".pi/presets/focused/system.md"]);
+  assert.deepEqual(resolvePromptAssets(config, "focused", "draft"), {
+    system: ".pi/presets/focused/system.md",
+    append: undefined,
+    instructions: [".pi/styles/rules.md"],
+  });
+  assert.deepEqual(resolvePromptAssets(config, "focused", "spec"), {
+    system: ".pi/presets/focused/system.md",
+    append: undefined,
+    instructions: [".pi/presets/focused/spec.md"],
+  });
+  assert.deepEqual(resolvePromptAssets(config, "focused", "review"), {
+    system: ".pi/presets/focused/system.md",
+    append: undefined,
+    instructions: [".pi/styles/rules.md"],
+  });
   assert.equal(config.presets.empty.model, undefined);
-  assert.deepEqual(presetAssets(config, "empty", "draft"), []);
+  assert.deepEqual(resolvePromptAssets(config, "empty", "draft"), {
+    system: undefined,
+    append: undefined,
+    instructions: [".pi/styles/rules.md"],
+  });
 });
 
 test("rejects configured paths that are absolute or escape the project", async () => {
@@ -165,12 +181,22 @@ presets:
     system: ".pi/shared/base-system.md",
     prose: ".pi/shared/bar-prose.md",
   });
-  assert.deepEqual(presetAssets(config, "creative", "draft"), [
-    ".pi/shared/base-system.md",
-    ".pi/shared/bar-prose.md",
-  ]);
-  assert.deepEqual(presetAssets(config, "creative", "review"), [
-    ".pi/shared/base-system.md",
-    ".pi/shared/bar-prose.md",
-  ]);
+  assert.deepEqual(resolvePromptAssets(config, "creative", "draft"), {
+    system: ".pi/shared/base-system.md",
+    append: undefined,
+    instructions: [
+      ".pi/shared/bar-language.md",
+      ".pi/shared/bar-style.md",
+      ".pi/shared/bar-prose.md",
+    ],
+  });
+  assert.deepEqual(resolvePromptAssets(config, "creative", "review"), {
+    system: ".pi/shared/base-system.md",
+    append: undefined,
+    instructions: [
+      ".pi/shared/bar-language.md",
+      ".pi/shared/bar-style.md",
+      ".pi/shared/bar-prose.md",
+    ],
+  });
 });

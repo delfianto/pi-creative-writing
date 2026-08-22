@@ -59,7 +59,6 @@ export interface ContextSnapshot {
   precedingProse: string;
   activeProse: string;
   lore: Array<{ path: string; content: string }>;
-  style: string;
   continuity: string;
   sources: string[];
 }
@@ -90,12 +89,6 @@ export async function assembleContext(options: {
     lore.push({ path: path.relative(options.root, file), content });
     remaining -= content.length;
   }
-  const styleFiles = [options.config.style.system, options.config.style.appendSystem];
-  const styleContents = await Promise.all(
-    styleFiles.map((file) => readOptional(path.resolve(options.root, file))),
-  );
-  const style = styleContents.filter(Boolean).join("\n\n");
-  const styleSources = styleFiles.filter((_, index) => Boolean(styleContents[index]));
   let continuity = "";
   try {
     continuity = selectTimelineContext(await loadTimelineIndex(options.root, options.config), {
@@ -111,7 +104,6 @@ export async function assembleContext(options: {
   const sources = [
     path.relative(options.root, options.spec.path),
     ...lore.map((item) => item.path),
-    ...styleSources,
     ...(continuity ? [options.config.continuity.timeline] : []),
   ];
   return {
@@ -120,7 +112,6 @@ export async function assembleContext(options: {
     precedingProse,
     activeProse,
     lore,
-    style,
     continuity,
     sources,
   };

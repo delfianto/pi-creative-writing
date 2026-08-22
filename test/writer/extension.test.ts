@@ -49,6 +49,12 @@ function context(root: string) {
   const ctx = {
     cwd: root,
     model: undefined,
+    getSystemPrompt() {
+      return "PI_BASE_SYSTEM";
+    },
+    getSystemPromptOptions() {
+      return { cwd: root, contextFiles: [], selectedTools: ["read"], skills: [] };
+    },
     ui: {
       notify(message: string, level?: string) {
         notifications.push({ message, level });
@@ -79,7 +85,7 @@ test("entry point registers one command, guarded tools, and lifecycle hooks", ()
   );
   assert.deepEqual(
     [...registered.hooks.keys()],
-    ["tool_call", "before_agent_start", "session_start", "session_shutdown"],
+    ["tool_call", "before_agent_start", "context", "session_start", "session_shutdown"],
   );
 });
 
@@ -121,13 +127,13 @@ test("prompt hook ignores inactive workspaces but blocks turns for a broken acti
   const result = (await hook(
     { systemPrompt: "base", systemPromptOptions: {} },
     active.ctx as unknown as ExtensionContext,
-  )) as { systemPrompt: string };
-  assert.match(result.systemPrompt, /<writer-harness-error>/);
-  assert.match(result.systemPrompt, /Do not draft/);
+  )) as { message: { content: string } };
+  assert.match(result.message.content, /<writer-harness-error>/);
+  assert.match(result.message.content, /Do not draft/);
   assert.deepEqual(active.widgets.at(-1)?.lines, ["Writer · blocked by project error"]);
 });
 
-test("prompt hook appends the active preset system asset to Pi's system prompt", async () => {
+test("prompt hook replaces Pi's base prompt with the preset system asset", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "writer-extension-preset-"));
   await Promise.all([
     mkdir(path.join(root, ".pi"), { recursive: true }),
@@ -139,12 +145,14 @@ test("prompt hook appends the active preset system asset to Pi's system prompt",
   await Promise.all([
     writeFile(
       path.join(root, ".pi", "writer.yaml"),
-      "presets:\n  precise:\n    assets:\n      system: .pi/preset-system.md\n",
+      "style:\n  rules: [.pi/global-prose.md]\npresets:\n  precise:\n    assets:\n      system: .pi/preset-system.md\n      append: .pi/preset-append.md\n",
     ),
     writeFile(
       path.join(root, ".pi", "preset-system.md"),
-      "PRESET_SYSTEM_MARKER: Narration must remain in close third person.\n",
+      "PRESET_SYSTEM_MARKER: Narration must remain in close third person.\r\nSECOND_SYSTEM_LINE\r\n",
     ),
+    writeFile(path.join(root, ".pi", "preset-append.md"), "PRESET_APPEND_MARKER\n"),
+    writeFile(path.join(root, ".pi", "global-prose.md"), "GLOBAL_PROSE_MARKER\n"),
     writeFile(
       path.join(root, "Specs", "1-v1-Spec.md"),
       "---\nstatus: sealed\nsealed: now\ntarget: Scenes/1.md\n---\n\n### Beat 1: Arrival (~10 words)\n\n### Acceptance\n\n- Arrival is shown.\n",
@@ -164,13 +172,71 @@ test("prompt hook appends the active preset system asset to Pi's system prompt",
   assert.ok(hook);
   const observed = context(root);
   const result = (await hook(
-    { systemPrompt: "PI_BASE_SYSTEM", systemPromptOptions: { contextFiles: [] } },
+    {
+      systemPrompt: "PI_BASE_SYSTEM",
+      systemPromptOptions: {
+        cwd: root,
+        selectedTools: ["read"],
+        appendSystemPrompt: "PI_APPEND_SYSTEM",
+        contextFiles: [{ path: "AGENTS.md", content: "PROJECT_AGENT_MARKER" }],
+        skills: [],
+      },
+    },
     observed.ctx as unknown as ExtensionContext,
-  )) as { systemPrompt: string };
-  assert.match(result.systemPrompt, /^PI_BASE_SYSTEM/);
-  assert.match(result.systemPrompt, /RULES: \.pi\/preset-system\.md/);
+  )) as { systemPrompt: string; message: { content: string } };
+  assert.doesNotMatch(result.systemPrompt, /PI_BASE_SYSTEM/);
+  assert.match(result.systemPrompt, /^PRESET_SYSTEM_MARKER/);
   assert.match(
     result.systemPrompt,
     /PRESET_SYSTEM_MARKER: Narration must remain in close third person/,
+  );
+  assert.match(result.systemPrompt, /PI_APPEND_SYSTEM/);
+  assert.match(result.systemPrompt, /PRESET_APPEND_MARKER/);
+  assert.match(result.systemPrompt, /PROJECT_AGENT_MARKER/);
+  assert.doesNotMatch(result.systemPrompt, /GLOBAL_PROSE_MARKER|<writer-harness>|PRECEDING BEAT/);
+  assert.match(result.message.content, /GLOBAL_PROSE_MARKER/);
+  assert.match(result.message.content, /<writer-harness>/);
+
+  const writer = registered.commands.get("writer");
+  assert.ok(writer);
+  await writer.handler("debug revise the arrival", observed.ctx);
+  const debug = observed.notifications.at(-1)?.message ?? "";
+  assert.match(debug, /userPrompt: revise the arrival/);
+  assert.match(
+    debug,
+    /stableSystemPrompt:\n\s+delivery: system\n\s+chars: \d+\n\s+containsWriterHarness: false\n\s+containsBeatProse: false/,
+  );
+  assert.match(
+    debug,
+    /transientWriterContext:\n\s+delivery: hidden custom message converted by Pi to user-role context\n\s+chars: \d+\n\s+containsWriterHarness: true/,
+  );
+  assert.match(debug, /systemPrompt: \|-?\n  PRESET_SYSTEM_MARKER/);
+  assert.match(debug, /\n  SECOND_SYSTEM_LINE/);
+  assert.match(debug, /contextMessage: \|-\n  <writer-harness>/);
+  assert.match(debug, /GLOBAL_PROSE_MARKER/);
+  assert.doesNotMatch(debug, /PI_BASE_SYSTEM/);
+  assert.match(debug, /supplemental:\n\s+- \.pi\/global-prose\.md/);
+  assert.doesNotMatch(debug, /\\n/);
+  assert.doesNotMatch(debug, /\\r|\r/);
+
+  await writer.handler("debug", observed.ctx);
+  assert.match(observed.notifications.at(-1)?.message ?? "", /userPrompt: ""/);
+});
+
+test("context hook retains only the latest transient writer context message", async () => {
+  const hook = harness().hooks.get("context");
+  assert.ok(hook);
+  const messages = [
+    { role: "user", content: "draft" },
+    { role: "custom", customType: "pi-creative-writing-context", content: "old" },
+    { role: "assistant", content: [] },
+    { role: "custom", customType: "pi-creative-writing-context", content: "current" },
+  ];
+  const result = (await hook({ messages }, context("/").ctx as unknown as ExtensionContext)) as {
+    messages: Array<{ content: unknown }>;
+  };
+  assert.deepEqual(
+    result.messages.map((message) => message.content),
+    ["draft", [], "current"],
   );
 });

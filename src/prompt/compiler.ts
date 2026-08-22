@@ -9,6 +9,8 @@ export interface PromptCompilation {
   operation: ContextOperation;
   text: string;
   chars: number;
+  basePromptChars: number;
+  availableChars: number;
   estimatedTokens: number;
   truncated: boolean;
   sources: string[];
@@ -62,14 +64,7 @@ export async function compileWriterPrompt(options: {
     (options.loadedContextPaths ?? []).map((item) => path.resolve(options.root, item)),
   );
   const rulePaths = (
-    options.assetPaths ??
-    (profile.proseRules
-      ? [
-          options.config.style.system,
-          options.config.style.appendSystem,
-          ...options.config.style.rules,
-        ]
-      : [])
+    options.assetPaths ?? (profile.proseRules ? [...options.config.style.rules] : [])
   ).map((item) => path.resolve(options.root, item));
   const available = Math.max(
     0,
@@ -127,6 +122,8 @@ export async function compileWriterPrompt(options: {
     operation,
     text: capped.text,
     chars: capped.text.length,
+    basePromptChars: options.basePromptChars,
+    availableChars: available,
     estimatedTokens: Math.ceil(capped.text.length / 4),
     truncated:
       capped.truncated ||
@@ -174,6 +171,16 @@ export async function compileWriterPrompt(options: {
               : "not initialized"
             : "not required",
       },
+      ...ruleChunks.map((item) => ({
+        source: path.relative(options.root, item.file),
+        reason: "instruction asset",
+        chars: item.content.length,
+        excluded: loaded.has(item.file)
+          ? "already loaded by Pi"
+          : item.content
+            ? undefined
+            : "missing or empty",
+      })),
     ],
   };
 }

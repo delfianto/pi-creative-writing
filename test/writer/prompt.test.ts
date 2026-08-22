@@ -4,6 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { compileWriterPrompt } from "../../src/prompt/compiler.js";
+import { appendSystemInstruction, buildReplacedSystemPrompt } from "../../src/prompt/system.js";
+import { assertWriterBriefAvailable } from "../../src/prompt/turn.js";
 import { defaultConfig } from "../../src/project/config.js";
 
 async function fixture() {
@@ -69,4 +71,50 @@ test("respects the remaining total prompt budget", async () => {
   });
   assert.ok(result.chars <= 10);
   assert.equal(result.truncated, true);
+});
+
+test("rebuilds Pi-managed context after a system replacement", () => {
+  const result = buildReplacedSystemPrompt("WRITER_SYSTEM\n", "WRITER_APPEND\n", {
+    cwd: "/project/novel",
+    appendSystemPrompt: "PI_APPEND",
+    contextFiles: [{ path: "AGENTS.md", content: "PROJECT_RULES" }],
+    selectedTools: [],
+    skills: [],
+  });
+  assert.match(result, /^WRITER_SYSTEM\n\nPI_APPEND\n\nWRITER_APPEND/);
+  assert.match(result, /<project_instructions path="AGENTS\.md">\nPROJECT_RULES/);
+  assert.match(result, /Current working directory: \/project\/novel/);
+});
+
+test("an append-only preset retains the current Pi system prompt without duplication", () => {
+  assert.equal(
+    appendSystemInstruction("PI_SYSTEM", "WRITER_APPEND\n"),
+    "PI_SYSTEM\n\nWRITER_APPEND",
+  );
+  assert.equal(
+    appendSystemInstruction("PI_SYSTEM\n\nWRITER_APPEND", "WRITER_APPEND"),
+    "PI_SYSTEM\n\nWRITER_APPEND",
+  );
+});
+
+test("blocks a model turn when the effective system leaves no writer-brief budget", () => {
+  assert.throws(
+    () =>
+      assertWriterBriefAvailable({
+        systemPrompt: "base",
+        assets: { instructions: ["prose.md"] },
+        compilation: {
+          operation: "draft",
+          text: "",
+          chars: 0,
+          basePromptChars: 50_000,
+          availableChars: 0,
+          estimatedTokens: 0,
+          truncated: true,
+          sources: [],
+          manifest: [],
+        },
+      }),
+    /leaves no room.*prompt\.max_total_chars/,
+  );
 });
