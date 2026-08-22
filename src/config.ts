@@ -64,6 +64,41 @@ function object(value: unknown, field: string): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
+function isObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function mergeConfig(
+  base: Record<string, unknown>,
+  override: Record<string, unknown>,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    [...new Set([...Object.keys(base), ...Object.keys(override)])].map((key) => {
+      const baseValue = base[key];
+      const overrideValue = override[key];
+      return [
+        key,
+        isObject(baseValue) && isObject(overrideValue)
+          ? mergeConfig(baseValue, overrideValue)
+          : overrideValue === undefined
+            ? baseValue
+            : overrideValue,
+      ];
+    }),
+  );
+}
+
+async function readConfigFile(configPath: string): Promise<Record<string, unknown> | undefined> {
+  let raw: unknown;
+  try {
+    raw = parse(await readFile(configPath, "utf8"));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw new WriterConfigError(`Cannot read ${configPath}: ${(error as Error).message}`);
+  }
+  return object(raw, configPath);
+}
+
 function string(value: unknown, field: string): string {
   if (typeof value !== "string" || !value.trim())
     throw new WriterConfigError(`${field} must be a non-empty string.`);
@@ -146,14 +181,13 @@ function presets(root: string, value: unknown): Record<string, WriterPreset> {
 
 export async function loadConfig(root: string): Promise<WriterConfig> {
   const configPath = path.join(root, ".pi", "writer.yaml");
-  let raw: unknown;
-  try {
-    raw = parse(await readFile(configPath, "utf8"));
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return defaultConfig;
-    throw new WriterConfigError(`Cannot read ${configPath}: ${(error as Error).message}`);
-  }
-  const source = object(raw, configPath);
+  const overridePath = path.join(root, "writer.override.yaml");
+  const [base, override] = await Promise.all([
+    readConfigFile(configPath),
+    readConfigFile(overridePath),
+  ]);
+  if (!base && !override) return defaultConfig;
+  const source = mergeConfig(base ?? {}, override ?? {});
   const paths = object(source.paths ?? defaultConfig.paths, "paths");
   const style = object(source.style ?? {}, "style");
   const context = object(source.context ?? {}, "context");

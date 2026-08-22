@@ -96,3 +96,55 @@ test("rejects configured paths that are absolute or escape the project", async (
     /presets\.unsafe\.assets\.prose must be relative to the project directory/,
   );
 });
+
+test("applies the project-root writer override to a shared .pi configuration", async () => {
+  const vault = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
+  const root = path.join(vault, "BarProject");
+  await mkdir(path.join(root, ".pi"), { recursive: true });
+  await writeFile(
+    path.join(root, ".pi", "writer.yaml"),
+    `style:
+  system: .pi/shared/base-system.md
+  append_system: .pi/shared/base-append.md
+  rules: [.pi/shared/base-rules.md]
+presets:
+  creative:
+    model: provider/base-model
+    assets:
+      system: .pi/shared/base-system.md
+      prose: .pi/shared/base-prose.md
+      review: .pi/shared/base-review.md
+`,
+  );
+  await writeFile(
+    path.join(root, "writer.override.yaml"),
+    `style:
+  rules: [.pi/shared/bar-language.md, .pi/shared/bar-style.md]
+presets:
+  creative:
+    assets:
+      prose: .pi/shared/bar-prose.md
+      review: null
+`,
+  );
+
+  const config = await loadConfig(root);
+  assert.deepEqual(config.style, {
+    system: ".pi/shared/base-system.md",
+    appendSystem: ".pi/shared/base-append.md",
+    rules: [".pi/shared/bar-language.md", ".pi/shared/bar-style.md"],
+  });
+  assert.equal(config.presets.creative.model, "provider/base-model");
+  assert.deepEqual(config.presets.creative.assets, {
+    system: ".pi/shared/base-system.md",
+    prose: ".pi/shared/bar-prose.md",
+  });
+  assert.deepEqual(presetAssets(config, "creative", "draft"), [
+    ".pi/shared/base-system.md",
+    ".pi/shared/bar-prose.md",
+  ]);
+  assert.deepEqual(presetAssets(config, "creative", "review"), [
+    ".pi/shared/base-system.md",
+    ".pi/shared/bar-prose.md",
+  ]);
+});

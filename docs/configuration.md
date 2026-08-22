@@ -41,3 +41,22 @@ subdirectory of an Obsidian vault; paths do not resolve from the vault root. Omi
 slots, or set them to `null` or an empty string; they are skipped. `spec.validator` is the
 exception: it may be an absolute path to the external `story-spec` validator. Missing validator
 configuration blocks validation rather than silently skipping it.
+
+## Shared configuration and project overrides
+
+The extension reads `.pi/writer.yaml`, then optionally reads `writer.override.yaml` from Pi's
+project directory (not from `.pi/`). This supports a shared `.pi/` directory or symlink while
+keeping each project's language and stylistic choices local.
+
+Mappings merge recursively. Scalar values replace shared values. Lists—including `style.rules`—
+replace the shared list. Preset `assets` merge by slot, so an override can replace one asset while
+retaining the others; use `null` or an empty string to remove an inherited slot.
+
+```text
+FooVault/
+├── .pi/                         # shared or symlinked
+│   └── writer.yaml
+└── BarProject/                  # launch Pi here
+    ├── .pi -> ../.pi
+    └── writer.override.yaml
+```

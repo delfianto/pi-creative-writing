@@ -57,6 +57,10 @@ spec:
   validator: /path/to/silly-agents/skills/story-spec/scripts/validate_beat.py
 ```
 
+To use one shared `.pi/writer.yaml` while changing language or stylistics per project, create
+`writer.override.yaml` in the project directory—not inside `.pi/`. The override merges with the
+shared configuration; see [configuration](docs/configuration.md#shared-configuration-and-project-overrides).
+
 ### Example writing preset
 
 Create the referenced Markdown files in your vault, then add a preset to `.pi/writer.yaml`:
