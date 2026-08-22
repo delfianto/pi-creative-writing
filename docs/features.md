@@ -1,0 +1,115 @@
+# Features and limits
+
+## What problem it solves
+
+Long-form fiction drifts when an LLM is allowed to improvise the plan, edit arbitrary manuscript
+regions, or treat chat history as durable state. `pi-creative-writing` narrows that job into a
+filesystem transaction:
+
+1. A sealed `story-spec` says what each beat must accomplish.
+2. A mutable run ledger says which beat is active and records validation and acceptance evidence.
+3. The extension compiles a bounded brief for that one operation.
+4. The model may replace only the active beat through a guarded tool.
+5. The extension validates and commits the beat before advancing.
+
+This makes an interrupted session resumable and makes the actual Markdown artifacts more
+authoritative than the model's recollection.
+
+## Main features
+
+### Project-local operation
+
+Pi is launched from the writing project. Configuration, state, specs, lore, and manuscript paths
+are resolved from that directory, even when the project lives inside a larger Obsidian vault or
+uses a symlinked `.pi/` directory.
+
+### Sealed-spec enforcement
+
+An active spec must have `status: sealed` and a string `sealed` value in YAML frontmatter when
+`spec.require_sealed` is true. The extension reads the spec but never edits it. Runtime progress
+goes into the adjacent `-Run.md` ledger.
+
+### Single-active-beat state machine
+
+Only the first beat whose ledger state is not `passed` is active. The guarded transition path is:
+
+![Beat state machine from pending through passed, with a blocked repair branch](assets/state.svg)
+
+The next beat cannot open until the current beat is committed.
+
+### Guarded manuscript replacement
+
+The `writer_replace_active_beat` model tool writes only the active beat's callout span. It constructs
+the canonical Obsidian callout from separate location and time fields, rejects separator injection
+in supplied prose, verifies callout structure, and will not mutate the sealed spec.
+
+### Mechanical validation and human-readable evidence
+
+`/writer beat validate` first checks the manuscript's canonical beat callouts and then invokes the
+configured external validator. `/writer beat accept` records evidence against an exact acceptance
+criterion copied from the spec. `/writer beat commit` requires both a passing validation record and
+evidence for every criterion.
+
+### Operation-specific context
+
+The extension does not concatenate every prompt file. It derives an operation from the selected
+mode and active beat state, applies the matching profile, resolves only the relevant preset slots,
+and enforces character budgets. `/writer context` and `/writer prompt` make the result inspectable.
+
+### Presets and per-project overrides
+
+A named preset can pair a Pi model with prompt assets for drafting, specification work, or review.
+One shared `.pi/writer.yaml` can be symlinked into many projects while each project keeps a
+root-level `writer.override.yaml` for its language, prose contract, model, or budget differences.
+Loadouts can encode model-specific calibration, genre rules, language and register, POV or audience,
+and review instructions without swapping the project's `SYSTEM.md` or `AGENTS.md`.
+
+### Interactive selection and visible status
+
+`/writer spec` and `/writer preset use` open Pi-native selectors when called without an argument.
+The extension also displays its active spec, mode, and preset in the Pi interface.
+
+### Configuration audit and recovery
+
+`/writer config` checks the merged configuration and every configured path. `/writer resume`
+derives the next safe action from files on disk instead of trusting chat history.
+
+## Files the extension expects
+
+For a spec named `Specs/1.04-v2-Spec.md`, the normal artifact set is:
+
+```text
+writing-project/
+├── .pi/
+│   └── writer.yaml
+├── writer.override.yaml          # optional, project-specific
+├── .writer/
+│   └── session.json              # extension selection state
+├── Lore/                         # canon notes
+├── Scenes/                       # optional project material
+├── Specs/
+│   ├── 1.04-v2-Spec.md           # sealed contract; never mutated here
+│   ├── 1.04-v2-Run.md            # mutable beat states/evidence
+│   └── 1.04-v2-Review.md         # optional external review artifact
+└── Manuscript/
+    └── Chapter 1.md               # target named by the sealed spec
+```
+
+`/writer init` creates the configured `Lore`, `Scenes`, and `Specs` directories. It does not invent
+a spec, ledger, manuscript, lore note, review, or memory store.
+
+## Deliberate non-features
+
+The extension does not:
+
+- generate or seal story specs;
+- modify sealed specs or decide canon;
+- create a missing run ledger;
+- provide a database, embeddings, vector retrieval, or autonomous memory;
+- scan the entire vault and inject it into every turn;
+- automatically invoke `story-spec` or `spicy-writer` as skills;
+- perform the `spicy-writer` review or rewrite prose from a review;
+- replace Pi's base prompt, `AGENTS.md`, or Pi-managed skill instructions.
+
+Those boundaries are intentional. See [Skill integration](integrations.md) for artifact ownership
+and validator integration.

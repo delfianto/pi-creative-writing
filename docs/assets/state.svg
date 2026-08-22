@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="390" viewBox="0 0 1200 390" role="img" aria-labelledby="title desc">
+  <title id="title">Writer beat state machine</title>
+  <desc id="desc">The active beat moves from pending to drafting to validating to passed. Validating and blocked may transition between each other.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#111827"/>
+      <stop offset="1" stop-color="#171126"/>
+    </linearGradient>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto">
+      <path d="M0 0L9 4.5L0 9Z" fill="#a78bfa"/>
+    </marker>
+    <filter id="shadow" x="-20%" y="-30%" width="140%" height="170%">
+      <feDropShadow dx="0" dy="7" stdDeviation="9" flood-color="#000" flood-opacity=".25"/>
+    </filter>
+  </defs>
+
+  <rect x="1" y="1" width="1198" height="388" rx="24" fill="url(#bg)" stroke="#a78bfa" stroke-opacity=".2" stroke-width="2"/>
+
+  <g font-family="Inter, ui-sans-serif, system-ui, sans-serif">
+    <text x="54" y="52" font-size="14" font-weight="750" letter-spacing="1.8" fill="#a5f3fc">SINGLE-ACTIVE-BEAT STATE</text>
+    <text x="54" y="82" font-size="22" font-weight="730" fill="#f8fafc">No shortcuts. No later beat can overtake the active one.</text>
+
+    <g fill="none" stroke-width="2.5" stroke-linecap="round" marker-end="url(#arrow)">
+      <path d="M265 170H339" stroke="#67e8f9"/>
+      <path d="M555 170H629" stroke="#a78bfa"/>
+      <path d="M845 170H919" stroke="#f472b6"/>
+      <path d="M715 222V256" stroke="#f59e0b"/>
+      <path d="M755 256V222" stroke="#a78bfa"/>
+    </g>
+
+    <g font-size="11" font-weight="750" letter-spacing="1" text-anchor="middle">
+      <text x="302" y="147" fill="#94a3b8">OPEN</text>
+      <text x="592" y="147" fill="#94a3b8">VALIDATE</text>
+      <text x="882" y="147" fill="#94a3b8">COMMIT</text>
+      <text x="687" y="246" text-anchor="end" fill="#fbbf24">BLOCK</text>
+      <text x="783" y="246" text-anchor="start" fill="#c4b5fd">REVALIDATE</text>
+    </g>
+
+    <g filter="url(#shadow)">
+      <g transform="translate(55 120)">
+        <rect width="210" height="100" rx="18" fill="#0f172a" stroke="#67e8f9" stroke-opacity=".45"/>
+        <circle cx="25" cy="25" r="6" fill="#67e8f9"/>
+        <text x="42" y="30" font-size="11" font-weight="750" letter-spacing="1.1" fill="#a5f3fc">01</text>
+        <text x="24" y="68" font-size="22" font-weight="750" fill="#f8fafc">Pending</text>
+      </g>
+
+      <g transform="translate(345 120)">
+        <rect width="210" height="100" rx="18" fill="#0f172a" stroke="#818cf8" stroke-opacity=".5"/>
+        <circle cx="25" cy="25" r="6" fill="#818cf8"/>
+        <text x="42" y="30" font-size="11" font-weight="750" letter-spacing="1.1" fill="#c7d2fe">02</text>
+        <text x="24" y="68" font-size="22" font-weight="750" fill="#f8fafc">Drafting</text>
+      </g>
+
+      <g transform="translate(635 120)">
+        <rect width="210" height="100" rx="18" fill="#17152d" stroke="#a78bfa" stroke-opacity=".65"/>
+        <circle cx="25" cy="25" r="6" fill="#a78bfa"/>
+        <text x="42" y="30" font-size="11" font-weight="750" letter-spacing="1.1" fill="#ddd6fe">03</text>
+        <text x="24" y="68" font-size="22" font-weight="750" fill="#f8fafc">Validating</text>
+      </g>
+
+      <g transform="translate(925 120)">
+        <rect width="210" height="100" rx="18" fill="#0f172a" stroke="#f472b6" stroke-opacity=".5"/>
+        <circle cx="25" cy="25" r="6" fill="#f472b6"/>
+        <text x="42" y="30" font-size="11" font-weight="750" letter-spacing="1.1" fill="#fbcfe8">04</text>
+        <text x="24" y="68" font-size="22" font-weight="750" fill="#f8fafc">Passed</text>
+      </g>
+
+      <g transform="translate(635 270)">
+        <rect width="210" height="76" rx="18" fill="#1c171c" stroke="#f59e0b" stroke-opacity=".5"/>
+        <circle cx="25" cy="24" r="6" fill="#f59e0b"/>
+        <text x="42" y="29" font-size="11" font-weight="750" letter-spacing="1.1" fill="#fde68a">REPAIR</text>
+        <text x="24" y="58" font-size="20" font-weight="750" fill="#f8fafc">Blocked</text>
+      </g>
+    </g>
+  </g>
+</svg>

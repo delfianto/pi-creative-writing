@@ -286,7 +286,7 @@ export default function writerExtension(pi: ExtensionAPI) {
           const transaction = await activeTransaction(ctx.cwd);
           await transitionLedgerBeat(transaction.ledger.path, transaction.beatIndex, "drafting");
           ctx.ui.notify(
-            `Beat ${transaction.beatIndex + 1} is now drafting. Draft only inside its story-spec markers.`,
+            `Beat ${transaction.beatIndex + 1} is now drafting. Draft only beneath its canonical story-spec callout.`,
             "info",
           );
           return;
@@ -475,10 +475,17 @@ export default function writerExtension(pi: ExtensionAPI) {
       name: "writer_replace_active_beat",
       label: "Replace active beat",
       description:
-        "Write prose only to the legal active story-spec beat. The tool owns and verifies the marker pair; it cannot edit another beat or a sealed spec.",
+        "Write prose only to the legal active story-spec beat. The tool creates and verifies its canonical Obsidian callout; it cannot edit another beat or a sealed spec.",
       parameters: Type.Object({
+        location: Type.String({
+          description:
+            "Location displayed in the beat callout. It must be non-empty and contain no comma or newline.",
+        }),
+        time: Type.String({
+          description: "Scene time displayed in the beat callout, using 24-hour HH:MM format.",
+        }),
         prose: Type.String({
-          description: "The active beat's prose only; do not include story-spec markers.",
+          description: "The active beat's prose only; do not include the story-spec callout.",
         }),
       }),
       async execute(_id, params, _signal, _update, ctx) {
@@ -488,7 +495,10 @@ export default function writerExtension(pi: ExtensionAPI) {
             throw new Error(
               `Beat ${transaction.beatIndex + 1} must be opened for drafting before prose can be written.`,
             );
-          await replaceActiveBeat(transaction.spec.target, transaction.beatIndex, params.prose);
+          await replaceActiveBeat(transaction.spec.target, transaction.beatIndex, params.prose, {
+            location: params.location,
+            time: params.time,
+          });
           return {
             content: [
               {

@@ -18,7 +18,7 @@ async function fixture() {
     "---\nstatus: sealed\nsealed: 2026-08-22\ntarget: Scenes/Chapter-01.md\n---\n\n### Beat 1: Arrival (~100 words)\n\n[[Mara]] arrives.\n",
   );
   await writeFile(target, "Earlier prose.");
-  await writeFile(path.join(root, "WREN.md"), "Avoid purple prose. Keep dialogue natural.");
+  await writeFile(path.join(root, "prose.md"), "Avoid purple prose. Keep dialogue natural.");
   return { root, spec, target };
 }
 
@@ -26,7 +26,7 @@ test("compiles a bounded, source-cited writer brief", async () => {
   const { root, spec, target } = await fixture();
   const result = await compileWriterPrompt({
     root,
-    config: { ...defaultConfig, style: { ...defaultConfig.style, rules: ["WREN.md"] } },
+    config: { ...defaultConfig, style: { ...defaultConfig.style, rules: ["prose.md"] } },
     mode: "draft",
     spec: { path: spec, target, sealed: true },
     beatIndex: 0,
@@ -35,7 +35,7 @@ test("compiles a bounded, source-cited writer brief", async () => {
   assert.match(result.text, /Mode: draft/);
   assert.match(result.text, /Avoid purple prose/);
   assert.match(result.text, /\[\[Mara\]\] arrives/);
-  assert.ok(result.sources.includes("WREN.md"));
+  assert.ok(result.sources.includes("prose.md"));
   assert.ok(result.estimatedTokens > 0);
 });
 
@@ -43,15 +43,15 @@ test("does not duplicate a prose rules file Pi already loaded", async () => {
   const { root, spec, target } = await fixture();
   const result = await compileWriterPrompt({
     root,
-    config: { ...defaultConfig, style: { ...defaultConfig.style, rules: ["WREN.md"] } },
+    config: { ...defaultConfig, style: { ...defaultConfig.style, rules: ["prose.md"] } },
     mode: "draft",
     spec: { path: spec, target, sealed: true },
     beatIndex: 0,
     basePromptChars: 1_000,
-    loadedContextPaths: [path.join(root, "WREN.md")],
+    loadedContextPaths: [path.join(root, "prose.md")],
   });
   assert.doesNotMatch(result.text, /Avoid purple prose/);
-  assert.ok(!result.sources.includes("WREN.md"));
+  assert.ok(!result.sources.includes("prose.md"));
 });
 
 test("respects the remaining total prompt budget", async () => {

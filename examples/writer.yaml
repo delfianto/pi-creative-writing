@@ -7,7 +7,7 @@ paths:
 style:
   system: .pi/SYSTEM.md
   append_system: .pi/APPEND_SYSTEM.md
-  # WREN or other prose contracts. Keep each focused; they are compiled per turn.
+  # Prose contracts and writing rules. Keep each focused; they are compiled per turn.
   rules: []
 context:
   recent_scenes: 2
@@ -31,5 +31,6 @@ profiles:
 presets: {}
 spec:
   require_sealed: true
-  # Point this at silly-agents/skills/story-spec/scripts/validate_beat.py when available.
+  # The script may be absolute or project-relative. The story-spec validator understands the same
+  # canonical Obsidian beat callouts used by this extension.
   validator: null

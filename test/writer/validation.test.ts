@@ -8,10 +8,7 @@ import { validateBeat } from "../../src/validation.js";
 test("runs the configured story-spec validator and parses its JSON result", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
   const target = path.join(root, "Chapter-01.md");
-  await writeFile(
-    target,
-    "<!-- story-spec:beat=1:start -->\nThree words here.\n<!-- story-spec:beat=1:end -->",
-  );
+  await writeFile(target, "> [!tip] Beat 1 — Observatory, 07:15\n\nThree words here.");
   await writeFile(
     path.join(root, "validator.py"),
     "import json\nprint(json.dumps({'ok': True, 'status': 'pass', 'word_count': 3, 'target_words': 3, 'warnings': [], 'errors': []}))\n",

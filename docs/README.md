@@ -1,6 +1,35 @@
-# Documentation
+# pi-creative-writing documentation
 
-- [Architecture](architecture.md) — system boundaries, state authority, prompt composition, and
-  loadouts.
-- [Workflow](workflow.md) — commands, beat transactions, validation, and recovery.
-- [Configuration](configuration.md) — `writer.yaml`, profiles, presets, assets, and budgets.
+`pi-creative-writing` is a project-local [Pi](https://pi.dev/) extension for structured fiction
+work. It turns a sealed story specification, its mutable run ledger, and a Markdown manuscript into
+a guarded beat-by-beat workflow.
+
+It is deliberately a harness, not a novel generator or a second source of truth. The files in the
+writing project own canon and execution state. The extension discovers the active beat, assembles
+only the context appropriate to the current operation, restricts prose writes to that beat, invokes
+an external validator, and refuses to commit work that has not passed validation and acceptance.
+
+## Start here
+
+- [Features and limits](features.md) explains what the extension does, what it does not do, and the
+  terms used throughout the documentation.
+- [Configuration reference](configuration.md) documents every `writer.yaml` section, project
+  overrides, path resolution, profiles, presets, and prompt budgets.
+- [Workflow](workflow.md) covers installation, project setup, every `/writer` command, the beat
+  transaction, and recovery after interruption.
+- [Architecture](architecture.md) describes file authority, state transitions, context assembly,
+  prompt composition, and guarded filesystem writes.
+- [Skill integration](integrations.md) defines the boundary between this extension, the external
+  `story-spec` orchestrator, prose contracts, and the `spicy-writer` reviewer.
+
+## The short mental model
+
+![Responsibility map for story-spec, pi-creative-writing, prose contracts, and spicy-writer](assets/integration.svg)
+
+The extension does not silently run either skill. `story-spec` produces the files and validator
+contract consumed by the extension. A review-oriented mode or preset can prepare useful context
+for `spicy-writer`, but the reviewer remains a separate skill invocation.
+
+All ordinary project paths are relative to the directory from which Pi was launched. If an
+Obsidian vault is `/vault` and Pi is launched in `/vault/Novel`, then `Lore` means
+`/vault/Novel/Lore`, not `/vault/Lore`.

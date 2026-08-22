@@ -1,0 +1,152 @@
+# Integration with writing skills
+
+`pi-creative-writing`, `story-spec`, and `spicy-writer` solve different parts of the same workflow.
+They should cooperate through Markdown artifacts rather than duplicate one another's authority.
+
+![Responsibility map for story-spec, pi-creative-writing, prose contracts, and spicy-writer](assets/integration.svg)
+
+## Responsibility map
+
+| Component | Primary responsibility | Does not own |
+|---|---|---|
+| `story-spec` skill | Plan, revise, seal, validate, and track a beat contract using its artifact conventions. | Prose voice, unrestricted manuscript editing, canon invention after sealing. |
+| `pi-creative-writing` | Execute the selected sealed contract through guarded state, context, validation, evidence, and commit. | Creating/sealing the plan, declaring canon, or judging the whole completed work. |
+| Prose contract | Define project-specific prose voice and stylistic constraints. | Plot truth or ledger state. |
+| `spicy-writer` skill | Adversarial review of completed fiction for continuity, craft, pacing, tone, and other defects. | Drafting, rewriting, establishing plot, or changing the prose contract. |
+
+The extension is the runtime harness in the middle. It is not a replacement implementation of
+either skill.
+
+## `story-spec` relationship
+
+The external `story-spec` skill is the upstream orchestrator. Its normal artifact family is:
+
+```text
+Specs/<Chapter>-v<Revision>-Spec.md
+Specs/<Chapter>-v<Revision>-Run.md
+Specs/<Chapter>-v<Revision>-Review.md
+```
+
+The extension consumes the sealed `-Spec.md` and mutable `-Run.md`. It relies on these conventions:
+
+- YAML frontmatter supplies `status`, a seal value, and a project-relative manuscript `target`;
+- beat headings use `### Beat N: … (~X words)`;
+- the spec contains acceptance criteria for each beat;
+- the ledger has the same ordered beats and exact copied criteria;
+- ledger states use `pending`, `drafting`, `validating`, `passed`, or `blocked`;
+- an external validator accepts target, beat number, and word target and returns JSON.
+
+Use `story-spec` to author, revise, and seal those artifacts. Then select the result with
+`/writer spec`. The extension never edits the sealed spec; it mutates only the run ledger and the
+guarded manuscript span.
+
+The `story-spec` skill also describes higher-level actions such as review and correction. The
+current extension command set implements the active-beat execution transaction, not the entire
+skill command vocabulary. In particular, it has no automatic `/writer review` or correction-cycle
+command.
+
+## Beat callout standard
+
+The extension and the adjacent `story-spec` skill use the same canonical Obsidian callout as the
+durable beat separator:
+
+```markdown
+> [!tip] Beat 1 — Roundtable Hold, 07:15
+
+Beat prose begins here.
+```
+
+It must use the `tip` callout type, sequential beat number, em dash, location, comma, and 24-hour
+`HH:MM` time. The span continues until the next canonical callout or end-of-file. The write tool
+constructs this line from separate `location` and `time` arguments; model-supplied prose must not
+contain it.
+
+Configure the upstream validator directly:
+
+```yaml
+spec:
+  validator: /path/to/silly-agents/skills/story-spec/scripts/validate_beat.py
+```
+
+Before invoking it, the extension performs its own callout parse to protect context extraction and
+guarded writes. The upstream script remains authoritative for ordered contiguous separators, word
+counts, target margins, and runaway limits; its logic is invoked rather than copied into the
+extension. `/writer config` verifies that the configured script exists.
+
+## Prose contracts
+
+A prose contract is stylistic authority, not story-state authority. It can describe language,
+diction, tense, POV, dialogue, rhythm, heat level, forbidden habits, or other prose constraints
+without changing what the sealed beat must accomplish. The extension treats it as ordinary
+Markdown and does not require or recognize any particular contract format.
+
+With no active preset, place one or more prose-contract Markdown paths in `style.rules`:
+
+```yaml
+style:
+  rules:
+    - .pi/rules/prose.md
+```
+
+With presets, map the contract to the `prose` slot:
+
+```yaml
+presets:
+  language-variant:
+    assets:
+      system: .pi/presets/common/system.md
+      prose: ProjectRules/prose.md
+```
+
+Draft and review operations select prose rules; spec and validation operations do not. This keeps a
+voice contract from being mistaken for plot truth or mechanical validation criteria.
+
+For projects with different languages, keep common assets in the shared `.pi/writer.yaml` and
+override only the `prose`, `append`, or `review` slot from project-root `writer.override.yaml`.
+This changes the extension's operation-specific writing brief without replacing Pi's `SYSTEM.md` or
+using `AGENTS.md` as a rotating prose preset.
+
+## `spicy-writer` relationship
+
+`spicy-writer` is a post-draft adversarial reviewer. Its contract is to read the complete target,
+the governing prose contract, sealed spec/lore, and relevant diagnostic references; report defects
+with evidence and severity; and avoid rewriting the story itself.
+
+The extension supports this boundary in two limited ways:
+
+1. `critique` mode resolves to the `review` context profile.
+2. An active preset's review operation selects `system`, `prose`, and `review` instruction assets.
+
+For example:
+
+```yaml
+presets:
+  completed-work-review:
+    assets:
+      system: .pi/presets/review/system.md
+      prose: .pi/rules/prose.md
+      review: .pi/presets/review/spicy-writer-contract.md
+```
+
+This configures prompt material; it does not activate or impersonate the `spicy-writer` skill. Pi
+must load/invoke that skill through its own skill mechanism, and the reviewer should still produce
+the artifact required by the external `story-spec` workflow (normally `-Review.md`).
+
+The current extension context remains beat-oriented even in `critique` mode. It does not itself
+load an entire completed manuscript into a `spicy-writer` review, create the review file, decide
+whether findings are fatal, or begin a correction cycle. Treat review presets as supporting
+loadouts, not end-to-end review orchestration.
+
+## Recommended end-to-end ownership
+
+```text
+1. Author + story-spec  → create/revise spec, ledger, and target; seal the spec
+2. Extension            → select the spec and execute each guarded beat transaction
+3. story-spec validator → mechanically validate a compatible manuscript beat
+4. Author/extension     → record criterion evidence and commit beats
+5. spicy-writer         → review the complete target against its prose contract, spec, and canon
+6. story-spec           → decide and orchestrate any correction revision
+```
+
+At every boundary, Markdown remains the handoff format. No model or extension session becomes a
+hidden second ledger.

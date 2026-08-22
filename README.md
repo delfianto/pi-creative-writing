@@ -1,5 +1,7 @@
 # pi-creative-writing
 
+![pi-creative-writing — creative writing under control](docs/assets/hero.svg)
+
 A [Pi](https://pi.dev/) package for structured, LLM-assisted fiction. Markdown vault files and
 sealed `story-spec` contracts own story state; Pi supplies guarded workflow, context composition,
 and model tools.
@@ -49,13 +51,16 @@ cp /path/to/pi-creative-writing/examples/writer.yaml \
   /path/to/my-obsidian-vault/my-novel-project/.pi/writer.yaml
 ```
 
-Edit the project-local `.pi/writer.yaml`. At minimum, point `spec.validator` at the validator from
-your `silly-agents` checkout:
+Edit the project-local `.pi/writer.yaml`. Beat validation requires an external validator:
 
 ```yaml
 spec:
   validator: /path/to/silly-agents/skills/story-spec/scripts/validate_beat.py
 ```
+
+The extension and the current `story-spec` validator use the same canonical Obsidian callout
+separator: `> [!tip] Beat N — Location, HH:MM`. The configured script may be absolute or relative
+to the writing project.
 
 To use one shared `.pi/writer.yaml` while changing language or stylistics per project, create
 `writer.override.yaml` in the project directory—not inside `.pi/`. The override merges with the
@@ -73,7 +78,7 @@ presets:
     assets:
       system: .pi/presets/ds-v4-flash-creative-0.2/system.md
       append: .pi/presets/ds-v4-flash-creative-0.2/append.md
-      prose: .pi/presets/ds-v4-flash-creative-0.2/WREN.md
+      prose: .pi/presets/ds-v4-flash-creative-0.2/prose.md
       spec: .pi/presets/ds-v4-flash-creative-0.2/spec.md
       review: .pi/presets/ds-v4-flash-creative-0.2/review.md
 ```
@@ -81,6 +86,10 @@ presets:
 The active operation chooses which assets are loaded: `draft` uses `system`, `append`, and
 `prose`; `spec` uses `spec`; `validate`, `accept`, and `commit` load none of these prose assets;
 and `review` uses `system`, `prose`, and `review`.
+
+Loadouts can bind tuned prompt sets to particular models, genres, languages, voices, audiences, or
+review workflows. Switching a preset changes only the extension's operation-specific writing brief;
+you do not need to replace Pi's `SYSTEM.md` or repurpose `AGENTS.md` as a prose-style switch.
 
 Activate it from Pi:
 
@@ -112,6 +121,8 @@ the one legal active beat, or why the project is blocked.
 
 The transaction workflow is explicit:
 
+![Guarded beat transaction from pending to passed](docs/assets/beat.svg)
+
 ```text
 /writer beat open
 # let writer_replace_active_beat write the active beat prose
@@ -123,8 +134,9 @@ The transaction workflow is explicit:
 
 `validate` moves the beat to `validating`, checks the marker structure, then invokes the
 configured `story-spec` validator. A failed validation leaves the beat validating for repair.
-`writer_replace_active_beat` is the preferred model tool for prose: it owns the marker pair and
-can replace only the active beat. `commit` requires a recorded passing mechanical validation and
+`writer_replace_active_beat` is the preferred model tool for prose: it constructs the canonical
+callout from `location` and `time` and can replace only the active beat. `commit` requires a
+recorded passing mechanical validation and
 evidence for every copied acceptance criterion before it marks a beat `passed`. `/writer resume`
 shows the single safe next action after an interruption.
 
@@ -132,7 +144,15 @@ shows the single safe next action after an interruption.
 `/writer prompt` shows the operation-resolved writer brief and its manifest. Loadouts are managed
 with `/writer preset list|use <name>|status|clear`.
 
-See [docs](docs/README.md) for architecture, workflow, and complete configuration.
+![Responsibility map for story-spec, pi-creative-writing, prose contracts, and spicy-writer](docs/assets/integration.svg)
+
+The [documentation](docs/README.md) now covers:
+
+- [what the extension does and deliberately does not do](docs/features.md);
+- [the complete configuration schema and project overrides](docs/configuration.md);
+- [installation, commands, tools, transactions, and recovery](docs/workflow.md);
+- [state, context, prompts, markers, and filesystem authority](docs/architecture.md); and
+- [the boundaries with `story-spec`, prose contracts, and `spicy-writer`](docs/integrations.md).
 
 ## Development
 

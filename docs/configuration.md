@@ -1,12 +1,36 @@
-# Configuration
+# Configuration reference
 
-Configure a vault in `.pi/writer.yaml`.
+The extension loads configuration from the Pi project directory—the current working directory when
+Pi starts—not from the enclosing Obsidian vault.
+
+```text
+<project>/.pi/writer.yaml       shared/base configuration
+<project>/writer.override.yaml optional project-local override
+```
+
+If neither file exists, built-in defaults are used. Run `/writer config` to see the merged result
+and audit its filesystem dependencies.
+
+## Complete example
 
 ```yaml
+mode: draft
+
 paths:
   lore: Lore
   scenes: Scenes
   specs: Specs
+
+style:
+  system: .pi/SYSTEM.md
+  append_system: .pi/APPEND_SYSTEM.md
+  # Markdown prose contracts and writing rules. An empty list is valid.
+  rules:
+    - .pi/prose.md
+
+context:
+  recent_scenes: 2
+  max_lore_chars: 24000
 
 prompt:
   max_total_chars: 40000
@@ -14,48 +38,269 @@ prompt:
   max_rule_chars: 6000
 
 profiles:
-  draft: { contract: true, prose: true, lore: true, proseRules: true }
-  validate: { contract: true, prose: true, lore: false, proseRules: false }
+  spec:     { contract: false, prose: false, lore: true,  proseRules: false }
+  draft:    { contract: true,  prose: true,  lore: true,  proseRules: true  }
+  validate: { contract: true,  prose: true,  lore: false, proseRules: false }
+  accept:   { contract: true,  prose: true,  lore: false, proseRules: false }
+  commit:   { contract: true,  prose: false, lore: false, proseRules: false }
+  review:   { contract: true,  prose: true,  lore: true,  proseRules: true  }
 
 presets:
-  ds-v4-flash-creative-0.2:
-    model: opencode-go/deepseek-yada-yada
+  primary-draft:
+    model: provider/model-id
     assets:
-      system: .pi/presets/ds/system.md
-      append: .pi/presets/ds/append.md
-      prose: .pi/presets/ds/WREN.md
-      spec: .pi/presets/ds/spec.md
-      review: .pi/presets/ds/review.md
+      system: .pi/presets/primary/system.md
+      append: .pi/presets/primary/append.md
+      prose: .pi/presets/primary/prose.md
+      spec: .pi/presets/primary/spec.md
+      review: .pi/presets/primary/review.md
 
 spec:
   require_sealed: true
   validator: /absolute/or/project-relative/path/to/validate_beat.py
 ```
 
-Without an active preset, legacy `style.system`, `style.append_system`, and `style.rules` are used
-as a draft/review fallback. A preset asset is loaded only if the resolved operation requests its
-slot. Every `paths`, `style`, and preset `assets` path must be relative to Pi's project directory
-(the directory from which Pi was launched) and must resolve inside it. The project may itself be a
-subdirectory of an Obsidian vault; paths do not resolve from the vault root. Omit unused asset
-slots, or set them to `null` or an empty string; they are skipped. `spec.validator` is the
-exception: it may be an absolute path to the external `story-spec` validator. Missing validator
-configuration blocks validation rather than silently skipping it.
+All numeric limits are non-negative integer character counts. Unknown modes, malformed mappings,
+invalid path types, and unknown preset asset slots are configuration errors.
+
+## `mode`
+
+The mode is the default behavior selected at startup. `/writer mode <name>` changes it for the
+current project session.
+
+| Mode | Resolved prompt operation |
+|---|---|
+| `brainstorm` | `spec` |
+| `spec` | `spec` |
+| `lore` | `spec` |
+| `draft` | `draft` |
+| `rewrite` | `draft` |
+| `critique` | `review` |
+
+An active beat in `validating` state forces the `validate` operation regardless of the selected
+mode. The `accept` and `commit` profiles exist for transaction-specific context construction, but
+the current automatic per-turn resolver does not select them: command execution records evidence
+or commits directly, while a validating beat continues to resolve as `validate`.
+
+## `paths`
+
+| Key | Default | Purpose |
+|---|---|---|
+| `paths.lore` | `Lore` | Markdown canon notes used for linked-lore lookup. |
+| `paths.scenes` | `Scenes` | Project scene directory created and audited by the extension. |
+| `paths.specs` | `Specs` | Root searched recursively by the interactive spec picker. |
+
+These paths must be relative, remain inside the project directory after normalization, and point to
+directories. Absolute paths and `..` escapes are rejected.
+
+For example, with Pi launched from `~/Obsidian/FooVault/BarProject`:
+
+```yaml
+paths:
+  lore: Lore
+```
+
+resolves to `~/Obsidian/FooVault/BarProject/Lore`. It never resolves to
+`~/Obsidian/FooVault/Lore` merely because that directory is an Obsidian vault root.
+
+## `style`
+
+`style` is the fallback prompt-asset configuration used when no preset is active.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `style.system` | `.pi/SYSTEM.md` | Primary writing instruction file. |
+| `style.append_system` | `.pi/APPEND_SYSTEM.md` | Additional writing instruction file. |
+| `style.rules` | `[]` | Ordered list of project-relative Markdown prose contracts and writing-rule files. |
+
+Yes, `rules` is a YAML list of paths to Markdown files. It is not a list of inline rule strings:
+
+```yaml
+style:
+  rules:
+    - .pi/rules/prose.md
+    - .pi/rules/dialogue.md
+```
+
+Fallback style files are selected only for `draft` and `review`. When a preset is active, the
+preset's operation-specific assets replace this fallback as a whole; the extension does not append
+legacy style files to preset assets.
+
+Unlike optional preset slots, each `style` path is required to be a non-empty project-relative
+string, and each `style.rules` entry must be non-empty. If you do not want a fallback rule file, use
+`rules: []`. `/writer config` reports missing configured files.
+
+## `context`
+
+| Key | Default | Runtime effect |
+|---|---:|---|
+| `context.max_lore_chars` | `24000` | Maximum total characters of linked lore loaded into a context snapshot. |
+| `context.recent_scenes` | `2` | Reserved configuration; the current assembler does not yet load recent scene files. |
+
+Linked lore is deliberately narrow. The assembler extracts Obsidian wikilinks such as
+`[[Mara Venn]]` from the active beat contract, recursively scans Markdown files beneath
+`paths.lore`, matches link names to lore-file basenames case-insensitively, and stops at the lore
+budget. It does not inject every lore file or follow links found in the manuscript.
+
+## `prompt`
+
+| Key | Default | Purpose |
+|---|---:|---|
+| `prompt.max_total_chars` | `40000` | Ceiling for the complete Pi base prompt plus the injected writer brief. |
+| `prompt.max_injected_chars` | `12000` | Ceiling for the writer brief alone. |
+| `prompt.max_rule_chars` | `6000` | Ceiling for selected prompt-asset contents within that brief. |
+
+The available injection budget is the smaller of `max_injected_chars` and the space left under
+`max_total_chars` after Pi's existing prompt. Sources are truncated to fit and listed in the prompt
+manifest. These are deterministic character budgets; the displayed token count is only an
+estimate.
+
+## `profiles`
+
+Profiles decide which story context classes an operation may receive. Omitted operations or flags
+inherit the defaults shown in the complete example.
+
+| Flag | Adds when available |
+|---|---|
+| `contract` | Active beat contract from the sealed spec. |
+| `prose` | Preceding beat prose and active beat prose from the target manuscript. |
+| `lore` | Lore files linked directly from the active beat contract. |
+| `proseRules` | Allows the prompt compiler's implicit fallback-rule resolution when no explicit asset list is supplied. |
+
+Profiles control story context, while presets control instruction assets. They are separate
+mechanisms: a draft profile can allow lore while the preset determines which prose and system files
+instruct the model.
+
+The interactive extension currently supplies an explicit operation-resolved asset list to the
+compiler for both automatic turns and `/writer prompt`. Consequently, preset/fallback slot
+selection is authoritative there and changing only `profiles.<operation>.proseRules` does not remove
+those explicit assets. The flag remains part of the compiler API, but should not be treated as a
+runtime replacement for omitting a preset slot or clearing `style.rules`.
+
+## `presets`
+
+A preset is a named loadout containing an optional Pi model ID and zero or more instruction assets.
+It lets the writing harness change model-facing instructions as one coherent unit without replacing
+Pi's project-wide `SYSTEM.md`, editing `AGENTS.md`, or manually shuffling prompt files between
+sessions.
+
+### What loadouts can express
+
+| Use case | How the loadout helps |
+|---|---|
+| Model-specific calibration | Tie a provider/model to the system, append, prose, spec, and review prompts written for that model's strengths and quirks. |
+| Genre-specific writing | Keep distinct prose contracts for mystery, romance, horror, comedy, literary fiction, or any other genre without changing project governance. |
+| Language and localization | Select writing instructions for another language, dialect, register, dialogue convention, or translation workflow. |
+| Voice and audience | Switch between POV, tense, age category, formality, serial-fiction cadence, or other editorial contracts. |
+| Workflow phase | Give specification, drafting, and review operations different instructions instead of injecting one enormous universal prompt. |
+| Model evaluation | Compare models with their own tuned prompt sets while keeping the same sealed spec, lore, manuscript, and ledger. |
+| Shared defaults with local variation | Inherit a common loadout from a symlinked `.pi/`, then replace only the model or affected assets in `writer.override.yaml`. |
+
+The result is scoped flexibility: Pi still owns its base prompt and `AGENTS.md`, while the extension
+selects only the writing instructions required for the current operation and active loadout.
+
+### Example loadout
+
+```yaml
+presets:
+  literary-draft:
+    model: provider/model-id
+    assets:
+      system: .pi/presets/common/system.md
+      append: .pi/presets/literary/append.md
+      prose: .pi/presets/literary/prose.md
+      spec: .pi/presets/common/spec.md
+      review: .pi/presets/literary/review.md
+```
+
+`/writer preset use literary-draft` activates the loadout. If `model` is present, activation
+also asks Pi to switch models; activation fails atomically if that provider/model is unavailable or
+unauthenticated. A missing, `null`, or blank model leaves Pi's current model unchanged.
+
+### Asset slots by operation
+
+| Operation | Selected slots |
+|---|---|
+| `spec` | `spec` |
+| `draft` | `system`, `append`, `prose` |
+| `validate` | none |
+| `accept` | none |
+| `commit` | none |
+| `review` | `system`, `prose`, `review` |
+
+Asset order is the order shown in the table. Omitted, `null`, or blank slots are skipped. Every
+non-empty asset path must be project-relative and remain inside the project. The accepted `lore`
+asset slot is currently not selected by any operation; linked canon comes from `paths.lore` under
+profile control instead.
+
+## `spec`
+
+| Key | Default | Meaning |
+|---|---|---|
+| `spec.require_sealed` | `true` | Require `status: sealed` and a string `sealed` value in the selected spec's YAML frontmatter. |
+| `spec.validator` | `null` | External validator script invoked by `python3` during beat validation. |
+
+The validator is the one path allowed to be absolute. A relative validator path resolves from the
+project directory. `null`, a blank string, or a nonexistent file is reported by `/writer config`;
+validation is blocked rather than silently treated as passing.
+
+The current `silly-agents/skills/story-spec/scripts/validate_beat.py` recognizes the same canonical
+Obsidian callout separators as this extension. See [story-spec integration](integrations.md#beat-callout-standard)
+for the exact grammar.
 
 ## Shared configuration and project overrides
 
-The extension reads `.pi/writer.yaml`, then optionally reads `writer.override.yaml` from Pi's
-project directory (not from `.pi/`). This supports a shared `.pi/` directory or symlink while
-keeping each project's language and stylistic choices local.
-
-Mappings merge recursively. Scalar values replace shared values. Lists—including `style.rules`—
-replace the shared list. Preset `assets` merge by slot, so an override can replace one asset while
-retaining the others; use `null` or an empty string to remove an inherited slot.
+The extension first reads `.pi/writer.yaml`, then deep-merges `writer.override.yaml` from the
+project root. This layout is designed for a shared or symlinked `.pi/`:
 
 ```text
 FooVault/
-├── .pi/                         # shared or symlinked
-│   └── writer.yaml
-└── BarProject/                  # launch Pi here
+├── .pi/
+│   ├── writer.yaml                  # shared defaults
+│   └── presets/
+└── FooProject/
     ├── .pi -> ../.pi
-    └── writer.override.yaml
+    └── writer.override.yaml         # Foo-specific choices
 ```
+
+Mappings merge recursively. Scalars replace inherited scalars. Lists, including `style.rules`,
+replace the inherited list instead of appending. Preset assets merge by slot.
+
+Shared `.pi/writer.yaml`:
+
+```yaml
+presets:
+  prose:
+    model: provider/shared-model
+    assets:
+      system: .pi/presets/common/system.md
+      prose: .pi/presets/common/prose.md
+      review: .pi/presets/common/review.md
+```
+
+Project-root `writer.override.yaml`:
+
+```yaml
+presets:
+  prose:
+    assets:
+      prose: ProjectRules/prose.md
+      review: null
+```
+
+The merged preset retains `model` and `system`, replaces `prose`, and removes `review`. Empty
+strings remove inherited preset slots too. Paths in both files still resolve from the project root,
+including paths lexically written in the shared, symlinked file.
+
+## Auditing the result
+
+Run:
+
+```text
+/writer config
+```
+
+The audit reports all discovered problems in one pass: configuration parsing, the `.pi` directory,
+configured project directories, fallback style files, rule files, every preset asset, and the
+validator. It does not create missing prompt assets or specs. Use `/writer init` only for the three
+configured project directories.

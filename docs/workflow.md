@@ -1,40 +1,222 @@
 # Workflow
 
-## Setup
+## Install the extension
 
-Run `/writer` or `/writer help` to show the available writer commands.
+Run Pi from the writing project, which may be a subdirectory of an Obsidian vault.
 
-Run `/writer init`, set a sealed spec with `/writer spec <path>`, then inspect `/writer status`.
-Run `/writer spec` without a path to select recursively from convention-named files under `Specs/`:
-`1.01-v1-Spec.md` or `10-v1-Spec.md`. It also accepts a Pi `@` file-reference token or a plain
-project-relative path. Run `/writer spec clear` to unselect the active spec without changing any
-spec or ledger file.
+Install a tagged package and record it in the project's `.pi/settings.json`:
 
-Run `/writer config` to audit project readiness. It reports configuration errors, required
-directories, configured style and preset asset files, and the configured validator path without
-stopping at the first problem.
+```bash
+cd /path/to/FooVault/BarProject
+pi install -l git:github.com/delfianto/pi-creative-writing@v0.1.0
+```
 
-## Beat transaction
+For extension development, link the source directory locally instead:
+
+```bash
+mkdir -p /path/to/FooVault/BarProject/.pi/extensions
+ln -s /absolute/path/to/pi-creative-writing/src \
+  /path/to/FooVault/BarProject/.pi/extensions/pi-creative-writing
+```
+
+The package manifest declares `src/index.ts`; the development symlink exposes that same entry point
+as `.pi/extensions/pi-creative-writing/index.ts`. Do not add another nested `extensions/` directory
+inside this repository.
+
+Copy the example configuration if the project does not already have shared configuration:
+
+```bash
+mkdir -p /path/to/FooVault/BarProject/.pi
+cp /absolute/path/to/pi-creative-writing/examples/writer.yaml \
+  /path/to/FooVault/BarProject/.pi/writer.yaml
+```
+
+After installing or changing extension code, run Pi's `/reload` command. The writer extension does
+not implement its own reload mechanism.
+
+## Prepare story artifacts
+
+Run:
+
+```text
+/writer init
+/writer config
+```
+
+`init` creates only the configured `Lore`, `Scenes`, and `Specs` directories. `config` audits the
+merged configuration and its paths.
+
+Before selecting a story, use the external `story-spec` workflow to prepare:
+
+- a convention-named sealed spec such as `Specs/1.04-v2-Spec.md`;
+- a matching `Specs/1.04-v2-Run.md` ledger;
+- the manuscript path declared by the spec's `target` frontmatter field;
+- any linked lore and prose-contract files needed by the project.
+
+The extension intentionally does not synthesize missing specs or ledgers. See
+[Skill integration](integrations.md) before configuring the external validator.
+
+## Select the project state
+
+```text
+/writer spec
+/writer preset use
+/writer mode draft
+/writer status
+```
+
+Calling `/writer spec` without a path opens a recursive selector beneath `paths.specs`. Picker
+filenames must match one of these shapes:
+
+```text
+1.01-v1-Spec.md
+10-v1-Spec.md
+```
+
+More precisely, the basename must be `<digits>[.<digits>]-v<digits>-Spec.md`. A direct project-
+relative path may select a file with another name, although following the `story-spec` convention is
+recommended.
+
+The command also strips a leading `@` from a Pi file-reference token and accepts one matching pair
+of surrounding quotes:
+
+```text
+/writer spec Specs/1.04-v2-Spec.md
+/writer spec @Specs/1.04-v2-Spec.md
+/writer spec "Specs/Volume 1/1.04-v2-Spec.md"
+```
+
+Pi's generic `@` completion behavior belongs to Pi itself; the extension receives the completed
+argument and normalizes it. Interactive `/writer spec` is the dependable extension-owned picker.
+
+Selection verifies the spec, its seal when required, and the adjacent run ledger before saving
+state. `/writer spec clear` unselects it without modifying either file. Mode, spec, and preset
+selection are stored in project-local `.writer/session.json`.
+
+## Execute one beat
+
+The normal transaction is:
 
 ```text
 /writer beat open
-writer_replace_active_beat(prose)
+# Ask the model to draft. It calls writer_replace_active_beat with location, time, and prose.
 /writer beat validate
-/writer beat accept 1 <evidence>
+/writer beat accept 1 <specific evidence from the manuscript>
+/writer beat accept 2 <specific evidence from the manuscript>
 /writer beat commit
 ```
 
-`validate` invokes the configured `story-spec` validator and records its result. A failed result
-leaves the beat validating for repair. `commit` rejects missing validation or acceptance evidence.
+### 1. Open
 
-## Supporting commands
+`/writer beat open` moves the first non-passed beat from `pending` to `drafting`. It does not write
+prose.
 
-- `/writer mode <name>` selects the default behavior profile.
-- `/writer context` shows bounded active context.
-- `/writer prompt` shows the resolved injected writer brief and source manifest.
-- `/writer resume` states the safe next action for interrupted work.
-- `/writer preset list|use [name]|status|clear` manages loadouts. Run `/writer preset use` without
-  a name to select interactively.
+### 2. Draft
 
-The extension displays the active writer spec, mode, and preset in a compact widget above Pi's
-editor. It refreshes when these settings change and when a session starts.
+During `drafting`, the model can call `writer_replace_active_beat` with three fields:
+
+- `location`: non-empty and containing no comma or newline;
+- `time`: a 24-hour time in exact `HH:MM` form;
+- `prose`: active-beat prose without a beat callout.
+
+The tool constructs `> [!tip] Beat N — Location, HH:MM`, creates or replaces that callout's span in
+the target manuscript, and verifies the persisted callout and prose. It cannot write a later beat,
+accept empty prose, or accept a beat separator inside the prose argument.
+
+Calling the tool again while the beat remains drafting replaces the same span, which supports
+iteration without widening the write boundary.
+
+### 3. Validate
+
+`/writer beat validate` moves a drafting beat to `validating`, extracts `~X words` from its
+`### Beat N: … (~X words)` spec heading, verifies the ordered canonical callouts, and executes:
+
+```text
+python3 <spec.validator> \
+  --target <resolved-manuscript-path> \
+  --beat <one-based-beat-number> \
+  --target-words <X>
+```
+
+The script must print the expected JSON result. The extension records status, word count, warnings,
+and errors in the run ledger. A failed result does not pass or commit the beat; repair the prose and
+run validation again. In the current command workflow the ledger remains `validating` after a
+reported failure.
+
+### 4. Record acceptance evidence
+
+For every acceptance criterion, record a concise location or observation proving the manuscript
+satisfies it:
+
+```text
+/writer beat accept 1 Paragraph 3 establishes the locked-room constraint before entry.
+```
+
+Acceptance is allowed only while validating. Before writing evidence, the extension compares every
+ledger criterion with the sealed spec's criterion at the same position. They must match exactly.
+Evidence cannot be empty and an already accepted criterion cannot be accepted twice.
+
+### 5. Commit
+
+`/writer beat commit` moves the beat to `passed` only if a passing mechanical validation is recorded
+and every acceptance criterion is checked with evidence. The next non-passed beat then becomes
+active. Committing does not edit or reseal the story spec.
+
+## Command reference
+
+| Command | Effect |
+|---|---|
+| `/writer` or `/writer help` | Show the built-in command guide. |
+| `/writer init` | Create configured lore, scene, and spec directories without overwriting files. |
+| `/writer status` | Show mode, selected spec, target, active beat, and ledger state. |
+| `/writer config` | Audit merged config, directories, prompt assets, and validator paths. |
+| `/writer mode <name>` | Select `brainstorm`, `spec`, `draft`, `rewrite`, `critique`, or `lore`. |
+| `/writer spec [path]` | Interactively select or directly activate a spec. |
+| `/writer spec clear` | Unselect the spec without changing story artifacts. |
+| `/writer preset list` | List configured loadouts. |
+| `/writer preset use [name]` | Interactively select or directly activate a preset. |
+| `/writer preset status` | Show the active preset. |
+| `/writer preset clear` | Clear the preset and return to fallback `style` assets. |
+| `/writer context` | Show the raw bounded snapshot for the active beat. |
+| `/writer prompt` | Show the resolved operation, brief, manifest, and budget information. |
+| `/writer beat open` | Transition the active beat to drafting. |
+| `/writer beat validate` | Run callout checks and the configured external validator. |
+| `/writer beat accept N EVIDENCE` | Record evidence for one exact criterion. |
+| `/writer beat commit` | Pass the beat after validation and acceptance gates. |
+| `/writer resume` | Re-read disk state and show the next safe action. |
+
+The widget above Pi's editor shows the selected spec, mode, and preset. It refreshes on session
+start and when those selections change. `/writer status` remains the authoritative detailed view.
+
+## Model tools
+
+| Tool | Mutation | Intended use |
+|---|---|---|
+| `writer_get_status` | None | Let the model inspect the legal active beat. |
+| `writer_get_context` | None | Let the model inspect the source-cited raw context snapshot. |
+| `writer_replace_active_beat` | Target manuscript only | Construct the canonical callout and replace its active prose span. |
+
+The replace tool is available only when the active ledger beat is `drafting`. Commands, not the
+model, own state transitions, mechanical validation, evidence recording, and commit.
+
+## Recovery and common failures
+
+Use `/writer resume` after restarting Pi or losing conversation context. It derives the next action
+from the selected spec and ledger.
+
+- **No active spec:** run `/writer spec`, or inspect `/writer config` and the specs directory.
+- **Missing `-Run.md`:** create it through the `story-spec` workflow; selection will not fabricate
+  one.
+- **Spec is not sealed:** finish and seal the external spec, or deliberately disable
+  `require_sealed` for a non-production workflow.
+- **Missing `Memory` directory:** this extension has no `Memory` path or Markdown-memory
+  requirement. Check another skill or stale configuration producing the error.
+- **Malformed beat callouts:** repair wrong callout types, invalid location/time syntax, duplicates,
+  gaps, or out-of-order separators before drafting or validating. Legacy HTML markers are rejected.
+- **No validator configured:** set a compatible script and rerun `/writer config`; validation never
+  silently skips this gate.
+- **Preset model unavailable:** authenticate the provider or remove/change the preset model. The
+  previously active preset remains unchanged when activation fails.
+- **Prompt asset omitted:** omit the preset slot or set it to `null`/`""`; do not point it at a
+  nonexistent placeholder file.
+- **Changed extension not visible:** run Pi's `/reload`.

@@ -1,44 +1,149 @@
 # Architecture
 
-## Authority
+## Authority and trust boundaries
 
-```text
-Markdown vault + sealed story-spec  → canonical contract and artifacts
-Pi writer extension                 → legal transitions, validation, context compiler
-LLM                                 → candidate prose and analysis
+![The sealed contract flows through the writer harness into guarded Markdown artifacts](assets/hero.svg)
+
+The model is a candidate-prose and analysis engine. It does not own canon, the active beat, legal
+state transitions, validation results, or the acceptance ledger. Those facts are reconstructed from
+files for every command or tool call.
+
+Pi continues to own its base system prompt, `AGENTS.md` discovery, loaded skills, provider policy,
+and conversation context. The extension does not strip or reinject those sources. It appends one
+bounded `<writer-harness>` brief during Pi's `before_agent_start` event.
+
+## Artifact ownership
+
+| Artifact | Owner | Read/write behavior |
+|---|---|---|
+| `*-Spec.md` | `story-spec` workflow/author | Extension reads; never writes. |
+| `*-Run.md` | Beat execution workflow | Extension reads and mutates transitions, validation, and evidence. |
+| Target manuscript | Author plus guarded writer tool | Extension replaces only the active callout span. |
+| Lore Markdown | Author/canon workflow | Extension reads only explicitly linked notes. |
+| `*-Review.md` | External reviewer such as `spicy-writer` | Not created or mutated by current commands. |
+| `.writer/session.json` | Extension | Stores selected mode, spec, and preset for this project. |
+
+The run ledger sits beside its spec. For `Specs/1.04-v2-Spec.md`, the expected ledger is
+`Specs/1.04-v2-Run.md`. The manuscript target comes from the spec's YAML frontmatter and resolves
+from the Pi project directory.
+
+## Spec and ledger parsing
+
+The selected spec must contain YAML frontmatter with a non-empty `target` string. With the default
+`require_sealed: true`, its frontmatter must also contain `status: sealed`.
+
+Beat contracts are sections headed `### Beat N:`. The extension expects each contract's acceptance
+criteria beneath `**Acceptance Criteria:**`. The run ledger must have matching `## Beat N` sections,
+a `- Status: <state>` line, and a `### Acceptance` section containing the exact criterion text.
+Evidence is attached to that copied criterion, so paraphrasing it in the ledger breaks the mapping.
+
+The external `story-spec` skill remains canonical for the full artifact format. The extension
+parses only the fields required to guard its workflow.
+
+## Transaction state machine
+
+![Guarded beat transaction from pending to passed](assets/beat.svg)
+
+`passed` is terminal. The active beat is always the first ledger beat not in `passed`; any attempt
+to operate on a later beat is rejected. In particular:
+
+- opening changes only `pending → drafting`;
+- validation changes `drafting → validating`, checks the manuscript, invokes the validator, and
+  records its result;
+- a validator failure is recorded while the command workflow remains validating; it is repairable
+  and cannot be committed;
+- commit requires the last recorded validation to pass and every acceptance criterion to contain
+  evidence before `validating → passed`.
+
+The pure state machine supports `validating ↔ blocked`. The current `/writer beat` command surface
+does not expose a separate `blocked` subcommand; failed validation is reported for repair and
+revalidation.
+
+## Manuscript addressing
+
+The extension addresses prose with the canonical `story-spec` Obsidian callout separator:
+
+```markdown
+> [!tip] Beat 1 — Roundtable Hold, 07:15
+
+Beat prose belongs here.
 ```
 
-The LLM never owns story state. A sealed spec is immutable; its run ledger is mutable execution
-state. Beat markers are stable manuscript addresses.
+The callout line is the separator. A beat span starts after its callout and ends at the next beat
+callout, or at end-of-file for the final beat. The grammar is exact: `tip`, a sequential beat number,
+an em dash, a non-empty comma-free location, and a 24-hour `HH:MM` time.
 
-## Transaction model
+`writer_replace_active_beat` accepts `location`, `time`, and prose as separate fields and constructs
+the separator itself. It rejects empty prose, separator injection, malformed location/time fields,
+duplicate callouts, out-of-order callouts, and any later beat already present. Legacy HTML beat
+markers are rejected rather than silently mixed with the new standard.
+
+This format is an implementation contract, not decoration: guarded replacement, context
+extraction, active prose selection, pre-validator checks, and the external `story-spec` validator
+all parse the same span boundaries.
+
+## Operation resolution
+
+Before a model turn, the extension derives one operation:
 
 ```text
-pending → drafting → validating → passed
-                         ↘ blocked
+if active state is validating → validate
+else brainstorm/spec/lore mode → spec
+else critique mode             → review
+else draft/rewrite mode        → draft
 ```
 
-Only the first non-passed beat may change. Guarded prose writes affect the active marker span
-only. Commit requires passing mechanical validation and criterion-level evidence.
+That operation selects one context profile and, when a preset is active, a fixed list of asset
+slots. This prevents a prose-heavy loadout from leaking into mechanical validation merely because
+the files are available.
 
-## Context composition
+## Context assembly
 
-Pi's base prompt, skills, and `AGENTS.md` remain Pi-managed. The extension appends one bounded
-writer brief. It selects sources by operation, not by availability:
+The raw snapshot contains:
 
-| Operation | Assets/context |
-|---|---|
-| spec | spec asset and relevant canon; no prose rules |
-| draft | system, append, prose assets; beat, preceding prose, linked lore |
-| validate | beat and active prose; no WREN or lore |
-| accept/commit | criteria and validation state only |
-| review | review/prose assets and completed target |
+- the active beat contract sliced from the sealed spec;
+- preceding prose (the immediately preceding callout span, or up to 4,000 trailing manuscript
+  characters for the first beat);
+- prose already present in the active beat span;
+- Markdown lore notes whose basenames match wikilinks in the active contract;
+- fallback system/append-system contents for inspection.
 
-## Loadouts
+The selected profile then gates contract, prose, and lore. For drafting, `prose` means preceding
+prose; for validation and review it means active-beat prose. Lore lookup is recursive but
+contract-directed and stops at `context.max_lore_chars`.
 
-A preset maps stable slots (`system`, `append`, `prose`, `spec`, `review`, `lore`) to files. An
-operation chooses slots. This prevents a model-specific prose contract from appearing during spec
-or validation merely because a preset is selected.
+`context.recent_scenes` is parsed but is not consumed by the current assembler. The configured
+`Scenes` directory is created and audited, not automatically injected.
 
-`/writer prompt` exposes the resolved operation, source manifest, character budget, token estimate,
-and truncation.
+## Prompt composition and budgets
+
+Prompt compilation happens in this order:
+
+1. Build a short invariant writer-harness instruction block.
+2. Resolve instruction assets from the active preset and operation, or use fallback `style` assets
+   for draft/review when no preset is active.
+3. Exclude any asset path Pi reports as already loaded context.
+4. Truncate combined assets to `prompt.max_rule_chars`.
+5. Add only context classes enabled by the operation profile.
+6. Truncate the entire brief to both `max_injected_chars` and the room remaining beneath
+   `max_total_chars` after Pi's base prompt.
+
+`/writer prompt` exposes the operation, source manifest, character count, approximate token count,
+and whether truncation occurred. Missing optional prompt assets produce no content at compile time;
+`/writer config` is the explicit place to detect them.
+
+## Filesystem safety
+
+All paths declared by `writer.yaml` or `writer.override.yaml`, except `spec.validator`, must be
+relative to and remain within the Pi project. Normalized configured paths that escape through `..`
+are rejected. The interactive picker returns only matching files beneath the configured specs
+directory.
+
+A directly supplied `/writer spec <path>` and a spec's own `target` frontmatter are resolved with
+Node path semantics but are not currently subjected to the configuration parser's containment
+guard. Use project-relative, in-project values; do not treat direct spec selection as a security
+sandbox.
+
+The extension performs no whole-vault mutation, no background indexing, and no autonomous memory
+write. Its material writes are limited to `.writer/session.json`, the selected run ledger, and the
+active manuscript target through the guarded tool.

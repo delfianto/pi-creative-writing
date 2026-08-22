@@ -5,41 +5,68 @@ import path from "node:path";
 import test from "node:test";
 import { replaceActiveBeat } from "../../src/draft.js";
 
-test("creates and verifies the active beat's canonical marker pair", async () => {
+test("creates and verifies the active beat's canonical Obsidian callout", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
   const target = path.join(root, "Chapter-01.md");
-  await replaceActiveBeat(target, 0, "Mara stepped into the observatory.");
+  await replaceActiveBeat(target, 0, "Mara stepped into the observatory.", {
+    location: "Observatory",
+    time: "07:15",
+  });
   assert.equal(
     await readFile(target, "utf8"),
-    "<!-- story-spec:beat=1:start -->\nMara stepped into the observatory.\n<!-- story-spec:beat=1:end -->\n",
+    "> [!tip] Beat 1 — Observatory, 07:15\n\nMara stepped into the observatory.\n",
   );
 });
 
 test("replaces only the active beat and preserves an earlier checkpoint", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
   const target = path.join(root, "Chapter-01.md");
-  await writeFile(
-    target,
-    "<!-- story-spec:beat=1:start -->\nEarlier prose.\n<!-- story-spec:beat=1:end -->\n",
-  );
-  await replaceActiveBeat(target, 1, "Later prose.");
-  await replaceActiveBeat(target, 1, "Revised later prose.");
+  await writeFile(target, "> [!tip] Beat 1 — Observatory, 07:15\n\nEarlier prose.\n");
+  await replaceActiveBeat(target, 1, "Later prose.", {
+    location: "Great Hall",
+    time: "08:00",
+  });
+  await replaceActiveBeat(target, 1, "Revised later prose.", {
+    location: "Great Hall",
+    time: "08:00",
+  });
   const result = await readFile(target, "utf8");
+  assert.match(result, /> \[!tip\] Beat 1 — Observatory, 07:15/);
   assert.match(result, /Earlier prose\./);
+  assert.match(result, /> \[!tip\] Beat 2 — Great Hall, 08:00/);
   assert.match(result, /Revised later prose\./);
-  assert.doesNotMatch(result, /Later prose\./);
+  assert.doesNotMatch(result, /\nLater prose\./);
 });
 
-test("refuses marker injection and later beat mutation", async () => {
+test("refuses callout injection, invalid callout fields, and later beat mutation", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
   const target = path.join(root, "Chapter-01.md");
   await assert.rejects(
-    () => replaceActiveBeat(target, 0, "<!-- story-spec:beat=1:start -->"),
+    () =>
+      replaceActiveBeat(target, 0, "> [!tip] Beat 1 — Observatory, 07:15", {
+        location: "Observatory",
+        time: "07:15",
+      }),
     /prose only/,
+  );
+  await assert.rejects(
+    () => replaceActiveBeat(target, 0, "Prose.", { location: "City, Hall", time: "7:15" }),
+    /location/,
+  );
+  await assert.rejects(
+    () => replaceActiveBeat(target, 0, "Prose.", { location: "City Hall", time: "7:15" }),
+    /24-hour HH:MM/,
   );
   await writeFile(
     target,
-    "<!-- story-spec:beat=1:start -->\nOne.\n<!-- story-spec:beat=1:end -->\n<!-- story-spec:beat=2:start -->\nTwo.\n<!-- story-spec:beat=2:end -->\n",
+    "> [!tip] Beat 1 — Observatory, 07:15\n\nOne.\n\n> [!tip] Beat 2 — Great Hall, 08:00\n\nTwo.\n",
   );
-  await assert.rejects(() => replaceActiveBeat(target, 0, "Rewrite."), /Beat 2 already exists/);
+  await assert.rejects(
+    () =>
+      replaceActiveBeat(target, 0, "Rewrite.", {
+        location: "Observatory",
+        time: "07:15",
+      }),
+    /Beat 2 already exists/,
+  );
 });
