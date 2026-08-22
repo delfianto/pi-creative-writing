@@ -2,10 +2,16 @@
 
 ## Setup
 
+Run `/writer` or `/writer help` to show the available writer commands.
+
 Run `/writer init`, set a sealed spec with `/writer spec <path>`, then inspect `/writer status`.
 Run `/writer spec` without a path to select recursively from convention-named files under `Specs/`:
 `1.01-v1-Spec.md` or `10-v1-Spec.md`. It also accepts a Pi `@` file-reference token or a plain
 project-relative path.
+
+Run `/writer config` to audit project readiness. It reports configuration errors, required
+directories, configured style and preset asset files, and the configured validator path without
+stopping at the first problem.
 
 ## Beat transaction
 

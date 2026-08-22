@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { writerHelp } from "../../src/help.js";
+
+test("lists every top-level writer workflow command", () => {
+  assert.match(writerHelp, /\/writer config/);
+  assert.match(writerHelp, /\/writer spec \[path\]/);
+  assert.match(writerHelp, /\/writer preset list\|use \[name\]\|status\|clear/);
+  assert.match(writerHelp, /\/writer beat open\|validate\|accept\|commit/);
+});

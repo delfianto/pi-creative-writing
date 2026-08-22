@@ -30,6 +30,8 @@ import { resolveOperation } from "./operation.js";
 import { commandPath } from "./command-path.js";
 import { listStorySpecs } from "./spec-picker.js";
 import { writerStatusLabel } from "./writer-status.js";
+import { inspectProject } from "./project-status.js";
+import { writerHelp } from "./help.js";
 
 async function status(root: string) {
   const config = await loadConfig(root);
@@ -91,7 +93,7 @@ async function activeTransaction(root: string) {
 export default function writerExtension(pi: ExtensionAPI) {
   pi.registerCommand("writer", {
     description:
-      "Writing harness commands: init | status | mode <name> | spec <path> | context | prompt | beat <open|validate|accept|commit>",
+      "Writing harness commands: help | init | status | config | mode <name> | spec [path] | context | prompt | beat <open|validate|accept|commit>",
     handler: async (args, ctx) => {
       const [command, ...rest] = args.trim().split(/\s+/);
       try {
@@ -105,8 +107,17 @@ export default function writerExtension(pi: ExtensionAPI) {
           ctx.ui.notify("Writing-project directories are ready.", "info");
           return;
         }
-        if (!command || command === "status") {
+        if (!command || command === "help") {
+          ctx.ui.notify(writerHelp, "info");
+          return;
+        }
+        if (command === "status") {
           ctx.ui.notify(render(await status(ctx.cwd)), "info");
+          return;
+        }
+        if (command === "config") {
+          if (rest.length) throw new Error("Usage: /writer config");
+          ctx.ui.notify(render(await inspectProject(ctx.cwd)), "info");
           return;
         }
         if (command === "mode") {
@@ -353,7 +364,7 @@ export default function writerExtension(pi: ExtensionAPI) {
           return;
         }
         throw new Error(
-          "Usage: /writer init | /writer status | /writer mode <name> | /writer spec <path> | /writer context | /writer prompt | /writer beat <open|validate|accept|commit> | /writer resume",
+          "Usage: /writer help | /writer init | /writer status | /writer config | /writer mode <name> | /writer spec [path] | /writer context | /writer prompt | /writer beat <open|validate|accept|commit> | /writer resume",
         );
       } catch (error) {
         ctx.ui.notify((error as Error).message, "error");
