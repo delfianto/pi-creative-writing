@@ -1,0 +1,125 @@
+import assert from "node:assert/strict";
+import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import {
+  type ExtensionAPI,
+  type ExtensionCommandContext,
+  type ExtensionContext,
+} from "@earendil-works/pi-coding-agent";
+import writerExtension from "../../src/index.js";
+
+interface CapturedCommand {
+  description?: string;
+  handler(args: string, ctx: ExtensionCommandContext): Promise<void>;
+}
+
+interface CapturedTool {
+  name: string;
+}
+
+type Hook = (event: unknown, ctx: ExtensionContext) => Promise<unknown>;
+
+function harness() {
+  const commands = new Map<string, CapturedCommand>();
+  const tools: CapturedTool[] = [];
+  const hooks = new Map<string, Hook>();
+  const api = {
+    registerCommand(name: string, command: CapturedCommand) {
+      commands.set(name, command);
+    },
+    registerTool(tool: CapturedTool) {
+      tools.push(tool);
+    },
+    on(name: string, hook: Hook) {
+      hooks.set(name, hook);
+    },
+    async setModel() {
+      return true;
+    },
+  } as unknown as ExtensionAPI;
+  writerExtension(api);
+  return { commands, tools, hooks };
+}
+
+function context(root: string) {
+  const notifications: Array<{ message: string; level?: string }> = [];
+  const widgets: Array<{ id: string; lines: string[] }> = [];
+  const ctx = {
+    cwd: root,
+    model: undefined,
+    ui: {
+      notify(message: string, level?: string) {
+        notifications.push({ message, level });
+      },
+      setWidget(id: string, lines: string[]) {
+        widgets.push({ id, lines });
+      },
+      setStatus() {},
+    },
+  } as unknown as ExtensionCommandContext;
+  return { ctx, notifications, widgets };
+}
+
+test("entry point registers one command, five tools, and only lifecycle hooks", () => {
+  const registered = harness();
+  assert.deepEqual([...registered.commands.keys()], ["writer"]);
+  assert.deepEqual(
+    registered.tools.map((tool) => tool.name),
+    [
+      "writer_get_status",
+      "writer_get_context",
+      "writer_get_timeline",
+      "writer_record_continuity",
+      "writer_replace_active_beat",
+    ],
+  );
+  assert.deepEqual(
+    [...registered.hooks.keys()],
+    ["before_agent_start", "session_start", "session_shutdown"],
+  );
+});
+
+test("writer command routes help and reports unknown commands through one error boundary", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "writer-extension-"));
+  const registered = harness();
+  const writer = registered.commands.get("writer");
+  assert.ok(writer);
+  const observed = context(root);
+  await writer.handler("", observed.ctx);
+  assert.match(observed.notifications.at(-1)?.message ?? "", /\/writer preset/);
+  assert.match(observed.notifications.at(-1)?.message ?? "", /\/writer resume/);
+  await writer.handler("unknown", observed.ctx);
+  assert.equal(observed.notifications.at(-1)?.level, "error");
+  assert.match(observed.notifications.at(-1)?.message ?? "", /^Usage: \/writer help/);
+});
+
+test("prompt hook ignores inactive workspaces but blocks turns for a broken active writer project", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "writer-extension-"));
+  const registered = harness();
+  const hook = registered.hooks.get("before_agent_start");
+  assert.ok(hook);
+  const inactive = context(root);
+  assert.equal(
+    await hook(
+      { systemPrompt: "base", systemPromptOptions: {} },
+      inactive.ctx as unknown as ExtensionContext,
+    ),
+    undefined,
+  );
+
+  await mkdir(path.join(root, ".writer"));
+  await writeFile(
+    path.join(root, ".writer", "session.json"),
+    '{"activeSpec":"Specs/1-v1-Spec.md"}\n',
+  );
+  const active = context(root);
+  const result = (await hook(
+    { systemPrompt: "base", systemPromptOptions: {} },
+    active.ctx as unknown as ExtensionContext,
+  )) as { systemPrompt: string };
+  assert.match(result.systemPrompt, /<writer-harness-error>/);
+  assert.match(result.systemPrompt, /Do not draft/);
+  assert.deepEqual(active.widgets.at(-1)?.lines, ["Writer · blocked by project error"]);
+});

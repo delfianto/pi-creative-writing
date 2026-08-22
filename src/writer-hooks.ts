@@ -1,0 +1,76 @@
+import path from "node:path";
+import { type ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { loadConfig, presetAssets } from "./config.js";
+import { resolveOperation } from "./operation.js";
+import { compileWriterPrompt } from "./prompt.js";
+import { loadSessionState } from "./session-state.js";
+import { loadLedger, loadSpec, ledgerPathFor } from "./spec.js";
+import { TimelineJobManager } from "./timeline-job-manager.js";
+import { refreshWriterStatus } from "./writer-ui.js";
+import { loadWorkspace } from "./workspace.js";
+
+export function writerFailurePrompt(message: string): string {
+  return [
+    "<writer-harness-error>",
+    "An active writer project failed to load. Do not draft, replace manuscript prose, claim continuity validation, or advance writing state until the project error is repaired.",
+    `Error: ${message}`,
+    "Recommend /writer config or /writer status.",
+    "</writer-harness-error>",
+  ].join("\n");
+}
+
+export function registerWriterHooks(pi: ExtensionAPI, timelineJobs: TimelineJobManager): void {
+  pi.on("before_agent_start", async (event, ctx) => {
+    let state;
+    try {
+      state = await loadSessionState(ctx.cwd);
+    } catch (error) {
+      const message = (error as Error).message;
+      ctx.ui.setWidget("writer-status", ["Writer · state error"], { placement: "aboveEditor" });
+      return { systemPrompt: `${event.systemPrompt}\n\n${writerFailurePrompt(message)}` };
+    }
+    if (!state.activeSpec) return;
+    try {
+      const config = await loadConfig(ctx.cwd);
+      await loadWorkspace(ctx.cwd, config);
+      const spec = await loadSpec(
+        path.resolve(ctx.cwd, state.activeSpec),
+        ctx.cwd,
+        config.spec.requireSealed,
+      );
+      const ledger = await loadLedger(ledgerPathFor(spec.path));
+      if (ledger.activeBeat === null) return;
+      const operation = resolveOperation(
+        state.mode ?? config.mode,
+        ledger.states[ledger.activeBeat],
+      );
+      const compiled = await compileWriterPrompt({
+        root: ctx.cwd,
+        config,
+        mode: state.mode ?? config.mode,
+        spec,
+        beatIndex: ledger.activeBeat,
+        basePromptChars: event.systemPrompt.length,
+        operation,
+        assetPaths: presetAssets(config, state.activePreset, operation),
+        loadedContextPaths: event.systemPromptOptions.contextFiles?.map((file) => file.path),
+      });
+      if (!compiled.text) return;
+      return { systemPrompt: `${event.systemPrompt}\n\n${compiled.text}` };
+    } catch (error) {
+      const message = (error as Error).message;
+      ctx.ui.setWidget("writer-status", ["Writer · blocked by project error"], {
+        placement: "aboveEditor",
+      });
+      return { systemPrompt: `${event.systemPrompt}\n\n${writerFailurePrompt(message)}` };
+    }
+  });
+
+  pi.on("session_start", async (_event, ctx) => {
+    await refreshWriterStatus(ctx);
+  });
+
+  pi.on("session_shutdown", async () => {
+    timelineJobs.dispose();
+  });
+}

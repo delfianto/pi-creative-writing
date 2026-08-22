@@ -12,6 +12,25 @@ Pi continues to own its base system prompt, `AGENTS.md` discovery, loaded skills
 and conversation context. The extension does not strip or reinject those sources. It appends one
 bounded `<writer-harness>` brief during Pi's `before_agent_start` event.
 
+## Runtime module boundaries
+
+`src/index.ts` is intentionally only the composition root. It creates the extension-owned timeline
+job manager, then registers commands, tools, and lifecycle hooks. Runtime behavior is divided by
+responsibility:
+
+| Area | Modules | Responsibility |
+|---|---|---|
+| Pi adapters | `commands/`, `tools/`, `writer-hooks.ts`, `writer-ui.ts` | Parse Pi input, present UI output, and translate calls into the writer runtime. |
+| Shared application services | `writer-runtime.ts`, `timeline-job-manager.ts`, `command-catalog.ts` | Load active transactions, own background-job lifecycle, and define command metadata once. |
+| Timeline domain | `timeline/model.ts`, `discovery.ts`, `retrieval.ts`, `audit.ts`, `store.ts`, `render.ts` | Normalize, persist, query, render, and audit derived continuity without depending on command routing. |
+| Timeline bootstrap | `timeline/bootstrap.ts`, `checkpoint.ts`, `splitter.ts`, `pi-analyzer.ts` | Prepare resumable indexing, split bounded inputs, and adapt Pi direct completions to the analyzer interface. |
+| Core writing domain | `config.ts`, `spec.ts`, `context.ts`, `prompt.ts`, `draft.ts`, `validation.ts` | Enforce configuration, sealed contracts, bounded context, guarded manuscript writes, and validation. |
+
+The top-level `timeline.ts` and `timeline-init.ts` files are compatibility facades. They re-export the
+smaller modules so existing imports keep working while new code can depend on the narrow module it
+actually needs. Command routing has one outer error boundary; individual command modules either
+handle an action or return control to the dispatcher.
+
 ## Artifact ownership
 
 | Artifact | Owner | Read/write behavior |
