@@ -21,7 +21,7 @@ responsibility:
 | Area | Modules | Responsibility |
 |---|---|---|
 | Pi adapters | `commands/`, `tools/`, `writer-hooks.ts`, `writer-ui.ts` | Parse Pi input, present UI output, and translate calls into the writer runtime. |
-| Shared application services | `writer-runtime.ts`, `command-catalog.ts` | Load active transactions and define command metadata once. |
+| Shared application services | `writer-runtime.ts`, `commands/registry.ts`, `commands/router.ts` | Load active transactions and provide one executable command registry with generated help and routing. |
 | Timeline domain | `timeline/model.ts`, `discovery.ts`, `continuity.ts`, `retrieval.ts`, `audit.ts`, `repository.ts`, `render.ts` | Normalize, incrementally update, persist, query, render, and audit derived continuity without depending on command routing. |
 | Timeline bootstrap | `timeline/bootstrap/service.ts`, `controller.ts`, `checkpoint.ts`, `splitter.ts`, `analyzer.ts` | Prepare and supervise resumable indexing, split bounded inputs, and adapt Pi direct completions to the analyzer interface. |
 | Core writing domain | `config.ts`, `spec.ts`, `context.ts`, `prompt.ts`, `draft.ts`, `validation.ts` | Enforce configuration, sealed contracts, bounded context, guarded manuscript writes, and validation. |
@@ -30,9 +30,14 @@ There are no catch-all timeline exports. Consumers import the narrow module they
 visible whether a path discovers source files, reads the repository, retrieves bounded context,
 records incremental continuity, audits derived state, or controls the expensive bootstrap. The
 public `/writer timeline init` wording remains user-facing; implementation code calls the operation
-bootstrap to distinguish it from ordinary timeline reads and updates. Command routing has one outer
-error boundary; individual command modules either handle an action or return control to the
-dispatcher.
+bootstrap to distinguish it from ordinary timeline reads and updates.
+
+Commands are declarative definitions grouped by project, selection, beat, and timeline domain. Each
+definition owns its path, usage text, optional help summary, and executor. A single router performs
+longest-prefix matching, so nested paths such as `timeline init resume` do not require nested
+dispatch conditionals. Help and global usage output are generated from the same executable registry.
+Every executor receives one uniform environment containing Pi, the command context, and the timeline
+bootstrap controller; command registration supplies the sole UI error boundary.
 
 ## Artifact ownership
 
