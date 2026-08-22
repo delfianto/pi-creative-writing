@@ -8,6 +8,8 @@ export const writerHelp = [
   "/writer preset list|use [name]|status|clear — manage writing loadouts",
   "/writer context — show bounded context for the active beat",
   "/writer prompt — show the resolved writer brief",
+  "/writer timeline [status|audit] — inspect the derived continuity index",
+  "/writer timeline init [status|resume|cancel|rebuild] — bootstrap or manage indexing",
   "/writer beat open|validate|accept|commit — run the active-beat transaction",
   "/writer resume — show the safe next action",
 ].join("\n");

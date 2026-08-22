@@ -30,6 +30,7 @@ export interface WriterConfig {
   paths: { lore: string; scenes: string; specs: string };
   style: { system: string; appendSystem: string; rules: string[] };
   context: { recentScenes: number; maxLoreChars: number };
+  continuity: { timeline: string; maxContextChars: number; requireOnCommit: boolean };
   prompt: { maxTotalChars: number; maxInjectedChars: number; maxRuleChars: number };
   profiles: Record<ContextOperation, PromptProfile>;
   presets: Record<string, WriterPreset>;
@@ -52,6 +53,7 @@ export const defaultConfig: WriterConfig = {
   paths: { lore: "Lore", scenes: "Scenes", specs: "Specs" },
   style: { system: ".pi/SYSTEM.md", appendSystem: ".pi/APPEND_SYSTEM.md", rules: [] },
   context: { recentScenes: 2, maxLoreChars: 24_000 },
+  continuity: { timeline: "Timeline.md", maxContextChars: 10_000, requireOnCommit: false },
   prompt: { maxTotalChars: 40_000, maxInjectedChars: 12_000, maxRuleChars: 6_000 },
   profiles: defaultProfiles,
   presets: {},
@@ -191,6 +193,7 @@ export async function loadConfig(root: string): Promise<WriterConfig> {
   const paths = object(source.paths ?? defaultConfig.paths, "paths");
   const style = object(source.style ?? {}, "style");
   const context = object(source.context ?? {}, "context");
+  const continuity = object(source.continuity ?? {}, "continuity");
   const prompt = object(source.prompt ?? {}, "prompt");
   const spec = object(source.spec ?? {}, "spec");
   const profileConfig = profiles(source.profiles);
@@ -226,6 +229,21 @@ export async function loadConfig(root: string): Promise<WriterConfig> {
         context.max_lore_chars ?? defaultConfig.context.maxLoreChars,
         "context.max_lore_chars",
       ),
+    },
+    continuity: {
+      timeline: projectPath(
+        root,
+        continuity.timeline ?? defaultConfig.continuity.timeline,
+        "continuity.timeline",
+      ),
+      maxContextChars: number(
+        continuity.max_context_chars ?? defaultConfig.continuity.maxContextChars,
+        "continuity.max_context_chars",
+      ),
+      requireOnCommit:
+        typeof continuity.require_on_commit === "boolean"
+          ? continuity.require_on_commit
+          : defaultConfig.continuity.requireOnCommit,
     },
     prompt: {
       maxTotalChars: number(

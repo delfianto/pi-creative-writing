@@ -14,6 +14,7 @@ project may be a subdirectory of a larger writing or Obsidian vault.
 ```text
 pi install git:github.com/delfianto/pi-creative-writing@v0.1.0
 /writer init
+/writer timeline init
 /writer status
 /writer mode draft
 /writer spec
@@ -116,6 +117,14 @@ the package, run `/reload` inside Pi.
 `/writer init` creates the configured `Lore`, `Scenes`, and `Specs` directories. It
 does not create a story spec or overwrite existing files.
 
+Existing manuscripts can be bootstrapped into a compact, derived continuity index with
+`/writer timeline init`. The command scans Markdown below `paths.scenes`, shows a chapter/word/token
+preflight, asks for confirmation, then analyzes each chapter in a fresh isolated model context. Long
+chapters split at canonical beat callouts, scene separators, or bounded overlapping chunks. Progress
+is checkpointed after every chapter, so `/writer timeline init resume` skips completed unchanged
+sources. The generated `Timeline.md` distinguishes manuscript order from story time and records
+unknown chronology as unknown instead of inventing it.
+
 The active spec must be sealed and have a matching `-Run.md` ledger. `/writer status` then reports
 the one legal active beat, or why the project is blocked.
 
@@ -140,9 +149,16 @@ recorded passing mechanical validation and
 evidence for every copied acceptance criterion before it marks a beat `passed`. `/writer resume`
 shows the single safe next action after an interruption.
 
+After bootstrap, the `writer_record_continuity` model tool updates only the active validating beat's
+capsule. Set `continuity.require_on_commit: true` to require that update before commit. Draft and
+review prompts receive only recent and entity-relevant entries under `continuity.max_context_chars`;
+the full manuscript and full timeline are never injected automatically.
+
 `/writer context` and the read-only `writer_get_context` tool show bounded source-cited context.
-`/writer prompt` shows the operation-resolved writer brief and its manifest. Loadouts are managed
-with `/writer preset list|use <name>|status|clear`.
+`/writer prompt` shows the operation-resolved writer brief and its manifest. `writer_get_timeline`
+performs bounded long-range entity or plot-thread retrieval, while `/writer timeline audit` reports
+missing, stale, duplicate, and uncertain entries. Loadouts are managed with
+`/writer preset list|use <name>|status|clear`.
 
 ![Responsibility map for story-spec, pi-creative-writing, prose contracts, and spicy-writer](docs/assets/integration.svg)
 

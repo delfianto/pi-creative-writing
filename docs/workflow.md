@@ -56,6 +56,55 @@ Before selecting a story, use the external `story-spec` workflow to prepare:
 The extension intentionally does not synthesize missing specs or ledgers. See
 [Skill integration](integrations.md) before configuring the external validator.
 
+## Bootstrap continuity for an existing manuscript
+
+Timeline initialization is optional and explicit:
+
+```text
+/writer timeline init
+```
+
+The extension recursively discovers Markdown beneath `paths.scenes`, orders files by numeric
+`order` or `chapter` frontmatter when both are available and otherwise by natural path order, then
+shows chapter count, word count, approximate input tokens, pass count, selected model, and output
+path. Nothing is written until the confirmation is accepted.
+
+Initialization runs in the background. Every chapter analysis uses Pi's active model registry with
+a fresh direct-completion context containing no tools, extensions, skills, project context files,
+or active-chat history. The worker
+receives only its extraction contract, one small preceding continuity capsule, and the source being
+analyzed. A long chapter is split by canonical beat callouts, `***` scene separators, or bounded
+overlapping chunks, then rolled up from those compact segment capsules.
+
+Manage the job with:
+
+```text
+/writer timeline init status
+/writer timeline init cancel
+/writer timeline init resume
+```
+
+Cancellation stops the current worker and preserves completed chapters. Resume re-discovers source
+files, skips completed chapters whose SHA-256 digest is unchanged, retries failed chapters, and
+requeues changed sources. One chapter failure does not discard successful entries.
+
+To intentionally replace a completed index:
+
+```text
+/writer timeline init rebuild
+```
+
+Rebuild asks for confirmation and writes timestamped `.bak` copies of the old Markdown timeline and
+machine index. Initialization progress lives in `.writer/timeline-init.json`; machine-readable
+entries live in `.writer/timeline.json`; the configured `continuity.timeline` file is the concise
+Obsidian-readable view.
+
+Use `/writer timeline audit` to detect missing sources, stale hashes, duplicate sources, unindexed
+chapters, and extraction warnings. The audit does not silently repair or reinterpret prose.
+For a semantic plot-logic check, ask the active model a focused question; it can call
+`writer_get_timeline` with thread/entity terms and, when appropriate, `whole_project: true`. This
+keeps each check under `continuity.max_context_chars` instead of injecting the complete index.
+
 ## Select the project state
 
 ```text
@@ -159,8 +208,10 @@ Evidence cannot be empty and an already accepted criterion cannot be accepted tw
 ### 5. Commit
 
 `/writer beat commit` moves the beat to `passed` only if a passing mechanical validation is recorded
-and every acceptance criterion is checked with evidence. The next non-passed beat then becomes
-active. Committing does not edit or reseal the story spec.
+and every acceptance criterion is checked with evidence. When `continuity.require_on_commit` is
+true, the model must first call `writer_record_continuity` for the active validating beat; its
+capsule must match the current manuscript digest. The next non-passed beat then becomes active.
+Committing does not edit or reseal the story spec.
 
 ## Command reference
 
@@ -179,6 +230,13 @@ active. Committing does not edit or reseal the story spec.
 | `/writer preset clear` | Clear the preset and return to fallback `style` assets. |
 | `/writer context` | Show the raw bounded snapshot for the active beat. |
 | `/writer prompt` | Show the resolved operation, brief, manifest, and budget information. |
+| `/writer timeline` or `/writer timeline status` | Show bootstrap state, indexed entry count, model, and output path. |
+| `/writer timeline audit` | Check timeline files, source hashes, coverage, and extraction warnings. |
+| `/writer timeline init` | Confirm and start one-time chapter discovery and isolated analysis. |
+| `/writer timeline init status` | Show background bootstrap progress. |
+| `/writer timeline init resume` | Retry pending/failed/changed chapters while skipping current completed entries. |
+| `/writer timeline init cancel` | Abort the active worker after preserving its checkpoint. |
+| `/writer timeline init rebuild` | Back up and deliberately replace an existing index. |
 | `/writer beat open` | Transition the active beat to drafting. |
 | `/writer beat validate` | Run callout checks and the configured external validator. |
 | `/writer beat accept N EVIDENCE` | Record evidence for one exact criterion. |
@@ -194,7 +252,9 @@ start and when those selections change. `/writer status` remains the authoritati
 |---|---|---|
 | `writer_get_status` | None | Let the model inspect the legal active beat. |
 | `writer_get_context` | None | Let the model inspect the source-cited raw context snapshot. |
+| `writer_get_timeline` | None | Retrieve recent and query-matching continuity under the configured hard budget. |
 | `writer_replace_active_beat` | Target manuscript only | Construct the canonical callout and replace its active prose span. |
+| `writer_record_continuity` | Timeline Markdown and machine index | Upsert only the active validating beat's bounded capsule using extension-owned source metadata. |
 
 The replace tool is available only when the active ledger beat is `drafting`. Commands, not the
 model, own state transitions, mechanical validation, evidence recording, and commit.
@@ -219,4 +279,11 @@ from the selected spec and ledger.
   previously active preset remains unchanged when activation fails.
 - **Prompt asset omitted:** omit the preset slot or set it to `null`/`""`; do not point it at a
   nonexistent placeholder file.
+- **Timeline bootstrap interrupted:** run `/writer timeline init status`, then `resume`; completed
+  unchanged chapters are not analyzed again.
+- **Timeline source is stale:** run `/writer timeline audit`; resume an incomplete bootstrap, record
+  the current active beat again, or deliberately rebuild an old completed index.
+- **Commit asks for continuity:** `continuity.require_on_commit` is enabled and the active validating
+  beat has no capsule matching the current manuscript. Ask the model to record continuity before
+  committing.
 - **Changed extension not visible:** run Pi's `/reload`.

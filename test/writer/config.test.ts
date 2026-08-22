@@ -11,6 +11,11 @@ test("uses defaults when writer.yaml is absent", async () => {
   const config = await loadConfig(root);
   assert.equal(config.mode, "draft");
   assert.deepEqual(config.paths, { lore: "Lore", scenes: "Scenes", specs: "Specs" });
+  assert.deepEqual(config.continuity, {
+    timeline: "Timeline.md",
+    maxContextChars: 10_000,
+    requireOnCommit: false,
+  });
 });
 
 test("reports a missing configured project directory", async () => {
@@ -95,6 +100,27 @@ test("rejects configured paths that are absolute or escape the project", async (
     () => loadConfig(root),
     /presets\.unsafe\.assets\.prose must be relative to the project directory/,
   );
+
+  await writeFile(configPath, "continuity:\n  timeline: ../Timeline.md\n");
+  await assert.rejects(
+    () => loadConfig(root),
+    /continuity\.timeline must stay within the project directory/,
+  );
+});
+
+test("loads project-relative continuity settings", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
+  await mkdir(path.join(root, ".pi"));
+  await writeFile(
+    path.join(root, ".pi", "writer.yaml"),
+    "continuity:\n  timeline: Notes/Continuity.md\n  max_context_chars: 4200\n  require_on_commit: true\n",
+  );
+  const config = await loadConfig(root);
+  assert.deepEqual(config.continuity, {
+    timeline: "Notes/Continuity.md",
+    maxContextChars: 4200,
+    requireOnCommit: true,
+  });
 });
 
 test("applies the project-root writer override to a shared .pi configuration", async () => {

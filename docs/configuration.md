@@ -32,6 +32,11 @@ context:
   recent_scenes: 2
   max_lore_chars: 24000
 
+continuity:
+  timeline: Timeline.md
+  max_context_chars: 10000
+  require_on_commit: false
+
 prompt:
   max_total_chars: 40000
   max_injected_chars: 12000
@@ -135,12 +140,38 @@ string, and each `style.rules` entry must be non-empty. If you do not want a fal
 | Key | Default | Runtime effect |
 |---|---:|---|
 | `context.max_lore_chars` | `24000` | Maximum total characters of linked lore loaded into a context snapshot. |
-| `context.recent_scenes` | `2` | Reserved configuration; the current assembler does not yet load recent scene files. |
+| `context.recent_scenes` | `2` | Number of preceding timeline chapter capsules selected for draft/review context. |
 
 Linked lore is deliberately narrow. The assembler extracts Obsidian wikilinks such as
 `[[Mara Venn]]` from the active beat contract, recursively scans Markdown files beneath
 `paths.lore`, matches link names to lore-file basenames case-insensitively, and stops at the lore
 budget. It does not inject every lore file or follow links found in the manuscript.
+
+## `continuity`
+
+The timeline is a derived, inspectable summary of manuscript continuity. It is not canon and never
+overrides the manuscript, lore, or a sealed spec.
+
+| Key | Default | Runtime effect |
+|---|---:|---|
+| `continuity.timeline` | `Timeline.md` | Project-relative Markdown output for the human-readable plot timeline. |
+| `continuity.max_context_chars` | `10000` | Hard ceiling for continuity selected into a draft/review turn or returned by `writer_get_timeline`. |
+| `continuity.require_on_commit` | `false` | Require a capsule matching the current manuscript hash and active beat before commit. |
+
+`continuity.timeline` must remain inside the project directory. The companion machine index and
+initialization checkpoint live in `.writer/timeline.json` and `.writer/timeline-init.json`.
+Changing the configured timeline path after initialization requires a rebuild.
+
+Initialization is deliberately not automatic. `/writer timeline init` shows the discovered chapter
+order and an approximate input-token/pass estimate before asking for confirmation. Each chapter is
+processed in an isolated model session; a long chapter may require several segment passes and one
+compact rollup pass. `/writer timeline init rebuild` backs up the old Markdown and JSON index before
+replacement.
+
+For ordinary turns, selection starts with the preceding `context.recent_scenes` entries and adds
+older entries matching entities linked by the active beat contract. Results are truncated to
+`max_context_chars`. An explicit `writer_get_timeline` query can instead name characters, places,
+objects, organizations, or plot threads.
 
 ## `prompt`
 

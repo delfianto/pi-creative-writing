@@ -90,6 +90,16 @@ export async function inspectProject(root: string): Promise<ProjectStatus> {
       ),
     ),
   ]);
+  const timeline = path.resolve(root, config.continuity.timeline);
+  const timelineExists = await exists(timeline, "file");
+  checks.push({
+    name: "continuity.timeline",
+    state: timelineExists ? "pass" : "warning",
+    path: display(root, timeline),
+    message: timelineExists
+      ? "derived timeline is available"
+      : `not initialized; run /writer timeline init${config.continuity.requireOnCommit ? " before committing beats" : " when continuity indexing is wanted"}`,
+  });
   if (config.spec.validator) {
     await checkPath(checks, root, "spec.validator", config.spec.validator, "file");
   } else {

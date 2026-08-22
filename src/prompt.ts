@@ -94,7 +94,8 @@ export async function compileWriterPrompt(options: {
   const core = [
     "<writer-harness>",
     `Operation: ${operation}. Mode: ${options.mode}. Work on fiction as an assistant to the author; preserve author control and follow applicable provider policies.`,
-    "Use explicit story state. Never alter a sealed spec. For drafting, use writer_replace_active_beat only after the active beat is opened; validate and record criterion evidence before commit.",
+    "Use explicit story state. Never alter a sealed spec. For drafting, use writer_replace_active_beat only after the active beat is opened; validate, record bounded continuity when required, and record criterion evidence before commit.",
+    `Continuity recording before commit is ${options.config.continuity.requireOnCommit ? "required" : "optional"} for this project.`,
     "If a requested detail cannot be provided, state the boundary briefly and offer a safe high-level, non-graphic, or alternative scene treatment without changing canon.",
     "</writer-harness>",
   ].join("\n");
@@ -104,6 +105,11 @@ export async function compileWriterPrompt(options: {
       ? `${operation === "draft" ? "PRECEDING BEAT PROSE" : "ACTIVE BEAT PROSE"}:\n${operation === "draft" ? snapshot.precedingProse : snapshot.activeProse}`
       : "",
     profile.lore ? formatContext({ ...snapshot, contract: "" }) : "",
+    operation === "draft" || operation === "review"
+      ? snapshot.continuity
+        ? `BOUNDED CONTINUITY:\n${snapshot.continuity}`
+        : ""
+      : "",
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -127,6 +133,7 @@ export async function compileWriterPrompt(options: {
     sources: [
       ...(profile.contract ? [path.relative(options.root, options.spec.path)] : []),
       ...(profile.lore ? snapshot.lore.map((item) => item.path) : []),
+      ...(snapshot.continuity ? [options.config.continuity.timeline] : []),
       ...ruleChunks
         .filter((item) => item.content)
         .map((item) => path.relative(options.root, item.file)),
@@ -154,6 +161,17 @@ export async function compileWriterPrompt(options: {
         chars: profile.lore ? item.content.length : 0,
         excluded: profile.lore ? undefined : "not required",
       })),
+      {
+        source: options.config.continuity.timeline,
+        reason: "bounded continuity",
+        chars: operation === "draft" || operation === "review" ? snapshot.continuity.length : 0,
+        excluded:
+          operation === "draft" || operation === "review"
+            ? snapshot.continuity
+              ? undefined
+              : "not initialized"
+            : "not required",
+      },
     ],
   };
 }

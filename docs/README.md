@@ -18,7 +18,8 @@ an external validator, and refuses to commit work that has not passed validation
 - [Workflow](workflow.md) covers installation, project setup, every `/writer` command, the beat
   transaction, and recovery after interruption.
 - [Architecture](architecture.md) describes file authority, state transitions, context assembly,
-  prompt composition, and guarded filesystem writes.
+  prompt composition, isolated timeline bootstrap contexts, continuity retrieval, and guarded
+  filesystem writes.
 - [Skill integration](integrations.md) defines the boundary between this extension, the external
   `story-spec` orchestrator, prose contracts, and the `spicy-writer` reviewer.
 

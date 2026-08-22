@@ -56,6 +56,23 @@ The extension does not concatenate every prompt file. It derives an operation fr
 mode and active beat state, applies the matching profile, resolves only the relevant preset slots,
 and enforces character budgets. `/writer context` and `/writer prompt` make the result inspectable.
 
+### Resumable plot continuity
+
+`/writer timeline init` bootstraps an existing manuscript into a compact project-relative Markdown
+timeline. It discovers chapters beneath `paths.scenes`, presents an estimated token/pass preflight,
+and analyzes each source in a disposable model context. A checkpoint records source hashes,
+attempts, failures, and completion, making cancellation and retry safe without rereading unchanged
+chapters.
+
+Oversized chapters split first at canonical beat callouts, then scene separators, and finally into
+bounded overlapping chunks. Missing dates, locations, POV, and causal links remain unknown. The
+index records narrative order separately from story chronology so flashbacks do not reorder the
+manuscript accidentally.
+
+After bootstrap, the model records one bounded capsule for an active validating beat through
+`writer_record_continuity`. Draft and review turns receive only recent and entity-relevant capsules;
+`writer_get_timeline` supports explicit long-range continuity queries without reading every chapter.
+
 ### Presets and per-project overrides
 
 A named preset can pair a Pi model with prompt assets for drafting, specification work, or review.
@@ -84,7 +101,10 @@ writing-project/
 │   └── writer.yaml
 ├── writer.override.yaml          # optional, project-specific
 ├── .writer/
-│   └── session.json              # extension selection state
+│   ├── session.json              # extension selection state
+│   ├── timeline.json             # machine index for derived continuity
+│   └── timeline-init.json        # resumable bootstrap checkpoint
+├── Timeline.md                   # human-readable derived continuity index
 ├── Lore/                         # canon notes
 ├── Scenes/                       # optional project material
 ├── Specs/
@@ -96,7 +116,8 @@ writing-project/
 ```
 
 `/writer init` creates the configured `Lore`, `Scenes`, and `Specs` directories. It does not invent
-a spec, ledger, manuscript, lore note, review, or memory store.
+a spec, ledger, manuscript, lore note, review, or timeline. Timeline creation is the separate,
+explicit, confirmed `/writer timeline init` operation.
 
 ## Deliberate non-features
 
@@ -105,7 +126,7 @@ The extension does not:
 - generate or seal story specs;
 - modify sealed specs or decide canon;
 - create a missing run ledger;
-- provide a database, embeddings, vector retrieval, or autonomous memory;
+- provide a database, embeddings, vector retrieval, or canon-owning autonomous memory;
 - scan the entire vault and inject it into every turn;
 - automatically invoke `story-spec` or `spicy-writer` as skills;
 - perform the `spicy-writer` review or rewrite prose from a review;

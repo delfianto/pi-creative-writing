@@ -22,6 +22,9 @@ bounded `<writer-harness>` brief during Pi's `before_agent_start` event.
 | Lore Markdown | Author/canon workflow | Extension reads only explicitly linked notes. |
 | `*-Review.md` | External reviewer such as `spicy-writer` | Not created or mutated by current commands. |
 | `.writer/session.json` | Extension | Stores selected mode, spec, and preset for this project. |
+| `Timeline.md` (configurable) | Extension-derived, author-inspectable | Compact plot continuity; never overrides manuscript canon. |
+| `.writer/timeline.json` | Extension | Machine-readable mirror used for bounded retrieval and idempotent updates. |
+| `.writer/timeline-init.json` | Extension | Resumable chapter hashes, attempts, failures, and bootstrap progress. |
 
 The run ledger sits beside its spec. For `Specs/1.04-v2-Spec.md`, the expected ledger is
 `Specs/1.04-v2-Run.md`. The manuscript target comes from the spec's YAML frontmatter and resolves
@@ -107,13 +110,35 @@ The raw snapshot contains:
 - prose already present in the active beat span;
 - Markdown lore notes whose basenames match wikilinks in the active contract;
 - fallback system/append-system contents for inspection.
+- recent and active-contract-entity-matching timeline capsules when an index exists.
 
 The selected profile then gates contract, prose, and lore. For drafting, `prose` means preceding
 prose; for validation and review it means active-beat prose. Lore lookup is recursive but
-contract-directed and stops at `context.max_lore_chars`.
+contract-directed and stops at `context.max_lore_chars`. Continuity retrieval begins with the
+preceding `context.recent_scenes` chapter entries, adds older entries matching active contract
+entities, and stops at `continuity.max_context_chars`. It loads capsules, never full older chapters.
 
-`context.recent_scenes` is parsed but is not consumed by the current assembler. The configured
-`Scenes` directory is created and audited, not automatically injected.
+## Timeline bootstrap and updates
+
+Timeline initialization has three layers:
+
+1. A deterministic scan discovers Markdown below `paths.scenes`, captures title/order hints,
+   computes SHA-256 digests, estimates cost, and creates a checkpoint only after confirmation.
+2. Isolated direct completions through Pi's active model registry analyze one bounded source at a
+   time. Workers have a minimal extraction prompt and no tools, extensions, skills, `AGENTS.md`, or
+   active conversation history.
+3. The extension validates and bounds returned JSON, atomically writes the machine index, renders
+   Markdown, then marks that chapter complete in the checkpoint.
+
+Oversized chapters prefer canonical beat boundaries, then scene separators, then paragraph-aware
+overlapping chunks. Chunk capsules are rolled up in another isolated pass. Each entry distinguishes
+`narrativeOrder` from `storyTime`; absent evidence becomes `null`, empty arrays, or warnings.
+
+Incremental updates use `writer_record_continuity` only while the active beat is `validating` or
+`blocked`. The extension—not the model—derives its source, digest, beat number, narrative order,
+canonical callout location, and clock time. Re-recording the same beat replaces its capsule instead
+of duplicating it. If required by configuration, commit verifies both the beat capsule and the
+current target digest.
 
 ## Prompt composition and budgets
 
@@ -144,6 +169,8 @@ Node path semantics but are not currently subjected to the configuration parser'
 guard. Use project-relative, in-project values; do not treat direct spec selection as a security
 sandbox.
 
-The extension performs no whole-vault mutation, no background indexing, and no autonomous memory
-write. Its material writes are limited to `.writer/session.json`, the selected run ledger, and the
-active manuscript target through the guarded tool.
+The extension performs no whole-vault mutation and no autonomous canon write. Timeline bootstrap is
+an explicit, confirmed, cancellable project operation restricted to `paths.scenes`. Its material
+writes are limited to `.writer` state/index files, the configured derived timeline, timestamped
+timeline backups during an explicit rebuild, the selected run ledger, and the active manuscript
+target through the guarded prose tool.

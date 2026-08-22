@@ -12,6 +12,12 @@ style:
 context:
   recent_scenes: 2
   max_lore_chars: 24000
+continuity:
+  # Derived Markdown index and maximum continuity injected into a writing turn.
+  timeline: Timeline.md
+  max_context_chars: 10000
+  # When true, a validating beat needs a current writer_record_continuity capsule before commit.
+  require_on_commit: false
 prompt:
   # Approximate character budgets; `/writer prompt` exposes the effective result.
   max_total_chars: 40000

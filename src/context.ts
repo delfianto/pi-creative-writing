@@ -3,6 +3,7 @@ import path from "node:path";
 import { type WriterConfig } from "./config.js";
 import { type StorySpec } from "./spec.js";
 import { findBeatSpans } from "./markers.js";
+import { loadTimelineIndex, selectTimelineContext } from "./timeline.js";
 
 async function readOptional(file: string): Promise<string> {
   try {
@@ -58,6 +59,7 @@ export interface ContextSnapshot {
   activeProse: string;
   lore: Array<{ path: string; content: string }>;
   style: string;
+  continuity: string;
   sources: string[];
 }
 
@@ -93,10 +95,23 @@ export async function assembleContext(options: {
   );
   const style = styleContents.filter(Boolean).join("\n\n");
   const styleSources = styleFiles.filter((_, index) => Boolean(styleContents[index]));
+  let continuity = "";
+  try {
+    continuity = selectTimelineContext(await loadTimelineIndex(options.root, options.config), {
+      source: path.relative(options.root, options.spec.target),
+      beforeBeat: options.beatIndex + 1,
+      terms: entities,
+      recent: options.config.context.recentScenes,
+      maxChars: options.config.continuity.maxContextChars,
+    });
+  } catch {
+    // Timeline corruption is reported by /writer timeline audit; it must not block normal drafting.
+  }
   const sources = [
     path.relative(options.root, options.spec.path),
     ...lore.map((item) => item.path),
     ...styleSources,
+    ...(continuity ? [options.config.continuity.timeline] : []),
   ];
   return {
     beat: options.beatIndex + 1,
@@ -105,6 +120,7 @@ export async function assembleContext(options: {
     activeProse,
     lore,
     style,
+    continuity,
     sources,
   };
 }

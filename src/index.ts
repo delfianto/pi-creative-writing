@@ -32,6 +32,24 @@ import { listStorySpecs } from "./spec-picker.js";
 import { writerStatusLabel } from "./writer-status.js";
 import { inspectProject } from "./project-status.js";
 import { writerHelp } from "./help.js";
+import {
+  auditTimeline,
+  discoverChapters,
+  hasCurrentContinuity,
+  loadTimelineIndex,
+  selectTimelineContext,
+} from "./timeline.js";
+import {
+  createPiTimelineAnalyzer,
+  loadTimelineInitManifest,
+  markTimelineInitializationCancelled,
+  prepareTimelineInitialization,
+  prepareTimelineResume,
+  runTimelineInitialization,
+  timelinePreflight,
+  type TimelineInitManifest,
+} from "./timeline-init.js";
+import { recordBeatContinuity } from "./continuity.js";
 
 async function status(root: string) {
   const config = await loadConfig(root);
@@ -91,9 +109,79 @@ async function activeTransaction(root: string) {
 }
 
 export default function writerExtension(pi: ExtensionAPI) {
+  const timelineJobs = new Map<string, AbortController>();
+  let extensionActive = true;
+
+  const timelineProgress = (manifest: TimelineInitManifest): string => {
+    const complete = manifest.chapters.filter((chapter) => chapter.status === "complete").length;
+    const failed = manifest.chapters.filter((chapter) => chapter.status === "failed").length;
+    const processing = manifest.chapters.find((chapter) => chapter.status === "processing")?.path;
+    return [
+      `Timeline initialization: ${manifest.status}`,
+      `${complete}/${manifest.chapters.length} chapters complete`,
+      failed ? `${failed} failed` : "",
+      processing ? `Processing: ${processing}` : "",
+      !processing
+        ? `Next: ${manifest.chapters.find((chapter) => chapter.status === "pending")?.path ?? "none"}`
+        : "",
+      `Model: ${manifest.model}`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+  };
+
+  const startTimelineJob = async (
+    ctx: ExtensionContext,
+    manifest: TimelineInitManifest,
+  ): Promise<void> => {
+    if (!ctx.model) throw new Error("Select a model before initializing the timeline.");
+    if (timelineJobs.has(ctx.cwd)) throw new Error("Timeline initialization is already running.");
+    const config = await loadConfig(ctx.cwd);
+    const analyzer = await createPiTimelineAnalyzer({
+      root: ctx.cwd,
+      model: ctx.model,
+      modelRegistry: ctx.modelRegistry,
+    });
+    const controller = new AbortController();
+    timelineJobs.set(ctx.cwd, controller);
+    ctx.ui.setStatus("writer-timeline", "Timeline · starting");
+    void runTimelineInitialization({
+      root: ctx.cwd,
+      config,
+      manifest,
+      analyzer,
+      signal: controller.signal,
+      onProgress(current) {
+        if (!extensionActive) return;
+        const complete = current.chapters.filter((chapter) => chapter.status === "complete").length;
+        ctx.ui.setStatus("writer-timeline", `Timeline · ${complete}/${current.chapters.length}`);
+      },
+    })
+      .then(async (result) => {
+        const audit =
+          result.status === "complete" ? await auditTimeline(ctx.cwd, config) : undefined;
+        if (extensionActive)
+          ctx.ui.notify(
+            `${timelineProgress(result)}${
+              audit
+                ? `\nAudit: ${audit.ok ? "pass" : "fail"} · ${audit.warnings.length} warning(s)`
+                : ""
+            }`,
+            result.status === "complete" && audit?.ok ? "info" : "warning",
+          );
+      })
+      .catch((error) => {
+        if (extensionActive) ctx.ui.notify((error as Error).message, "error");
+      })
+      .finally(() => {
+        timelineJobs.delete(ctx.cwd);
+        if (extensionActive) ctx.ui.setStatus("writer-timeline", undefined);
+      });
+  };
+
   pi.registerCommand("writer", {
     description:
-      "Writing harness commands: help | init | status | config | mode <name> | spec [path] | context | prompt | beat <open|validate|accept|commit>",
+      "Writing harness commands: help | init | status | config | mode <name> | spec [path] | context | prompt | timeline | beat <open|validate|accept|commit>",
     handler: async (args, ctx) => {
       const [command, ...rest] = args.trim().split(/\s+/);
       try {
@@ -119,6 +207,105 @@ export default function writerExtension(pi: ExtensionAPI) {
           if (rest.length) throw new Error("Usage: /writer config");
           ctx.ui.notify(render(await inspectProject(ctx.cwd)), "info");
           return;
+        }
+        if (command === "timeline") {
+          const action = rest[0] ?? "status";
+          if (action === "status") {
+            const manifest = await loadTimelineInitManifest(ctx.cwd);
+            const config = await loadConfig(ctx.cwd);
+            const index = await loadTimelineIndex(ctx.cwd, config);
+            ctx.ui.notify(
+              manifest
+                ? `${timelineProgress(manifest)}\nIndexed entries: ${index.entries.length}\nFile: ${config.continuity.timeline}`
+                : `Timeline is not initialized.\nIndexed entries: ${index.entries.length}\nRun /writer timeline init.`,
+              "info",
+            );
+            return;
+          }
+          if (action === "audit") {
+            if (rest.length > 1) throw new Error("Usage: /writer timeline audit");
+            const config = await loadConfig(ctx.cwd);
+            ctx.ui.notify(render(await auditTimeline(ctx.cwd, config)), "info");
+            return;
+          }
+          if (action === "init") {
+            const subcommand = rest[1];
+            if (subcommand === "status") {
+              const manifest = await loadTimelineInitManifest(ctx.cwd);
+              ctx.ui.notify(
+                manifest ? timelineProgress(manifest) : "Timeline initialization has not started.",
+                "info",
+              );
+              return;
+            }
+            if (subcommand === "cancel") {
+              timelineJobs.get(ctx.cwd)?.abort();
+              await markTimelineInitializationCancelled(ctx.cwd);
+              ctx.ui.notify("Timeline initialization cancellation requested.", "warning");
+              return;
+            }
+            if (subcommand === "resume") {
+              if (timelineJobs.has(ctx.cwd))
+                throw new Error("Timeline initialization is already running.");
+              if (!ctx.model)
+                throw new Error("Select a model before resuming timeline initialization.");
+              const config = await loadConfig(ctx.cwd);
+              const manifest = await prepareTimelineResume({
+                root: ctx.cwd,
+                config,
+                model: `${ctx.model.provider}/${ctx.model.id}`,
+              });
+              await startTimelineJob(ctx, manifest);
+              ctx.ui.notify("Timeline initialization resumed in isolated worker sessions.", "info");
+              return;
+            }
+            const rebuild = subcommand === "rebuild";
+            if (subcommand && !rebuild)
+              throw new Error("Usage: /writer timeline init [status|resume|cancel|rebuild]");
+            if (!ctx.model) throw new Error("Select a model before initializing the timeline.");
+            if (timelineJobs.has(ctx.cwd))
+              throw new Error("Timeline initialization is already running.");
+            const config = await loadConfig(ctx.cwd);
+            await loadWorkspace(ctx.cwd, config);
+            const chapters = await discoverChapters(ctx.cwd, config);
+            if (!chapters.length)
+              throw new Error(`No Markdown chapters found beneath ${config.paths.scenes}.`);
+            const preflight = timelinePreflight(chapters);
+            const confirmed = await ctx.ui.confirm(
+              rebuild ? "Rebuild plot timeline?" : "Initialize plot timeline?",
+              [
+                `${preflight.chapters} chapters · ${preflight.words.toLocaleString()} words`,
+                `Approximately ${preflight.estimatedInputTokens.toLocaleString()} input tokens across ${preflight.estimatedPasses} isolated passes`,
+                `Model: ${ctx.model.provider}/${ctx.model.id}`,
+                `Output: ${config.continuity.timeline}`,
+                `Order:\n${preflight.order
+                  .slice(0, 20)
+                  .map((item, index) => `${index + 1}. ${item}`)
+                  .join(
+                    "\n",
+                  )}${preflight.order.length > 20 ? `\n… and ${preflight.order.length - 20} more` : ""}`,
+                rebuild ? "Existing timeline data will be backed up before replacement." : "",
+              ]
+                .filter(Boolean)
+                .join("\n"),
+            );
+            if (!confirmed) return;
+            const { manifest } = await prepareTimelineInitialization({
+              root: ctx.cwd,
+              config,
+              model: `${ctx.model.provider}/${ctx.model.id}`,
+              rebuild,
+            });
+            await startTimelineJob(ctx, manifest);
+            ctx.ui.notify(
+              "Timeline initialization started. Use /writer timeline init status or cancel; failures can be resumed.",
+              "info",
+            );
+            return;
+          }
+          throw new Error(
+            "Usage: /writer timeline [status|audit|init [status|resume|cancel|rebuild]]",
+          );
         }
         if (command === "mode") {
           const mode = rest[0] as WriterMode;
@@ -325,6 +512,18 @@ export default function writerExtension(pi: ExtensionAPI) {
             throw new Error(
               `Every acceptance criterion for Beat ${transaction.beatIndex + 1} needs evidence before commit.`,
             );
+          if (
+            transaction.config.continuity.requireOnCommit &&
+            !(await hasCurrentContinuity(
+              ctx.cwd,
+              transaction.config,
+              transaction.spec.target,
+              transaction.beatIndex + 1,
+            ))
+          )
+            throw new Error(
+              `Beat ${transaction.beatIndex + 1} needs a current continuity capsule before commit. Use writer_record_continuity.`,
+            );
           await transitionLedgerBeat(transaction.ledger.path, transaction.beatIndex, "passed");
           ctx.ui.notify(`Beat ${transaction.beatIndex + 1} passed and was committed.`, "info");
           return;
@@ -372,7 +571,7 @@ export default function writerExtension(pi: ExtensionAPI) {
           return;
         }
         throw new Error(
-          "Usage: /writer help | /writer init | /writer status | /writer config | /writer mode <name> | /writer spec [path] | /writer context | /writer prompt | /writer beat <open|validate|accept|commit> | /writer resume",
+          "Usage: /writer help | /writer init | /writer status | /writer config | /writer mode <name> | /writer spec [path] | /writer context | /writer prompt | /writer timeline | /writer beat <open|validate|accept|commit> | /writer resume",
         );
       } catch (error) {
         ctx.ui.notify((error as Error).message, "error");
@@ -472,6 +671,144 @@ export default function writerExtension(pi: ExtensionAPI) {
 
   pi.registerTool(
     defineTool({
+      name: "writer_get_timeline",
+      label: "Writer timeline",
+      description:
+        "Retrieve bounded plot continuity. Use a character, place, object, or plot-thread query for long-range continuity checks; omitted queries return recent chapters.",
+      parameters: Type.Object({
+        query: Type.Optional(
+          Type.String({ description: "Optional comma-separated entities or plot threads." }),
+        ),
+        recent: Type.Optional(
+          Type.Number({ description: "Number of recent chapter capsules to include." }),
+        ),
+        whole_project: Type.Optional(
+          Type.Boolean({
+            description:
+              "Search across the whole indexed project instead of stopping before the active manuscript.",
+          }),
+        ),
+      }),
+      async execute(_id, params, _signal, _update, ctx) {
+        try {
+          const config = await loadConfig(ctx.cwd);
+          const state = await loadSessionState(ctx.cwd);
+          const source = state.activeSpec
+            ? path.relative(
+                ctx.cwd,
+                (
+                  await loadSpec(
+                    path.resolve(ctx.cwd, state.activeSpec),
+                    ctx.cwd,
+                    config.spec.requireSealed,
+                  )
+                ).target,
+              )
+            : undefined;
+          const index = await loadTimelineIndex(ctx.cwd, config);
+          const text = selectTimelineContext(index, {
+            source: params.whole_project ? undefined : source,
+            terms: params.query?.split(",").map((item) => item.trim()),
+            recent:
+              params.recent === undefined
+                ? config.context.recentScenes
+                : Math.max(0, Math.min(20, Math.floor(params.recent))),
+            maxChars: config.continuity.maxContextChars,
+          });
+          return {
+            content: [
+              {
+                type: "text",
+                text: text || "No matching continuity is indexed. Run /writer timeline init first.",
+              },
+            ],
+            details: { entries: index.entries.length, source: config.continuity.timeline },
+          };
+        } catch (error) {
+          return {
+            content: [{ type: "text", text: (error as Error).message }],
+            details: {},
+            isError: true,
+          };
+        }
+      },
+    }),
+  );
+
+  pi.registerTool(
+    defineTool({
+      name: "writer_record_continuity",
+      label: "Record writer continuity",
+      description:
+        "Record a bounded continuity capsule for the active validating beat. Mechanical source path, digest, location, time, beat number, and narrative order are extension-owned. Never invent unknown facts.",
+      parameters: Type.Object({
+        chapter_summary: Type.String({
+          description: "Updated compact causal summary of the chapter through the active beat.",
+        }),
+        summary: Type.String({ description: "Compact causal summary of the active beat." }),
+        story_time: Type.Optional(
+          Type.String({ description: "Story-time relation if established; omit when unknown." }),
+        ),
+        changes: Type.Array(Type.String(), {
+          description: "Durable state changes caused by the beat.",
+        }),
+        threads: Type.Object({
+          opened: Type.Array(Type.String()),
+          advanced: Type.Array(Type.String()),
+          resolved: Type.Array(Type.String()),
+        }),
+        entities: Type.Array(Type.String(), {
+          description: "Important named characters, places, objects, or organizations.",
+        }),
+        warnings: Type.Array(Type.String(), {
+          description: "Ambiguities or possible continuity issues; use an empty list when none.",
+        }),
+      }),
+      async execute(_id, params, _signal, _update, ctx) {
+        try {
+          const transaction = await activeTransaction(ctx.cwd);
+          const state = transaction.ledger.states[transaction.beatIndex];
+          if (state !== "validating" && state !== "blocked")
+            throw new Error(
+              `Beat ${transaction.beatIndex + 1} must be validating or blocked before continuity is recorded.`,
+            );
+          const entry = await recordBeatContinuity({
+            root: ctx.cwd,
+            config: transaction.config,
+            target: transaction.spec.target,
+            beatIndex: transaction.beatIndex,
+            input: {
+              chapterSummary: params.chapter_summary,
+              summary: params.summary,
+              storyTime: params.story_time,
+              changes: params.changes,
+              threads: params.threads,
+              entities: params.entities,
+              warnings: params.warnings,
+            },
+          });
+          return {
+            content: [
+              {
+                type: "text",
+                text: `Recorded continuity for Beat ${transaction.beatIndex + 1} in ${transaction.config.continuity.timeline}.`,
+              },
+            ],
+            details: { source: entry.source, beat: transaction.beatIndex + 1 },
+          };
+        } catch (error) {
+          return {
+            content: [{ type: "text", text: (error as Error).message }],
+            details: {},
+            isError: true,
+          };
+        }
+      },
+    }),
+  );
+
+  pi.registerTool(
+    defineTool({
       name: "writer_replace_active_beat",
       label: "Replace active beat",
       description:
@@ -518,4 +855,10 @@ export default function writerExtension(pi: ExtensionAPI) {
       },
     }),
   );
+
+  pi.on("session_shutdown", async () => {
+    extensionActive = false;
+    for (const controller of timelineJobs.values()) controller.abort();
+    timelineJobs.clear();
+  });
 }
