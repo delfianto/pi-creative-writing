@@ -83,7 +83,7 @@ and review instructions without swapping the project's `SYSTEM.md` or `AGENTS.md
 
 ### Interactive selection and visible status
 
-`/writer spec` and `/writer preset use` open Pi-native selectors when called without an argument.
+`/writer spec` and `/writer preset` open Pi-native selectors when called without an argument.
 The extension also displays its active spec, mode, and preset in the Pi interface.
 
 ### Configuration audit and recovery

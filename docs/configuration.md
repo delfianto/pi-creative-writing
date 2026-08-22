@@ -244,7 +244,7 @@ presets:
       review: .pi/presets/literary/review.md
 ```
 
-`/writer preset use literary-draft` activates the loadout. If `model` is present, activation
+`/writer preset literary-draft` activates the loadout. If `model` is present, activation
 also asks Pi to switch models; activation fails atomically if that provider/model is unavailable or
 unauthenticated. A missing, `null`, or blank model leaves Pi's current model unchanged.
 

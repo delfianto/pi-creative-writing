@@ -16,16 +16,43 @@ const writerModes = new Set<WriterMode>([
   "critique",
   "lore",
 ]);
-const presetUsage = "/writer preset list|use [name]|status|clear";
+const presetUsage = "/writer preset [name]|list|clear";
 
-async function showPresetStatus(
+async function activatePreset(
   args: string[],
-  { ctx }: WriterCommandEnvironment,
-  usage: string,
+  { ctx, pi }: WriterCommandEnvironment,
 ): Promise<void> {
-  assertNoArguments(args, usage);
+  if (args[0] === "use")
+    throw new Error("/writer preset use is retired. Use /writer preset [name] instead.");
+  if (args[0] === "status")
+    throw new Error("/writer preset status is retired. The active preset is always visible.");
+  const config = await loadConfig(ctx.cwd);
+  let name = args.join(" ");
+  if (!name) {
+    const names = Object.keys(config.presets);
+    if (!names.length) throw new Error("No presets configured.");
+    const selected = await ctx.ui.select("Select writer preset:", names);
+    if (!selected) return;
+    name = selected;
+  }
+  const preset = config.presets[name];
+  if (!preset) throw new Error(`Unknown writer preset: ${name}`);
+  if (preset.model) {
+    const separator = preset.model.indexOf("/");
+    if (separator < 1 || separator === preset.model.length - 1)
+      throw new Error(`Preset ${name} model must use provider/model format.`);
+    const model = ctx.modelRegistry.find(
+      preset.model.slice(0, separator),
+      preset.model.slice(separator + 1),
+    );
+    if (!model) throw new Error(`Preset ${name} model is unavailable: ${preset.model}`);
+    if (!(await pi.setModel(model)))
+      throw new Error(`Pi could not activate ${preset.model}; check provider authentication.`);
+  }
   const state = await loadSessionState(ctx.cwd);
-  ctx.ui.notify(state.activePreset ?? "No active preset.", "info");
+  await saveSessionState(ctx.cwd, { ...state, activePreset: name });
+  await refreshWriterStatus(ctx);
+  ctx.ui.notify(`Writer preset: ${name}${preset.model ? ` (${preset.model})` : ""}`, "info");
 }
 
 export const selectionCommands = [
@@ -80,13 +107,8 @@ export const selectionCommands = [
   {
     path: ["preset"],
     usage: presetUsage,
-    summary: "manage writing loadouts",
-    execute: (args, environment) => showPresetStatus(args, environment, presetUsage),
-  },
-  {
-    path: ["preset", "status"],
-    usage: "/writer preset status",
-    execute: (args, environment) => showPresetStatus(args, environment, "/writer preset status"),
+    summary: "interactively select, directly activate, list, or clear writing loadouts",
+    execute: activatePreset,
   },
   {
     path: ["preset", "list"],
@@ -106,39 +128,6 @@ export const selectionCommands = [
       await saveSessionState(ctx.cwd, { ...state, activePreset: undefined });
       await refreshWriterStatus(ctx);
       ctx.ui.notify("Writer preset cleared.", "info");
-    },
-  },
-  {
-    path: ["preset", "use"],
-    usage: "/writer preset use [name]",
-    async execute(args, { ctx, pi }) {
-      const config = await loadConfig(ctx.cwd);
-      let name = args.join(" ");
-      if (!name) {
-        const names = Object.keys(config.presets);
-        if (!names.length) throw new Error("No presets configured.");
-        const selected = await ctx.ui.select("Select writer preset:", names);
-        if (!selected) return;
-        name = selected;
-      }
-      const preset = config.presets[name];
-      if (!preset) throw new Error(`Unknown writer preset: ${name}`);
-      if (preset.model) {
-        const separator = preset.model.indexOf("/");
-        if (separator < 1 || separator === preset.model.length - 1)
-          throw new Error(`Preset ${name} model must use provider/model format.`);
-        const model = ctx.modelRegistry.find(
-          preset.model.slice(0, separator),
-          preset.model.slice(separator + 1),
-        );
-        if (!model) throw new Error(`Preset ${name} model is unavailable: ${preset.model}`);
-        if (!(await pi.setModel(model)))
-          throw new Error(`Pi could not activate ${preset.model}; check provider authentication.`);
-      }
-      const state = await loadSessionState(ctx.cwd);
-      await saveSessionState(ctx.cwd, { ...state, activePreset: name });
-      await refreshWriterStatus(ctx);
-      ctx.ui.notify(`Writer preset: ${name}${preset.model ? ` (${preset.model})` : ""}`, "info");
     },
   },
 ] satisfies readonly WriterCommand[];

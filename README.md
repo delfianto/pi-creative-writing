@@ -95,13 +95,12 @@ you do not need to replace Pi's `SYSTEM.md` or repurpose `AGENTS.md` as a prose-
 Activate it from Pi:
 
 ```text
-/writer preset use ds-v4-flash-creative-0.2
-/writer preset status
+/writer preset ds-v4-flash-creative-0.2
 /writer prompt
 ```
 
-`preset use` switches Pi to the configured model only when that provider/model is available and
-authenticated; otherwise activation fails without changing the active preset.
+`/writer preset [name]` switches Pi to the configured model only when that provider/model is
+available and authenticated; otherwise activation fails without changing the active preset.
 
 Start Pi from the vault and trust the project on first launch:
 
@@ -157,8 +156,9 @@ the full manuscript and full timeline are never injected automatically.
 `/writer context` and the read-only `writer_get_context` tool show bounded source-cited context.
 `/writer prompt` shows the operation-resolved writer brief and its manifest. `writer_get_timeline`
 performs bounded long-range entity or plot-thread retrieval, while `/writer timeline audit` reports
-missing, stale, duplicate, and uncertain entries. Loadouts are managed with
-`/writer preset list|use <name>|status|clear`.
+missing, stale, duplicate, and uncertain entries. Run `/writer preset` for the interactive picker or
+`/writer preset <name>` for direct activation; `list` and `clear` remain explicit actions. The active
+preset is always visible in Pi's writer widget.
 
 ![Responsibility map for story-spec, pi-creative-writing, prose contracts, and spicy-writer](docs/assets/integration.svg)
 

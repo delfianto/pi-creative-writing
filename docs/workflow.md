@@ -109,7 +109,7 @@ keeps each check under `continuity.max_context_chars` instead of injecting the c
 
 ```text
 /writer spec
-/writer preset use
+/writer preset
 /writer mode draft
 /writer status
 ```
@@ -224,9 +224,8 @@ Committing does not edit or reseal the story spec.
 | `/writer mode <name>` | Select `brainstorm`, `spec`, `draft`, `rewrite`, `critique`, or `lore`. |
 | `/writer spec [path]` | Interactively select or directly activate a spec. |
 | `/writer spec clear` | Unselect the spec without changing story artifacts. |
+| `/writer preset [name]` | Interactively select or directly activate a preset. |
 | `/writer preset list` | List configured loadouts. |
-| `/writer preset use [name]` | Interactively select or directly activate a preset. |
-| `/writer preset status` | Show the active preset. |
 | `/writer preset clear` | Clear the preset and return to fallback `style` assets. |
 | `/writer context` | Show the raw bounded snapshot for the active beat. |
 | `/writer prompt` | Show the resolved operation, brief, manifest, and budget information. |
