@@ -100,11 +100,11 @@ cd /path/to/my-obsidian-vault/my-novel-project
 pi --approve
 ```
 
-Your vault needs the configured `Lore/`, `Scenes/`, `Specs/`, and `Memory/` directories. Run
+Your project needs the configured `Lore/`, `Scenes/`, and `Specs/` directories. Run
 `/writer init` to create any missing directories without overwriting existing files. After updating
 the package, run `/reload` inside Pi.
 
-`/writer init` creates the configured `Lore`, `Scenes`, `Specs`, and `Memory` directories. It
+`/writer init` creates the configured `Lore`, `Scenes`, and `Specs` directories. It
 does not create a story spec or overwrite existing files.
 
 The active spec must be sealed and have a matching `-Run.md` ledger. `/writer status` then reports

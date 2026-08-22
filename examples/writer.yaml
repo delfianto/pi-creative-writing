@@ -4,7 +4,6 @@ paths:
   lore: Lore
   scenes: Scenes
   specs: Specs
-  memory: Memory
 style:
   system: .pi/SYSTEM.md
   append_system: .pi/APPEND_SYSTEM.md

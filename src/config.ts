@@ -27,7 +27,7 @@ const slots: Record<ContextOperation, AssetSlot[]> = {
 
 export interface WriterConfig {
   mode: WriterMode;
-  paths: { lore: string; scenes: string; specs: string; memory: string };
+  paths: { lore: string; scenes: string; specs: string };
   style: { system: string; appendSystem: string; rules: string[] };
   context: { recentScenes: number; maxLoreChars: number };
   prompt: { maxTotalChars: number; maxInjectedChars: number; maxRuleChars: number };
@@ -49,7 +49,7 @@ const defaultProfiles: Record<ContextOperation, PromptProfile> = {
 
 export const defaultConfig: WriterConfig = {
   mode: "draft",
-  paths: { lore: "Lore", scenes: "Scenes", specs: "Specs", memory: "Memory" },
+  paths: { lore: "Lore", scenes: "Scenes", specs: "Specs" },
   style: { system: ".pi/SYSTEM.md", appendSystem: ".pi/APPEND_SYSTEM.md", rules: [] },
   context: { recentScenes: 2, maxLoreChars: 24_000 },
   prompt: { maxTotalChars: 40_000, maxInjectedChars: 12_000, maxRuleChars: 6_000 },
@@ -207,7 +207,6 @@ export async function loadConfig(root: string): Promise<WriterConfig> {
       lore: projectPath(root, paths.lore ?? defaultConfig.paths.lore, "paths.lore"),
       scenes: projectPath(root, paths.scenes ?? defaultConfig.paths.scenes, "paths.scenes"),
       specs: projectPath(root, paths.specs ?? defaultConfig.paths.specs, "paths.specs"),
-      memory: projectPath(root, paths.memory ?? defaultConfig.paths.memory, "paths.memory"),
     },
     style: {
       system: projectPath(root, style.system ?? defaultConfig.style.system, "style.system"),

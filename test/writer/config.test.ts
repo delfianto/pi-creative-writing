@@ -8,7 +8,9 @@ import { loadWorkspace } from "../../src/workspace.js";
 
 test("uses defaults when writer.yaml is absent", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
-  assert.equal((await loadConfig(root)).mode, "draft");
+  const config = await loadConfig(root);
+  assert.equal(config.mode, "draft");
+  assert.deepEqual(config.paths, { lore: "Lore", scenes: "Scenes", specs: "Specs" });
 });
 
 test("reports a missing configured project directory", async () => {
@@ -16,7 +18,7 @@ test("reports a missing configured project directory", async () => {
   await mkdir(path.join(root, ".pi"));
   await writeFile(
     path.join(root, ".pi", "writer.yaml"),
-    "paths:\n  lore: Missing\n  scenes: Scenes\n  specs: Specs\n  memory: Memory\n",
+    "paths:\n  lore: Missing\n  scenes: Scenes\n  specs: Specs\n",
   );
   await assert.rejects(
     async () => loadWorkspace(root, await loadConfig(root)),
@@ -34,7 +36,6 @@ test("resolves paths from Pi's project directory and skips empty preset asset sl
   lore: Vault/./Lore
   scenes: Vault/Scenes
   specs: Vault/Specs
-  memory: Vault/Memory
 style:
   system: .pi/styles/system.md
   append_system: .pi/styles/append.md
@@ -60,7 +61,6 @@ presets:
     lore: "Vault/Lore",
     scenes: "Vault/Scenes",
     specs: "Vault/Specs",
-    memory: "Vault/Memory",
   });
   assert.deepEqual(config.style, {
     system: ".pi/styles/system.md",

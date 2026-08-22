@@ -81,7 +81,7 @@ export default function writerExtension(pi: ExtensionAPI) {
               mkdir(path.resolve(ctx.cwd, relative), { recursive: true }),
             ),
           );
-          ctx.ui.notify("Writing-vault directories are ready.", "info");
+          ctx.ui.notify("Writing-project directories are ready.", "info");
           return;
         }
         if (!command || command === "status") {

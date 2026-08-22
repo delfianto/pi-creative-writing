@@ -7,7 +7,6 @@ paths:
   lore: Lore
   scenes: Scenes
   specs: Specs
-  memory: Memory
 
 prompt:
   max_total_chars: 40000
