@@ -3,6 +3,9 @@
 ## Setup
 
 Run `/writer init`, set a sealed spec with `/writer spec <path>`, then inspect `/writer status`.
+Run `/writer spec` without a path to select recursively from convention-named files under `Specs/`:
+`1.01-v1-Spec.md` or `10-v1-Spec.md`. It also accepts a Pi `@` file-reference token or a plain
+project-relative path.
 
 ## Beat transaction
 
@@ -23,4 +26,8 @@ leaves the beat validating for repair. `commit` rejects missing validation or ac
 - `/writer context` shows bounded active context.
 - `/writer prompt` shows the resolved injected writer brief and source manifest.
 - `/writer resume` states the safe next action for interrupted work.
-- `/writer preset list|use <name>|status|clear` manages loadouts.
+- `/writer preset list|use [name]|status|clear` manages loadouts. Run `/writer preset use` without
+  a name to select interactively.
+
+The extension displays the active writer spec, mode, and preset in a compact widget above Pi's
+editor. It refreshes when these settings change and when a session starts.

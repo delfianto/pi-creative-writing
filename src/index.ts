@@ -1,7 +1,11 @@
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { Type } from "@earendil-works/pi-ai";
-import { defineTool, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import {
+  defineTool,
+  type ExtensionAPI,
+  type ExtensionContext,
+} from "@earendil-works/pi-coding-agent";
 import { loadConfig, presetAssets, type WriterMode } from "./config.js";
 import {
   allAcceptanceCriteriaMet,
@@ -23,6 +27,9 @@ import { loadWorkspace } from "./workspace.js";
 import { replaceActiveBeat } from "./draft.js";
 import { compileWriterPrompt } from "./prompt.js";
 import { resolveOperation } from "./operation.js";
+import { commandPath } from "./command-path.js";
+import { listStorySpecs } from "./spec-picker.js";
+import { writerStatusLabel } from "./writer-status.js";
 
 async function status(root: string) {
   const config = await loadConfig(root);
@@ -50,6 +57,20 @@ async function status(root: string) {
 
 function render(value: unknown): string {
   return JSON.stringify(value, null, 2);
+}
+
+async function refreshWriterStatus(ctx: Pick<ExtensionContext, "cwd" | "ui">): Promise<void> {
+  ctx.ui.setStatus("writer", undefined);
+  try {
+    const [config, state] = await Promise.all([loadConfig(ctx.cwd), loadSessionState(ctx.cwd)]);
+    ctx.ui.setWidget("writer-status", [writerStatusLabel(state, config.mode)], {
+      placement: "aboveEditor",
+    });
+  } catch {
+    ctx.ui.setWidget("writer-status", ["Writer · configuration error"], {
+      placement: "aboveEditor",
+    });
+  }
 }
 
 async function activeTransaction(root: string) {
@@ -103,6 +124,7 @@ export default function writerExtension(pi: ExtensionAPI) {
             throw new Error("Usage: /writer mode <brainstorm|spec|draft|rewrite|critique|lore>");
           const state = await loadSessionState(ctx.cwd);
           await saveSessionState(ctx.cwd, { ...state, mode });
+          await refreshWriterStatus(ctx);
           ctx.ui.notify(`Writer mode: ${mode}`, "info");
           return;
         }
@@ -123,13 +145,20 @@ export default function writerExtension(pi: ExtensionAPI) {
           }
           if (action === "clear") {
             await saveSessionState(ctx.cwd, { ...state, activePreset: undefined });
+            await refreshWriterStatus(ctx);
             ctx.ui.notify("Writer preset cleared.", "info");
             return;
           }
           if (action === "use") {
-            const name = rest[1];
-            if (!name || !config.presets[name])
-              throw new Error("Usage: /writer preset use <configured-name>");
+            let name = rest.slice(1).join(" ");
+            if (!name) {
+              const names = Object.keys(config.presets);
+              if (!names.length) throw new Error("No presets configured.");
+              const selected = await ctx.ui.select("Select writer preset:", names);
+              if (!selected) return;
+              name = selected;
+            }
+            if (!config.presets[name]) throw new Error(`Unknown writer preset: ${name}`);
             const preset = config.presets[name];
             if (preset.model) {
               const separator = preset.model.indexOf("/");
@@ -145,6 +174,7 @@ export default function writerExtension(pi: ExtensionAPI) {
                 );
             }
             await saveSessionState(ctx.cwd, { ...state, activePreset: name });
+            await refreshWriterStatus(ctx);
             ctx.ui.notify(
               `Writer preset: ${name}${preset.model ? ` (${preset.model})` : ""}`,
               "info",
@@ -154,9 +184,19 @@ export default function writerExtension(pi: ExtensionAPI) {
           throw new Error("Usage: /writer preset list|use <name>|clear|status");
         }
         if (command === "spec") {
-          const value = rest.join(" ");
-          if (!value) throw new Error("Usage: /writer spec <path-to-*-Spec.md>");
+          let value = commandPath(rest.join(" "));
           const config = await loadConfig(ctx.cwd);
+          if (!value) {
+            await loadWorkspace(ctx.cwd, config);
+            const options = await listStorySpecs(ctx.cwd, config.paths.specs);
+            if (!options.length)
+              throw new Error(
+                `No story specs found in ${config.paths.specs}. Expected names like 1.01-v1-Spec.md.`,
+              );
+            const selected = await ctx.ui.select("Select story spec:", options);
+            if (!selected) return;
+            value = selected;
+          }
           const spec = await loadSpec(
             path.resolve(ctx.cwd, value),
             ctx.cwd,
@@ -168,6 +208,7 @@ export default function writerExtension(pi: ExtensionAPI) {
             ...state,
             activeSpec: path.relative(ctx.cwd, spec.path),
           });
+          await refreshWriterStatus(ctx);
           ctx.ui.notify(`Active spec: ${path.relative(ctx.cwd, spec.path)}`, "info");
           return;
         }
@@ -354,6 +395,10 @@ export default function writerExtension(pi: ExtensionAPI) {
       // Do not prevent a normal Pi turn when a writing workspace is not active.
       return;
     }
+  });
+
+  pi.on("session_start", async (_event, ctx) => {
+    await refreshWriterStatus(ctx);
   });
 
   pi.registerTool(

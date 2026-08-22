@@ -14,7 +14,7 @@ pi install git:github.com/delfianto/pi-creative-writing@v0.1.0
 /writer init
 /writer status
 /writer mode draft
-/writer spec Specs/26.08.22/Chapter-01-v1-Spec.md
+/writer spec
 /writer preset list
 /writer context
 /writer beat open
