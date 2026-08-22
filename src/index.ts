@@ -195,7 +195,15 @@ export default function writerExtension(pi: ExtensionAPI) {
           throw new Error("Usage: /writer preset list|use <name>|clear|status");
         }
         if (command === "spec") {
-          let value = commandPath(rest.join(" "));
+          const argument = rest.join(" ");
+          if (argument.trim() === "clear") {
+            const state = await loadSessionState(ctx.cwd);
+            await saveSessionState(ctx.cwd, { ...state, activeSpec: undefined });
+            await refreshWriterStatus(ctx);
+            ctx.ui.notify("Active writer spec cleared.", "info");
+            return;
+          }
+          let value = commandPath(argument);
           const config = await loadConfig(ctx.cwd);
           if (!value) {
             await loadWorkspace(ctx.cwd, config);

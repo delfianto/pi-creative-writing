@@ -4,7 +4,7 @@ export const writerHelp = [
   "/writer status — show the active spec and beat state",
   "/writer config — audit configuration, directories, and configured file paths",
   "/writer mode <name> — set brainstorm, spec, draft, rewrite, critique, or lore mode",
-  "/writer spec [path] — select a story spec, or set one by project-relative path or @file",
+  "/writer spec [path]|clear — select, set, or clear the active story spec",
   "/writer preset list|use [name]|status|clear — manage writing loadouts",
   "/writer context — show bounded context for the active beat",
   "/writer prompt — show the resolved writer brief",
