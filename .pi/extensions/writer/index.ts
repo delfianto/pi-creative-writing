@@ -130,8 +130,25 @@ export default function writerExtension(pi: ExtensionAPI) {
             const name = rest[1];
             if (!name || !config.presets[name])
               throw new Error("Usage: /writer preset use <configured-name>");
+            const preset = config.presets[name];
+            if (preset.model) {
+              const separator = preset.model.indexOf("/");
+              if (separator < 1 || separator === preset.model.length - 1)
+                throw new Error(`Preset ${name} model must use provider/model format.`);
+              const provider = preset.model.slice(0, separator);
+              const modelId = preset.model.slice(separator + 1);
+              const model = ctx.modelRegistry.find(provider, modelId);
+              if (!model) throw new Error(`Preset ${name} model is unavailable: ${preset.model}`);
+              if (!(await pi.setModel(model)))
+                throw new Error(
+                  `Pi could not activate ${preset.model}; check provider authentication.`,
+                );
+            }
             await saveSessionState(ctx.cwd, { ...state, activePreset: name });
-            ctx.ui.notify(`Writer preset: ${name}`, "info");
+            ctx.ui.notify(
+              `Writer preset: ${name}${preset.model ? ` (${preset.model})` : ""}`,
+              "info",
+            );
             return;
           }
           throw new Error("Usage: /writer preset list|use <name>|clear|status");
