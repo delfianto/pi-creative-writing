@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { writerHelp } from "../../src/commands/registry.js";
+import { writerHelp } from "../../src/pi/commands/registry.js";
 
 test("lists every top-level writer workflow command", () => {
   assert.match(writerHelp, /\/writer config/);

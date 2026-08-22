@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { WriterCommandRegistry } from "../../src/commands/router.js";
-import { type WriterCommand, type WriterCommandEnvironment } from "../../src/commands/types.js";
+import { WriterCommandRegistry } from "../../src/pi/commands/router.js";
+import { type WriterCommand, type WriterCommandEnvironment } from "../../src/pi/commands/types.js";
 
 function environment(notifications: string[]): WriterCommandEnvironment {
   return {

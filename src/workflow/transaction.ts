@@ -1,8 +1,8 @@
 import path from "node:path";
-import { loadConfig, type WriterConfig } from "./config.js";
-import { loadSessionState, type WriterSessionState } from "./session-state.js";
+import { loadConfig, type WriterConfig } from "../project/config.js";
+import { loadSessionState, type WriterSessionState } from "../project/session.js";
+import { loadWorkspace } from "../project/workspace.js";
 import { loadLedger, loadSpec, ledgerPathFor, type RunLedger, type StorySpec } from "./spec.js";
-import { loadWorkspace } from "./workspace.js";
 
 export interface ActiveWriterTransaction {
   config: WriterConfig;

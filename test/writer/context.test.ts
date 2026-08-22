@@ -3,8 +3,8 @@ import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { defaultConfig } from "../../src/config.js";
-import { assembleContext } from "../../src/context.js";
+import { assembleContext } from "../../src/prompt/context.js";
+import { defaultConfig } from "../../src/project/config.js";
 import { digestText } from "../../src/timeline/model.js";
 import { saveTimelineIndex } from "../../src/timeline/repository.js";
 

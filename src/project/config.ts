@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { parse } from "yaml";
-import { WriterConfigError } from "./errors.js";
+import { WriterConfigError } from "../shared/errors.js";
 
 export type WriterMode = "brainstorm" | "spec" | "draft" | "rewrite" | "critique" | "lore";
 export type ContextOperation = "spec" | "draft" | "validate" | "accept" | "commit" | "review";

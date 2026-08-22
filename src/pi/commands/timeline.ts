@@ -1,19 +1,19 @@
-import { loadConfig } from "../config.js";
-import { auditTimeline } from "../timeline/audit.js";
+import { loadConfig } from "../../project/config.js";
+import { loadWorkspace } from "../../project/workspace.js";
+import { auditTimeline } from "../../timeline/audit.js";
 import {
   cancelTimelineBootstrap,
   loadTimelineBootstrapManifest,
-} from "../timeline/bootstrap/checkpoint.js";
-import { formatTimelineBootstrapProgress } from "../timeline/bootstrap/controller.js";
+} from "../../timeline/bootstrap/checkpoint.js";
+import { formatTimelineBootstrapProgress } from "../../timeline/bootstrap/controller.js";
 import {
   prepareTimelineBootstrap,
   prepareTimelineBootstrapResume,
-} from "../timeline/bootstrap/service.js";
-import { timelineBootstrapPreflight } from "../timeline/bootstrap/splitter.js";
-import { discoverChapters } from "../timeline/discovery.js";
-import { loadTimelineIndex } from "../timeline/repository.js";
-import { loadWorkspace } from "../workspace.js";
-import { modelName, renderJson } from "../writer-runtime.js";
+} from "../../timeline/bootstrap/service.js";
+import { timelineBootstrapPreflight } from "../../timeline/bootstrap/splitter.js";
+import { discoverChapters } from "../../timeline/discovery.js";
+import { loadTimelineIndex } from "../../timeline/repository.js";
+import { modelName, renderJson } from "../../workflow/transaction.js";
 import { assertNoArguments, type WriterCommand, type WriterCommandEnvironment } from "./types.js";
 
 const timelineUsage = "/writer timeline [status|audit]";

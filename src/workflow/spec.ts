@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parse } from "yaml";
-import { NoActiveSpecError, UnsealedSpecError, WriterError } from "./errors.js";
+import { NoActiveSpecError, UnsealedSpecError, WriterError } from "../shared/errors.js";
 import {
   assertActiveBeat,
   type BeatState,

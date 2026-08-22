@@ -14,17 +14,19 @@ bounded `<writer-harness>` brief during Pi's `before_agent_start` event.
 
 ## Runtime module boundaries
 
-`src/index.ts` is intentionally only the composition root. It creates the extension-owned timeline
-job manager, then registers commands, tools, and lifecycle hooks. Runtime behavior is divided by
-responsibility:
+`src/index.ts` is intentionally the only source file at the root. It creates the extension-owned
+timeline bootstrap controller, then registers commands, tools, and lifecycle hooks. Every other
+module lives with the capability that owns it:
 
 | Area | Modules | Responsibility |
 |---|---|---|
-| Pi adapters | `commands/`, `tools/`, `writer-hooks.ts`, `writer-ui.ts` | Parse Pi input, present UI output, and translate calls into the writer runtime. |
-| Shared application services | `writer-runtime.ts`, `commands/registry.ts`, `commands/router.ts` | Load active transactions and provide one executable command registry with generated help and routing. |
+| Project state | `project/config.ts`, `workspace.ts`, `session.ts`, `audit.ts`, `spec-discovery.ts` | Resolve project-relative configuration, persistent selections, workspace readiness, and available specs. |
+| Writing workflow | `workflow/spec.ts`, `transaction.ts`, `state-machine.ts`, `markers.ts`, `draft.ts`, `validation.ts` | Enforce sealed contracts, ledger transitions, canonical manuscript addressing, guarded writes, and mechanical validation. |
+| Prompt assembly | `prompt/compiler.ts`, `context.ts`, `operation.ts` | Select an operation and compile bounded, source-cited context and instruction assets. |
 | Timeline domain | `timeline/model.ts`, `discovery.ts`, `continuity.ts`, `retrieval.ts`, `audit.ts`, `repository.ts`, `render.ts` | Normalize, incrementally update, persist, query, render, and audit derived continuity without depending on command routing. |
 | Timeline bootstrap | `timeline/bootstrap/service.ts`, `controller.ts`, `checkpoint.ts`, `splitter.ts`, `analyzer.ts` | Prepare and supervise resumable indexing, split bounded inputs, and adapt Pi direct completions to the analyzer interface. |
-| Core writing domain | `config.ts`, `spec.ts`, `context.ts`, `prompt.ts`, `draft.ts`, `validation.ts` | Enforce configuration, sealed contracts, bounded context, guarded manuscript writes, and validation. |
+| Pi adapters | `pi/commands/`, `pi/tools/`, `pi/hooks.ts`, `pi/ui.ts`, `pi/status.ts` | Parse Pi input, present UI output, and translate calls into project, workflow, prompt, and timeline capabilities. |
+| Shared primitives | `shared/errors.ts` | Define cross-capability error types without becoming a generic helper drawer. |
 
 There are no catch-all timeline exports. Consumers import the narrow module they need, making it
 visible whether a path discovers source files, reads the repository, retrieves bounded context,
@@ -38,6 +40,12 @@ longest-prefix matching, so nested paths such as `timeline init resume` do not r
 dispatch conditionals. Help and global usage output are generated from the same executable registry.
 Every executor receives one uniform environment containing Pi, the command context, and the timeline
 bootstrap controller; command registration supplies the sole UI error boundary.
+
+The dependency direction points inward: Pi adapters may import any application capability, while
+project, workflow, prompt, and timeline modules never import Pi commands, tools, UI, or hooks. A
+module is classified by the capability it implements, not by every interface that exposes it. For
+example, `prompt/compiler.ts` is used both by `/writer prompt` and the automatic prompt hook, so the
+command remains a thin diagnostic adapter rather than owning prompt compilation.
 
 ## Artifact ownership
 

@@ -1,4 +1,4 @@
-import { IllegalBeatTransitionError } from "./errors.js";
+import { IllegalBeatTransitionError } from "../shared/errors.js";
 
 export type BeatState = "pending" | "drafting" | "validating" | "passed" | "blocked";
 

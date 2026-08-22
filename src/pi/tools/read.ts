@@ -1,13 +1,13 @@
 import path from "node:path";
 import { Type } from "@earendil-works/pi-ai";
 import { defineTool, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { loadConfig } from "../config.js";
-import { assembleContext } from "../context.js";
-import { loadSessionState } from "../session-state.js";
-import { loadSpec } from "../spec.js";
-import { loadTimelineIndex } from "../timeline/repository.js";
-import { selectTimelineContext } from "../timeline/retrieval.js";
-import { loadActiveTransaction, loadWriterStatus, renderJson } from "../writer-runtime.js";
+import { assembleContext } from "../../prompt/context.js";
+import { loadConfig } from "../../project/config.js";
+import { loadSessionState } from "../../project/session.js";
+import { loadTimelineIndex } from "../../timeline/repository.js";
+import { selectTimelineContext } from "../../timeline/retrieval.js";
+import { loadSpec } from "../../workflow/spec.js";
+import { loadActiveTransaction, loadWriterStatus, renderJson } from "../../workflow/transaction.js";
 import { toolError } from "./result.js";
 
 export function registerWriterReadTools(pi: ExtensionAPI): void {

@@ -1,11 +1,11 @@
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import { loadConfig, presetAssets } from "../config.js";
-import { assembleContext } from "../context.js";
-import { resolveOperation } from "../operation.js";
-import { inspectProject } from "../project-status.js";
-import { compileWriterPrompt } from "../prompt.js";
-import { loadActiveTransaction, loadWriterStatus, renderJson } from "../writer-runtime.js";
+import { compileWriterPrompt } from "../../prompt/compiler.js";
+import { assembleContext } from "../../prompt/context.js";
+import { resolveOperation } from "../../prompt/operation.js";
+import { inspectProject } from "../../project/audit.js";
+import { loadConfig, presetAssets } from "../../project/config.js";
+import { loadActiveTransaction, loadWriterStatus, renderJson } from "../../workflow/transaction.js";
 import { assertNoArguments, type WriterCommand } from "./types.js";
 
 const usages = {

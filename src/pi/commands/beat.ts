@@ -7,10 +7,10 @@ import {
   recordBeatValidation,
   recordCriterionEvidence,
   transitionLedgerBeat,
-} from "../spec.js";
-import { hasCurrentContinuity } from "../timeline/retrieval.js";
-import { validateBeat } from "../validation.js";
-import { loadActiveTransaction, renderJson } from "../writer-runtime.js";
+} from "../../workflow/spec.js";
+import { hasCurrentContinuity } from "../../timeline/retrieval.js";
+import { loadActiveTransaction, renderJson } from "../../workflow/transaction.js";
+import { validateBeat } from "../../workflow/validation.js";
 import { assertNoArguments, type WriterCommand } from "./types.js";
 
 const beatUsage = "/writer beat open|validate|accept|commit";

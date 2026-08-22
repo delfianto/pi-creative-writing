@@ -1,11 +1,11 @@
 import path from "node:path";
-import { commandPath } from "../command-path.js";
-import { loadConfig, type WriterMode } from "../config.js";
-import { loadSessionState, saveSessionState } from "../session-state.js";
-import { listStorySpecs } from "../spec-picker.js";
-import { loadLedger, loadSpec, ledgerPathFor } from "../spec.js";
-import { loadWorkspace } from "../workspace.js";
-import { refreshWriterStatus } from "../writer-ui.js";
+import { loadConfig, type WriterMode } from "../../project/config.js";
+import { loadSessionState, saveSessionState } from "../../project/session.js";
+import { listStorySpecs } from "../../project/spec-discovery.js";
+import { loadWorkspace } from "../../project/workspace.js";
+import { loadLedger, loadSpec, ledgerPathFor } from "../../workflow/spec.js";
+import { refreshWriterStatus } from "../ui.js";
+import { commandPath } from "./path.js";
 import { assertNoArguments, type WriterCommand, type WriterCommandEnvironment } from "./types.js";
 
 const writerModes = new Set<WriterMode>([

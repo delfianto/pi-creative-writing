@@ -1,10 +1,10 @@
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
-import { type WriterConfig } from "./config.js";
-import { type StorySpec } from "./spec.js";
-import { findBeatSpans } from "./markers.js";
-import { loadTimelineIndex } from "./timeline/repository.js";
-import { selectTimelineContext } from "./timeline/retrieval.js";
+import { type WriterConfig } from "../project/config.js";
+import { loadTimelineIndex } from "../timeline/repository.js";
+import { selectTimelineContext } from "../timeline/retrieval.js";
+import { findBeatSpans } from "../workflow/markers.js";
+import { type StorySpec } from "../workflow/spec.js";
 
 async function readOptional(file: string): Promise<string> {
   try {

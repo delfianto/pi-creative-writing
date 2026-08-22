@@ -3,8 +3,8 @@ import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { loadConfig, presetAssets } from "../../src/config.js";
-import { loadWorkspace } from "../../src/workspace.js";
+import { loadConfig, presetAssets } from "../../src/project/config.js";
+import { loadWorkspace } from "../../src/project/workspace.js";
 
 test("uses defaults when writer.yaml is absent", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));

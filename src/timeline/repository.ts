@@ -1,6 +1,6 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { type WriterConfig } from "../config.js";
+import { type WriterConfig } from "../project/config.js";
 import {
   EXTRACTION_VERSION,
   TIMELINE_VERSION,

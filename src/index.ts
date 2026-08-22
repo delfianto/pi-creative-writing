@@ -1,8 +1,8 @@
 import { type ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { registerWriterCommand } from "./commands/register.js";
+import { registerWriterCommand } from "./pi/commands/register.js";
+import { registerWriterHooks } from "./pi/hooks.js";
+import { registerWriterTools } from "./pi/tools/register.js";
 import { TimelineBootstrapController } from "./timeline/bootstrap/controller.js";
-import { registerWriterTools } from "./tools/register.js";
-import { registerWriterHooks } from "./writer-hooks.js";
 
 export default function writerExtension(pi: ExtensionAPI): void {
   const timelineBootstrap = new TimelineBootstrapController();

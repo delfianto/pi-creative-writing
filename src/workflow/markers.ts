@@ -1,4 +1,4 @@
-import { MalformedBeatMarkersError } from "./errors.js";
+import { MalformedBeatMarkersError } from "../shared/errors.js";
 
 export interface BeatSpan {
   start: number;

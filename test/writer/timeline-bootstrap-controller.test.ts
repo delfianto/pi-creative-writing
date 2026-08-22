@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { type ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { defaultConfig } from "../../src/config.js";
+import { defaultConfig } from "../../src/project/config.js";
 import {
   TimelineBootstrapController,
   type TimelineBootstrapDependencies,

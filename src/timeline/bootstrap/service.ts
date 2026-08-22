@@ -1,7 +1,7 @@
 import { copyFile, readFile } from "node:fs/promises";
 import path from "node:path";
-import { type WriterConfig } from "../../config.js";
-import { findBeatSpans, type BeatSpan } from "../../markers.js";
+import { type WriterConfig } from "../../project/config.js";
+import { findBeatSpans, type BeatSpan } from "../../workflow/markers.js";
 import {
   type TimelineAnalyzer,
   type TimelineBootstrapChapter,

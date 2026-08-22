@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { type WriterConfig } from "../config.js";
-import { findBeatSpans } from "../markers.js";
+import { type WriterConfig } from "../project/config.js";
+import { findBeatSpans } from "../workflow/markers.js";
 import { digestText, type TimelineEntry, type TimelineIndex } from "./model.js";
 import { renderTimelineSegment } from "./render.js";
 import { loadTimelineIndex } from "./repository.js";

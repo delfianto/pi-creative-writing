@@ -1,7 +1,7 @@
 import { access, stat } from "node:fs/promises";
 import path from "node:path";
 import { type WriterConfig } from "./config.js";
-import { WorkspaceError } from "./errors.js";
+import { WorkspaceError } from "../shared/errors.js";
 
 export interface Workspace {
   root: string;

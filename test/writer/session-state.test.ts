@@ -3,7 +3,7 @@ import { mkdtemp } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { loadSessionState, saveSessionState } from "../../src/session-state.js";
+import { loadSessionState, saveSessionState } from "../../src/project/session.js";
 
 test("clears the persisted active spec without changing other session state", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));

@@ -1,8 +1,8 @@
 import { Type } from "@earendil-works/pi-ai";
 import { defineTool, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { recordBeatContinuity } from "../timeline/continuity.js";
-import { replaceActiveBeat } from "../draft.js";
-import { loadActiveTransaction } from "../writer-runtime.js";
+import { recordBeatContinuity } from "../../timeline/continuity.js";
+import { replaceActiveBeat } from "../../workflow/draft.js";
+import { loadActiveTransaction } from "../../workflow/transaction.js";
 import { toolError } from "./result.js";
 
 export function registerWriterWriteTools(pi: ExtensionAPI): void {

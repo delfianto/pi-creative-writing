@@ -1,5 +1,5 @@
 import { type ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { loadConfig } from "../../config.js";
+import { loadConfig } from "../../project/config.js";
 import { auditTimeline } from "../audit.js";
 import { createPiTimelineAnalyzer } from "./analyzer.js";
 import { runTimelineBootstrap } from "./service.js";

@@ -1,7 +1,7 @@
 import { type ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { loadConfig } from "./config.js";
-import { loadSessionState } from "./session-state.js";
-import { writerStatusLabel } from "./writer-status.js";
+import { loadConfig } from "../project/config.js";
+import { loadSessionState } from "../project/session.js";
+import { writerStatusLabel } from "./status.js";
 
 export async function refreshWriterStatus(
   ctx: Pick<ExtensionContext, "cwd" | "ui">,

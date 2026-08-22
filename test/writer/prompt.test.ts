@@ -3,8 +3,8 @@ import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { defaultConfig } from "../../src/config.js";
-import { compileWriterPrompt } from "../../src/prompt.js";
+import { compileWriterPrompt } from "../../src/prompt/compiler.js";
+import { defaultConfig } from "../../src/project/config.js";
 
 async function fixture() {
   const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));

@@ -1,7 +1,7 @@
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { parse } from "yaml";
-import { type WriterConfig } from "../config.js";
+import { type WriterConfig } from "../project/config.js";
 import { digestText, type DiscoveredChapter } from "./model.js";
 
 function optionalFrontmatter(source: string): Record<string, unknown> {

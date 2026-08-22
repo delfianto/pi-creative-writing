@@ -3,7 +3,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { validateBeat } from "../../src/validation.js";
+import { validateBeat } from "../../src/workflow/validation.js";
 
 test("runs the configured story-spec validator and parses its JSON result", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));

@@ -1,13 +1,13 @@
 import path from "node:path";
 import { type ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { loadConfig, presetAssets } from "./config.js";
-import { resolveOperation } from "./operation.js";
-import { compileWriterPrompt } from "./prompt.js";
-import { loadSessionState } from "./session-state.js";
-import { loadLedger, loadSpec, ledgerPathFor } from "./spec.js";
-import { TimelineBootstrapController } from "./timeline/bootstrap/controller.js";
-import { refreshWriterStatus } from "./writer-ui.js";
-import { loadWorkspace } from "./workspace.js";
+import { compileWriterPrompt } from "../prompt/compiler.js";
+import { resolveOperation } from "../prompt/operation.js";
+import { loadConfig, presetAssets } from "../project/config.js";
+import { loadSessionState } from "../project/session.js";
+import { loadWorkspace } from "../project/workspace.js";
+import { TimelineBootstrapController } from "../timeline/bootstrap/controller.js";
+import { loadLedger, loadSpec, ledgerPathFor } from "../workflow/spec.js";
+import { refreshWriterStatus } from "./ui.js";
 
 export function writerFailurePrompt(message: string): string {
   return [

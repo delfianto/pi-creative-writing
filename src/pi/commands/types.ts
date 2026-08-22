@@ -1,5 +1,5 @@
 import { type ExtensionAPI, type ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
-import { type TimelineBootstrapController } from "../timeline/bootstrap/controller.js";
+import { type TimelineBootstrapController } from "../../timeline/bootstrap/controller.js";
 
 export interface WriterCommandEnvironment {
   pi: ExtensionAPI;

@@ -1,5 +1,5 @@
-import { type WriterMode } from "./config.js";
-import { type WriterSessionState } from "./session-state.js";
+import { type WriterMode } from "../project/config.js";
+import { type WriterSessionState } from "../project/session.js";
 
 export function writerStatusLabel(state: WriterSessionState, defaultMode: WriterMode): string {
   const parts = [

@@ -11,7 +11,7 @@ import {
   recordCriterionEvidence,
   recordBeatValidation,
   transitionLedgerBeat,
-} from "../../src/spec.js";
+} from "../../src/workflow/spec.js";
 
 const ledger = `---
 spec: Chapter-01-v1-Spec.md

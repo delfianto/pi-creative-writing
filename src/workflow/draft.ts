@@ -1,5 +1,5 @@
 import { readFile, writeFile } from "node:fs/promises";
-import { MalformedBeatMarkersError, WriterError } from "./errors.js";
+import { MalformedBeatMarkersError, WriterError } from "../shared/errors.js";
 import { containsBeatMarker, findBeatSpans } from "./markers.js";
 
 export interface BeatCallout {

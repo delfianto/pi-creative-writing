@@ -1,5 +1,5 @@
 import { type ExtensionAPI, type ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
-import { TimelineBootstrapController } from "../timeline/bootstrap/controller.js";
+import { TimelineBootstrapController } from "../../timeline/bootstrap/controller.js";
 import { writerCommandDescription, writerCommandRegistry } from "./registry.js";
 
 export async function dispatchWriterCommand(

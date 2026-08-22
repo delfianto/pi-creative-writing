@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { findBeatSpans } from "../../src/markers.js";
+import { findBeatSpans } from "../../src/workflow/markers.js";
 
 test("parses canonical Obsidian beat callouts as stable spans", () => {
   const spans = findBeatSpans(

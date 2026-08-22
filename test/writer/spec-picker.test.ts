@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { listStorySpecs } from "../../src/spec-picker.js";
+import { listStorySpecs } from "../../src/project/spec-discovery.js";
 
 test("lists only convention-named story specs recursively", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));

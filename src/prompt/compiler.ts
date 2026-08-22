@@ -1,9 +1,9 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { type ContextOperation, type WriterConfig, type WriterMode } from "./config.js";
+import { type ContextOperation, type WriterConfig, type WriterMode } from "../project/config.js";
 import { assembleContext, type ContextSnapshot } from "./context.js";
-import { type StorySpec } from "./spec.js";
 import { resolveOperation } from "./operation.js";
+import { type StorySpec } from "../workflow/spec.js";
 
 export interface PromptCompilation {
   operation: ContextOperation;

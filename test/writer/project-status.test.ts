@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { inspectProject } from "../../src/project-status.js";
+import { inspectProject } from "../../src/project/audit.js";
 
 async function writeProjectFile(root: string, relative: string, content = ""): Promise<void> {
   const pathname = path.join(root, relative);

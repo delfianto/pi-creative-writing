@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { writerStatusLabel } from "../../src/writer-status.js";
+import { writerStatusLabel } from "../../src/pi/status.js";
 
 test("renders active writer state for Pi's status widget", () => {
   assert.equal(

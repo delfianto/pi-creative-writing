@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import path from "node:path";
 import { findBeatSpans } from "./markers.js";
-import { WriterError } from "./errors.js";
+import { WriterError } from "../shared/errors.js";
 
 export interface BeatValidationResult {
   ok: boolean;

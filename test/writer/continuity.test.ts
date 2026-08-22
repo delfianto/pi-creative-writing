@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { defaultConfig } from "../../src/config.js";
+import { defaultConfig } from "../../src/project/config.js";
 import { auditTimeline } from "../../src/timeline/audit.js";
 import { recordBeatContinuity } from "../../src/timeline/continuity.js";
 import { loadTimelineIndex } from "../../src/timeline/repository.js";
