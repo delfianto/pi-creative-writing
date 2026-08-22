@@ -3,9 +3,10 @@ import path from "node:path";
 import { stringify } from "yaml";
 import { assembleContext } from "../../prompt/context.js";
 import { resolveOperation } from "../../prompt/operation.js";
-import { buildWriterTurnPrompt } from "../../prompt/turn.js";
+import { buildWriterSystemPrompt, buildWriterTurnPrompt } from "../../prompt/turn.js";
 import { inspectProject } from "../../project/audit.js";
-import { loadConfig } from "../../project/config.js";
+import { loadConfig, resolvePromptAssets } from "../../project/config.js";
+import { loadSessionState } from "../../project/session.js";
 import { loadActiveTransaction, loadWriterStatus, renderJson } from "../../workflow/transaction.js";
 import { assertNoArguments, type WriterCommand } from "./types.js";
 
@@ -20,6 +21,39 @@ const usages = {
 
 function debugText(value: string): string {
   return value.replace(/\r\n?/g, "\n");
+}
+
+const debugBanner = `# ${"=".repeat(94)}`;
+
+function debugYamlSection(label: string, value: Record<string, unknown>): string {
+  return [
+    debugBanner,
+    `# ${label}`,
+    debugBanner,
+    stringify(value, { lineWidth: 0 }).trimEnd(),
+  ].join("\n");
+}
+
+function formatDebugYaml(
+  summary: Record<string, unknown>,
+  systemPrompt: string,
+  contextMessage: string | null,
+  userPrompt: string,
+): string {
+  return `${[
+    stringify(summary, { lineWidth: 0 }).trimEnd(),
+    debugYamlSection(
+      "STABLE SYSTEM PROMPT — PROVIDER SYSTEM ROLE; DYNAMIC BEAT CONTEXT MUST NOT APPEAR HERE",
+      { systemPrompt },
+    ),
+    debugYamlSection(
+      "TRANSIENT WRITER CONTEXT — HIDDEN CUSTOM MESSAGE; PI CONVERTS THIS TO USER ROLE",
+      { contextMessage },
+    ),
+    debugYamlSection("SIMULATED USER PROMPT — OPTIONAL DEBUG INPUT; NO MODEL TURN WAS SENT", {
+      userPrompt,
+    }),
+  ].join("\n\n")}\n`;
 }
 
 export const projectCommands = [
@@ -118,56 +152,84 @@ export const projectCommands = [
     summary: "preview the effective writer system prompt for simulated user input",
     async execute(args, { ctx }) {
       const userPrompt = args.join(" ").trim();
-      const transaction = await loadActiveTransaction(ctx.cwd);
-      const mode = transaction.state.mode ?? transaction.config.mode;
-      const operation = resolveOperation(mode, transaction.ledger.states[transaction.beatIndex]);
-      const turn = await buildWriterTurnPrompt({
-        root: ctx.cwd,
-        config: transaction.config,
-        mode,
-        presetName: transaction.state.activePreset,
-        spec: transaction.spec,
-        beatIndex: transaction.beatIndex,
-        operation,
-        baseSystemPrompt: ctx.getSystemPrompt(),
-        systemPromptOptions: ctx.getSystemPromptOptions(),
-      });
+      const [config, state] = await Promise.all([loadConfig(ctx.cwd), loadSessionState(ctx.cwd)]);
+      const transaction = state.activeSpec ? await loadActiveTransaction(ctx.cwd) : undefined;
+      const mode = transaction?.state.mode ?? state.mode ?? config.mode;
+      const operation = transaction
+        ? resolveOperation(mode, transaction.ledger.states[transaction.beatIndex])
+        : resolveOperation(mode, "drafting");
+      const assets = resolvePromptAssets(config, state.activePreset, operation);
+      const turn = transaction
+        ? await buildWriterTurnPrompt({
+            root: ctx.cwd,
+            config: transaction.config,
+            mode,
+            presetName: transaction.state.activePreset,
+            spec: transaction.spec,
+            beatIndex: transaction.beatIndex,
+            operation,
+            baseSystemPrompt: ctx.getSystemPrompt(),
+            systemPromptOptions: ctx.getSystemPromptOptions(),
+          })
+        : undefined;
+      const systemPrompt =
+        turn?.systemPrompt ??
+        (await buildWriterSystemPrompt({
+          root: ctx.cwd,
+          assets,
+          baseSystemPrompt: ctx.getSystemPrompt(),
+          systemPromptOptions: ctx.getSystemPromptOptions(),
+        }));
+      const contextMessage = turn?.compilation.text ?? "";
+      const writerAvailable =
+        turn?.compilation.availableChars ??
+        Math.max(
+          0,
+          Math.min(
+            config.prompt.maxInjectedChars,
+            config.prompt.maxTotalChars - systemPrompt.length,
+          ),
+        );
       ctx.ui.notify(
-        stringify(
+        formatDebugYaml(
           {
             warning:
               "Dry run before later extension hooks and provider-level payload rewriting; no model turn was sent.",
             operation,
+            activeSpec: state.activeSpec ?? null,
+            contextStatus: transaction
+              ? "compiled for the active beat"
+              : "omitted because no active spec is selected",
             routing: {
               stableSystemPrompt: {
                 delivery: "system",
-                chars: turn.systemPrompt.length,
-                containsWriterHarness: turn.systemPrompt.includes("<writer-harness>"),
+                chars: systemPrompt.length,
+                containsWriterHarness: systemPrompt.includes("<writer-harness>"),
                 containsBeatProse:
-                  turn.systemPrompt.includes("PRECEDING BEAT PROSE") ||
-                  turn.systemPrompt.includes("ACTIVE BEAT PROSE"),
+                  systemPrompt.includes("PRECEDING BEAT PROSE") ||
+                  systemPrompt.includes("ACTIVE BEAT PROSE"),
               },
               transientWriterContext: {
                 delivery: "hidden custom message converted by Pi to user-role context",
-                chars: turn.compilation.text.length,
-                containsWriterHarness: turn.compilation.text.includes("<writer-harness>"),
+                chars: contextMessage.length,
+                containsWriterHarness: contextMessage.includes("<writer-harness>"),
                 containsBeatProse:
-                  turn.compilation.text.includes("PRECEDING BEAT PROSE") ||
-                  turn.compilation.text.includes("ACTIVE BEAT PROSE"),
+                  contextMessage.includes("PRECEDING BEAT PROSE") ||
+                  contextMessage.includes("ACTIVE BEAT PROSE"),
               },
             },
             assets: {
-              system: turn.assets.system ?? null,
-              append: turn.assets.append ?? null,
-              supplemental: turn.assets.instructions,
+              system: assets.system ?? null,
+              append: assets.append ?? null,
+              supplemental: assets.instructions,
             },
             chars: {
-              baseSystem: turn.compilation.basePromptChars,
-              writerAvailable: turn.compilation.availableChars,
-              writerInjected: turn.compilation.chars,
-              effectiveSystem: turn.systemPrompt.length,
+              baseSystem: systemPrompt.length,
+              writerAvailable,
+              writerInjected: contextMessage.length,
+              effectiveSystem: systemPrompt.length,
               user: userPrompt.length,
-              estimatedSystemTokens: Math.ceil(turn.systemPrompt.length / 4),
+              estimatedSystemTokens: Math.ceil(systemPrompt.length / 4),
             },
             piContext: {
               contextFiles:
@@ -181,13 +243,12 @@ export const projectCommands = [
                   location: skill.filePath,
                 })) ?? [],
             },
-            truncated: turn.compilation.truncated,
-            manifest: turn.compilation.manifest,
-            systemPrompt: debugText(turn.systemPrompt),
-            contextMessage: debugText(turn.compilation.text),
-            userPrompt: debugText(userPrompt),
+            truncated: turn?.compilation.truncated ?? false,
+            manifest: turn?.compilation.manifest ?? [],
           },
-          { lineWidth: 0 },
+          debugText(systemPrompt),
+          contextMessage ? debugText(contextMessage) : null,
+          debugText(userPrompt),
         ),
         "info",
       );

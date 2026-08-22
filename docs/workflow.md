@@ -270,7 +270,10 @@ after this extension's composition step; extensions loaded later and provider-le
 may still alter the actual request. For readability, the display normalizes CRLF and lone carriage
 returns to line feeds; this presentation-only normalization does not alter the model prompt. The
 leading `routing` section reports whether the writer harness or beat prose occurs in the stable
-system prompt or only in the transient writer context.
+system prompt or only in the transient writer context. No active spec is required: in that case,
+debug resolves the configured mode and preset but reports the beat-dependent context as omitted.
+Large YAML comment banners and blank lines separate the stable system, transient context, and
+simulated user payloads so each boundary can be grepped or found by eye.
 
 Pi discovers skills independently of writer presets. It always places the name, description, and
 location of every model-invocable discovered skill in `<available_skills>`; the full `SKILL.md` is

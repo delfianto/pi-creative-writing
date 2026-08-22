@@ -210,6 +210,18 @@ test("prompt hook replaces Pi's base prompt with the preset system asset", async
     debug,
     /transientWriterContext:\n\s+delivery: hidden custom message converted by Pi to user-role context\n\s+chars: \d+\n\s+containsWriterHarness: true/,
   );
+  assert.match(
+    debug,
+    /\n\n# ={40,}\n# STABLE SYSTEM PROMPT — PROVIDER SYSTEM ROLE; DYNAMIC BEAT CONTEXT MUST NOT APPEAR HERE\n# ={40,}\nsystemPrompt:/,
+  );
+  assert.match(
+    debug,
+    /\n\n# ={40,}\n# TRANSIENT WRITER CONTEXT — HIDDEN CUSTOM MESSAGE; PI CONVERTS THIS TO USER ROLE\n# ={40,}\ncontextMessage:/,
+  );
+  assert.match(
+    debug,
+    /\n\n# ={40,}\n# SIMULATED USER PROMPT — OPTIONAL DEBUG INPUT; NO MODEL TURN WAS SENT\n# ={40,}\nuserPrompt:/,
+  );
   assert.match(debug, /systemPrompt: \|-?\n  PRESET_SYSTEM_MARKER/);
   assert.match(debug, /\n  SECOND_SYSTEM_LINE/);
   assert.match(debug, /contextMessage: \|-\n  <writer-harness>/);
@@ -221,6 +233,27 @@ test("prompt hook replaces Pi's base prompt with the preset system asset", async
 
   await writer.handler("debug", observed.ctx);
   assert.match(observed.notifications.at(-1)?.message ?? "", /userPrompt: ""/);
+});
+
+test("debug previews system composition without an active spec", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "writer-extension-debug-"));
+  await mkdir(path.join(root, ".pi"), { recursive: true });
+  await Promise.all([
+    writeFile(path.join(root, ".pi", "SYSTEM.md"), "SYSTEM_WITHOUT_SPEC\n"),
+    writeFile(path.join(root, ".pi", "APPEND_SYSTEM.md"), "APPEND_WITHOUT_SPEC\n"),
+  ]);
+  const registered = harness();
+  const writer = registered.commands.get("writer");
+  assert.ok(writer);
+  const observed = context(root);
+  await writer.handler("debug", observed.ctx);
+  const debug = observed.notifications.at(-1)?.message ?? "";
+  assert.match(debug, /activeSpec: null/);
+  assert.match(debug, /contextStatus: omitted because no active spec is selected/);
+  assert.match(debug, /containsWriterHarness: false/);
+  assert.match(debug, /containsBeatProse: false/);
+  assert.match(debug, /systemPrompt: \|-?\n  SYSTEM_WITHOUT_SPEC/);
+  assert.match(debug, /contextMessage: null/);
 });
 
 test("context hook retains only the latest transient writer context message", async () => {

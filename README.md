@@ -164,7 +164,8 @@ the full manuscript and full timeline are never injected automatically.
 `/writer context` and the read-only `writer_get_context` tool show bounded source-cited context.
 `/writer prompt` shows the operation-resolved writer brief and its manifest. `/writer debug [USER_INPUT]`
 shows a readable multiline-YAML dry run of the effective system prompt and optional simulated user message
-without invoking the model. `writer_get_timeline` performs bounded long-range entity or plot-thread retrieval, while
+without invoking the model. It can inspect system and preset composition before a spec is selected; beat
+context is then explicitly reported as omitted. `writer_get_timeline` performs bounded long-range entity or plot-thread retrieval, while
 `/writer timeline audit` reports missing, stale, duplicate, and uncertain entries. Run `/writer
 preset` for the interactive picker or `/writer preset <name>` for direct activation; `list` and
 `clear` remain explicit actions. The active preset is always visible in Pi's writer widget.

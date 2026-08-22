@@ -1,6 +1,7 @@
 import { type BuildSystemPromptOptions } from "@earendil-works/pi-coding-agent";
 import {
   type ContextOperation,
+  type ResolvedPromptAssets,
   resolvePromptAssets,
   type WriterConfig,
   type WriterMode,
@@ -22,6 +23,23 @@ export function assertWriterBriefAvailable(turn: WriterTurnPrompt): void {
   );
 }
 
+export async function buildWriterSystemPrompt(options: {
+  root: string;
+  assets: ResolvedPromptAssets;
+  baseSystemPrompt: string;
+  systemPromptOptions: BuildSystemPromptOptions;
+}): Promise<string> {
+  const [replacement, writerAppend] = await Promise.all([
+    readPromptAsset(options.root, options.assets.system),
+    readPromptAsset(options.root, options.assets.append),
+  ]);
+  if (options.assets.system && !replacement.trim())
+    throw new Error(`System prompt asset is empty: ${options.assets.system}.`);
+  return options.assets.system
+    ? buildReplacedSystemPrompt(replacement, writerAppend, options.systemPromptOptions)
+    : appendSystemInstruction(options.baseSystemPrompt, writerAppend);
+}
+
 export async function buildWriterTurnPrompt(options: {
   root: string;
   config: WriterConfig;
@@ -34,15 +52,12 @@ export async function buildWriterTurnPrompt(options: {
   systemPromptOptions: BuildSystemPromptOptions;
 }): Promise<WriterTurnPrompt> {
   const assets = resolvePromptAssets(options.config, options.presetName, options.operation);
-  const [replacement, writerAppend] = await Promise.all([
-    readPromptAsset(options.root, assets.system),
-    readPromptAsset(options.root, assets.append),
-  ]);
-  if (assets.system && !replacement.trim())
-    throw new Error(`System prompt asset is empty: ${assets.system}.`);
-  const systemPrompt = assets.system
-    ? buildReplacedSystemPrompt(replacement, writerAppend, options.systemPromptOptions)
-    : appendSystemInstruction(options.baseSystemPrompt, writerAppend);
+  const systemPrompt = await buildWriterSystemPrompt({
+    root: options.root,
+    assets,
+    baseSystemPrompt: options.baseSystemPrompt,
+    systemPromptOptions: options.systemPromptOptions,
+  });
   const compilation = await compileWriterPrompt({
     root: options.root,
     config: options.config,
