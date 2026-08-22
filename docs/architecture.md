@@ -89,13 +89,18 @@ to operate on a later beat is rejected. In particular:
 - validation changes `drafting → validating`, checks the manuscript, invokes the validator, and
   records its result;
 - a validator failure is recorded while the command workflow remains validating; it is repairable
-  and cannot be committed;
+  in place and cannot be committed; replacing prose during repair clears the prior validation and
+  any recorded acceptance evidence;
 - commit requires the last recorded validation to pass and every acceptance criterion to contain
   evidence before `validating → passed`.
 
 The pure state machine supports `validating ↔ blocked`. The current `/writer beat` command surface
 does not expose a separate `blocked` subcommand; failed validation is reported for repair and
 revalidation.
+
+Writer mode selects prompt behavior; it does not rewrite ledger state. Selecting `draft` while a
+beat is validating therefore leaves it validating. Do not run `beat open` again—ask the model to
+repair the active beat with `writer_replace_active_beat`, then validate and record evidence again.
 
 ## Manuscript addressing
 

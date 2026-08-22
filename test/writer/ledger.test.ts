@@ -6,6 +6,7 @@ import test from "node:test";
 import {
   allAcceptanceCriteriaMet,
   hasPassingValidation,
+  invalidateBeatVerification,
   loadBeatTargetWords,
   loadLedger,
   loadSpec,
@@ -119,6 +120,33 @@ test("does not treat a failed validator result as committable", async () => {
     errors: ["beat contains no prose"],
   });
   assert.equal(await hasPassingValidation(file, 0), false);
+});
+
+test("invalidates validation and acceptance evidence after a repair write", async () => {
+  const file = await fixture();
+  await transitionLedgerBeat(file, 0, "drafting");
+  await transitionLedgerBeat(file, 0, "validating");
+  await recordBeatValidation(file, 0, {
+    ok: true,
+    status: "pass",
+    word_count: 350,
+    target_words: 350,
+    warnings: [],
+    errors: [],
+  });
+  await recordCriterionEvidence(file, 0, 0, "Original prose evidence.");
+  await recordCriterionEvidence(file, 0, 1, "More original prose evidence.");
+
+  await invalidateBeatVerification(file, 0);
+
+  assert.equal(await hasPassingValidation(file, 0), false);
+  assert.equal(await allAcceptanceCriteriaMet(file, 0), false);
+  const source = await readFile(file, "utf8");
+  assert.doesNotMatch(source, /### Validation/);
+  assert.doesNotMatch(source, /Evidence: Original prose evidence/);
+  assert.match(source, /- \[ \] Mara enters the observatory\./);
+  assert.match(source, /- \[ \] Mara names the storm\./);
+  assert.deepEqual((await loadLedger(file)).states, ["validating", "pending"]);
 });
 
 test("reads the sealed target word count for the active beat", async () => {

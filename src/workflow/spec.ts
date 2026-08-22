@@ -190,6 +190,9 @@ export interface ValidationRecord {
   errors: string[];
 }
 
+const validationSection =
+  /^### Validation[ \t]*\r?\n(?:\r?\n)?- Result:[^\r\n]*\r?\n- Word Count:[^\r\n]*(?:\r?\n- Warnings:[^\r\n]*)?(?:\r?\n- Errors:[^\r\n]*)?\r?\n?/im;
+
 export async function recordBeatValidation(
   ledgerPath: string,
   beatIndex: number,
@@ -212,7 +215,7 @@ export async function recordBeatValidation(
   if (result.warnings.length) lines.push(`- Warnings: ${result.warnings.join(" | ")}`);
   if (result.errors.length) lines.push(`- Errors: ${result.errors.join(" | ")}`);
   const section = `${lines.join("\n")}\n\n`;
-  const existing = /^### Validation\s*$[\s\S]*?(?=^### |$(?![\s\S]))/im.exec(beatBlock);
+  const existing = validationSection.exec(beatBlock);
   const updated =
     existing && existing.index !== undefined
       ? `${source.slice(0, afterHeading + existing.index)}${section}${source.slice(afterHeading + existing.index + existing[0].length)}`
@@ -229,6 +232,29 @@ export async function hasPassingValidation(
   assertActiveBeat(states, beatIndex);
   const { beatBlock } = locateBeatBlock(source, ledgerPath, beatIndex);
   return /^### Validation\s*$[\s\S]*?^- Result: pass\s*$/im.test(beatBlock);
+}
+
+export async function invalidateBeatVerification(
+  ledgerPath: string,
+  beatIndex: number,
+): Promise<void> {
+  const source = await readFile(ledgerPath, "utf8");
+  const states = ledgerStates(source, ledgerPath);
+  assertActiveBeat(states, beatIndex);
+  if (states[beatIndex] !== "validating" && states[beatIndex] !== "blocked")
+    throw new WriterError(
+      `Beat ${beatIndex + 1} must be validating or blocked before verification is invalidated.`,
+    );
+  const { afterHeading, boundary, beatBlock } = locateBeatBlock(source, ledgerPath, beatIndex);
+  const withoutValidation = beatBlock.replace(validationSection, "");
+  const withoutEvidence = withoutValidation
+    .replace(/^- \[x\] (.+?)\s*\r?\n[ \t]+- Evidence:.*(?:\r?\n|$)/gim, "- [ ] $1\n")
+    .replace(/^- \[x\] /gim, "- [ ] ");
+  await writeFile(
+    ledgerPath,
+    `${source.slice(0, afterHeading)}${withoutEvidence}${source.slice(boundary)}`,
+    "utf8",
+  );
 }
 
 function locateBeatBlock(

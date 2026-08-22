@@ -2,6 +2,7 @@ import { Type } from "@earendil-works/pi-ai";
 import { defineTool, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { recordBeatContinuity } from "../../timeline/continuity.js";
 import { replaceActiveBeat } from "../../workflow/draft.js";
+import { invalidateBeatVerification } from "../../workflow/spec.js";
 import { loadActiveTransaction } from "../../workflow/transaction.js";
 import { toolError } from "./result.js";
 
@@ -79,7 +80,7 @@ export function registerWriterWriteTools(pi: ExtensionAPI): void {
       name: "writer_replace_active_beat",
       label: "Replace active beat",
       description:
-        "Write prose only to the legal active story-spec beat. If the target manuscript or an in-project parent directory does not exist yet, the tool creates it. The tool creates and verifies its canonical Obsidian callout; it cannot edit another beat or a sealed spec.",
+        "Write or repair prose only in the legal active story-spec beat while it is drafting, validating, or blocked. If the target manuscript or an in-project parent directory does not exist yet, the tool creates it. Repair writes clear stale validation and acceptance evidence. The tool creates and verifies its canonical Obsidian callout; it cannot edit another beat or a sealed spec.",
       parameters: Type.Object({
         location: Type.String({
           description:
@@ -95,10 +96,13 @@ export function registerWriterWriteTools(pi: ExtensionAPI): void {
       async execute(_id, params, _signal, _update, ctx) {
         try {
           const transaction = await loadActiveTransaction(ctx.cwd);
-          if (transaction.ledger.states[transaction.beatIndex] !== "drafting")
+          const state = transaction.ledger.states[transaction.beatIndex];
+          if (state !== "drafting" && state !== "validating" && state !== "blocked")
             throw new Error(
-              `Beat ${transaction.beatIndex + 1} must be opened for drafting before prose can be written.`,
+              `Beat ${transaction.beatIndex + 1} must be drafting, validating, or blocked before prose can be written.`,
             );
+          if (state === "validating" || state === "blocked")
+            await invalidateBeatVerification(transaction.ledger.path, transaction.beatIndex);
           await replaceActiveBeat(
             ctx.cwd,
             transaction.spec.target,
@@ -113,7 +117,7 @@ export function registerWriterWriteTools(pi: ExtensionAPI): void {
             content: [
               {
                 type: "text",
-                text: `Persisted and verified Beat ${transaction.beatIndex + 1}. Run /writer beat validate next.`,
+                text: `Persisted and verified Beat ${transaction.beatIndex + 1}.${state === "drafting" ? "" : " Cleared stale validation and acceptance evidence."} Run /writer beat validate next.`,
               },
             ],
             details: { beat: transaction.beatIndex + 1 },

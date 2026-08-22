@@ -41,7 +41,8 @@ The next beat cannot open until the current beat is committed.
 
 The `writer_replace_active_beat` model tool writes only the active beat's callout span. It constructs
 the canonical Obsidian callout from separate location and time fields, rejects separator injection
-in supplied prose, verifies callout structure, and will not mutate the sealed spec.
+in supplied prose, verifies callout structure, and will not mutate the sealed spec. It can repair a
+validating or blocked beat in place; doing so clears stale validation and acceptance evidence.
 
 ### Mechanical validation and human-readable evidence
 

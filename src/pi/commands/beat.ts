@@ -30,6 +30,11 @@ export const beatCommands = [
     async execute(args, { ctx }) {
       assertNoArguments(args, "/writer beat open");
       const transaction = await loadActiveTransaction(ctx.cwd);
+      const state = transaction.ledger.states[transaction.beatIndex];
+      if (state === "validating" || state === "blocked")
+        throw new Error(
+          `Beat ${transaction.beatIndex + 1} is already ${state}. Ask the model to repair the active beat, then run /writer beat validate; do not reopen it.`,
+        );
       await transitionLedgerBeat(transaction.ledger.path, transaction.beatIndex, "drafting");
       ctx.ui.notify(
         `Beat ${transaction.beatIndex + 1} is now drafting. Draft only beneath its canonical story-spec callout.`,
@@ -44,7 +49,10 @@ export const beatCommands = [
       assertNoArguments(args, "/writer beat validate");
       const transaction = await loadActiveTransaction(ctx.cwd);
       const words = await loadBeatTargetWords(transaction.spec.path, transaction.beatIndex);
-      if (transaction.ledger.states[transaction.beatIndex] === "drafting")
+      if (
+        transaction.ledger.states[transaction.beatIndex] === "drafting" ||
+        transaction.ledger.states[transaction.beatIndex] === "blocked"
+      )
         await transitionLedgerBeat(transaction.ledger.path, transaction.beatIndex, "validating");
       else if (transaction.ledger.states[transaction.beatIndex] !== "validating")
         throw new Error(`Beat ${transaction.beatIndex + 1} must be drafting before validation.`);

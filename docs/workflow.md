@@ -158,11 +158,13 @@ The normal transaction is:
 ### 1. Open
 
 `/writer beat open` moves the first non-passed beat from `pending` to `drafting`. It does not write
-prose. A new spec's target manuscript does not need to exist yet.
+prose. A new spec's target manuscript does not need to exist yet. Mode selection does not alter this
+ledger state, and an already validating beat must not be reopened.
 
 ### 2. Draft
 
-During `drafting`, the model can call `writer_replace_active_beat` with three fields:
+During `drafting`, or while repairing a `validating` or `blocked` beat, the model can call
+`writer_replace_active_beat` with three fields:
 
 - `location`: non-empty and containing no comma or newline;
 - `time`: a 24-hour time in exact `HH:MM` form;
@@ -174,8 +176,10 @@ and verifies the persisted callout and prose. The model should not probe or pre-
 target with generic filesystem tools. The guarded tool cannot write a later beat, accept empty
 prose, or accept a beat separator inside the prose argument.
 
-Calling the tool again while the beat remains drafting replaces the same span, which supports
-iteration without widening the write boundary.
+Calling the tool again replaces the same span, which supports iteration without widening the write
+boundary. A repair during `validating` or `blocked` clears the old validation record and acceptance
+evidence because both describe the previous prose. Run validation and record evidence again before
+commit.
 
 ### 3. Validate
 

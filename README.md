@@ -141,7 +141,8 @@ The transaction workflow is explicit:
 ```
 
 `validate` moves the beat to `validating`, checks the marker structure, then invokes the
-configured `story-spec` validator. A failed validation leaves the beat validating for repair.
+configured `story-spec` validator. A failed validation leaves the beat validating for in-place
+repair; it must not be reopened. Repairing prose clears stale validation and acceptance evidence.
 `writer_replace_active_beat` is the preferred model tool for prose: it constructs the canonical
 callout from `location` and `time`, creates a missing in-project manuscript target on the first
 beat, and can replace only the active beat. `commit` requires a
