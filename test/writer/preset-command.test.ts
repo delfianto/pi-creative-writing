@@ -43,24 +43,16 @@ test("uses the base preset command for interactive and direct activation", async
   assert.equal((await loadSessionState(root)).activePreset, "literary");
 });
 
-test("retires the preset use command path", async () => {
+test("does not register the old preset use command path", () => {
   assert.equal(
     writerCommands.some((command) => command.path.join(" ") === "preset use"),
     false,
   );
-  await assert.rejects(
-    writerCommandRegistry.dispatch("preset use literary", environment(await project())),
-    /preset use is retired.*preset \[name\]/,
-  );
 });
 
-test("retires the redundant preset status command", async () => {
+test("does not register the old preset status command", () => {
   assert.equal(
     writerCommands.some((command) => command.path.join(" ") === "preset status"),
     false,
-  );
-  await assert.rejects(
-    writerCommandRegistry.dispatch("preset status", environment(await project())),
-    /preset status is retired.*always visible/,
   );
 });

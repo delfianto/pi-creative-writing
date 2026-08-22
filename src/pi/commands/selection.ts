@@ -22,10 +22,6 @@ async function activatePreset(
   args: string[],
   { ctx, pi }: WriterCommandEnvironment,
 ): Promise<void> {
-  if (args[0] === "use")
-    throw new Error("/writer preset use is retired. Use /writer preset [name] instead.");
-  if (args[0] === "status")
-    throw new Error("/writer preset status is retired. The active preset is always visible.");
   const config = await loadConfig(ctx.cwd);
   let name = args.join(" ");
   if (!name) {
