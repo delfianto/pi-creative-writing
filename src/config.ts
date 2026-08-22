@@ -70,16 +70,27 @@ function string(value: unknown, field: string): string {
   return value;
 }
 
+function projectPath(root: string, value: unknown, field: string): string {
+  const pathname = string(value, field).trim();
+  if (path.isAbsolute(pathname) || path.win32.isAbsolute(pathname))
+    throw new WriterConfigError(`${field} must be relative to the project directory.`);
+  const projectRoot = path.resolve(root);
+  const relative = path.relative(projectRoot, path.resolve(projectRoot, pathname));
+  if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative))
+    throw new WriterConfigError(`${field} must stay within the project directory.`);
+  return relative || ".";
+}
+
 function number(value: unknown, field: string): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0)
     throw new WriterConfigError(`${field} must be a non-negative integer.`);
   return value;
 }
 
-function strings(value: unknown, field: string): string[] {
+function projectPaths(root: string, value: unknown, field: string): string[] {
   if (!Array.isArray(value) || value.some((item) => typeof item !== "string" || !item.trim()))
     throw new WriterConfigError(`${field} must be a list of non-empty strings.`);
-  return value;
+  return value.map((item, index) => projectPath(root, item, `${field}[${index}]`));
 }
 
 function profiles(value: unknown): Record<ContextOperation, PromptProfile> {
@@ -104,23 +115,30 @@ function profiles(value: unknown): Record<ContextOperation, PromptProfile> {
   ) as Record<ContextOperation, PromptProfile>;
 }
 
-function presets(value: unknown): Record<string, WriterPreset> {
+function presets(root: string, value: unknown): Record<string, WriterPreset> {
   if (value === undefined) return {};
   const source = object(value, "presets");
   return Object.fromEntries(
     Object.entries(source).map(([name, raw]) => {
       const preset = object(raw, `presets.${name}`);
       const assets = object(preset.assets ?? {}, `presets.${name}.assets`);
-      const entries = Object.entries(assets).map(([slot, file]) => {
+      const entries = Object.entries(assets).flatMap(([slot, file]) => {
         if (!(["system", "append", "prose", "spec", "review", "lore"] as string[]).includes(slot))
           throw new WriterConfigError(`presets.${name}.assets has unknown slot: ${slot}.`);
-        return [slot, string(file, `presets.${name}.assets.${slot}`)];
+        if (file === null || (typeof file === "string" && !file.trim())) return [];
+        return [[slot, projectPath(root, file, `presets.${name}.assets.${slot}`)]];
       });
-      if (preset.model !== undefined && typeof preset.model !== "string")
-        throw new WriterConfigError(`presets.${name}.model must be a string.`);
+      if (preset.model !== undefined && preset.model !== null && typeof preset.model !== "string")
+        throw new WriterConfigError(`presets.${name}.model must be a string, null, or omitted.`);
       return [
         name,
-        { model: preset.model as string | undefined, assets: Object.fromEntries(entries) },
+        {
+          model:
+            typeof preset.model === "string" && preset.model.trim()
+              ? preset.model.trim()
+              : undefined,
+          assets: Object.fromEntries(entries),
+        },
       ];
     }),
   );
@@ -142,7 +160,7 @@ export async function loadConfig(root: string): Promise<WriterConfig> {
   const prompt = object(source.prompt ?? {}, "prompt");
   const spec = object(source.spec ?? {}, "spec");
   const profileConfig = profiles(source.profiles);
-  const presetConfig = presets(source.presets);
+  const presetConfig = presets(root, source.presets);
   const mode = source.mode ?? defaultConfig.mode;
   if (typeof mode !== "string" || !modes.has(mode as WriterMode))
     throw new WriterConfigError(`mode must be one of: ${[...modes].join(", ")}.`);
@@ -152,18 +170,19 @@ export async function loadConfig(root: string): Promise<WriterConfig> {
   return {
     mode: mode as WriterMode,
     paths: {
-      lore: string(paths.lore ?? defaultConfig.paths.lore, "paths.lore"),
-      scenes: string(paths.scenes ?? defaultConfig.paths.scenes, "paths.scenes"),
-      specs: string(paths.specs ?? defaultConfig.paths.specs, "paths.specs"),
-      memory: string(paths.memory ?? defaultConfig.paths.memory, "paths.memory"),
+      lore: projectPath(root, paths.lore ?? defaultConfig.paths.lore, "paths.lore"),
+      scenes: projectPath(root, paths.scenes ?? defaultConfig.paths.scenes, "paths.scenes"),
+      specs: projectPath(root, paths.specs ?? defaultConfig.paths.specs, "paths.specs"),
+      memory: projectPath(root, paths.memory ?? defaultConfig.paths.memory, "paths.memory"),
     },
     style: {
-      system: string(style.system ?? defaultConfig.style.system, "style.system"),
-      appendSystem: string(
+      system: projectPath(root, style.system ?? defaultConfig.style.system, "style.system"),
+      appendSystem: projectPath(
+        root,
         style.append_system ?? defaultConfig.style.appendSystem,
         "style.append_system",
       ),
-      rules: strings(style.rules ?? defaultConfig.style.rules, "style.rules"),
+      rules: projectPaths(root, style.rules ?? defaultConfig.style.rules, "style.rules"),
     },
     context: {
       recentScenes: number(

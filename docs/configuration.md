@@ -35,4 +35,9 @@ spec:
 
 Without an active preset, legacy `style.system`, `style.append_system`, and `style.rules` are used
 as a draft/review fallback. A preset asset is loaded only if the resolved operation requests its
-slot. Missing validator configuration blocks validation rather than silently skipping it.
+slot. Every `paths`, `style`, and preset `assets` path must be relative to Pi's project directory
+(the directory from which Pi was launched) and must resolve inside it. The project may itself be a
+subdirectory of an Obsidian vault; paths do not resolve from the vault root. Omit unused asset
+slots, or set them to `null` or an empty string; they are skipped. `spec.validator` is the
+exception: it may be an absolute path to the external `story-spec` validator. Missing validator
+configuration blocks validation rather than silently skipping it.

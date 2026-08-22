@@ -1,4 +1,4 @@
-# Pi Novel Writer: project-local defaults. All paths are relative to this vault.
+# pi-creative-writing defaults. All paths, except spec.validator, are relative to Pi's project directory.
 mode: draft
 paths:
   lore: Lore
@@ -26,6 +26,7 @@ profiles:
   commit: { contract: true, prose: false, lore: false, proseRules: false }
   review: { contract: true, prose: true, lore: true, proseRules: true }
 # A preset is a loadout: operations select slots, and the active preset resolves slots to files.
+# Omit unused asset slots, or set them to null or an empty string; they are skipped.
 presets: {}
 spec:
   require_sealed: true

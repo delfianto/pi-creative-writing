@@ -6,7 +6,8 @@ and model tools.
 
 ## Quick start
 
-Install the package, add its vault configuration, and run Pi from the writing vault:
+Install the package, add its project configuration, and run Pi from the project directory. The
+project may be a subdirectory of a larger writing or Obsidian vault.
 
 ```text
 pi install git:github.com/delfianto/pi-creative-writing@v0.1.0
@@ -19,12 +20,12 @@ pi install git:github.com/delfianto/pi-creative-writing@v0.1.0
 /writer beat open
 ```
 
-## Install in a writing vault
+## Install in a writing project
 
 Install from a tagged GitHub release:
 
 ```bash
-cd /path/to/my-novel
+cd /path/to/my-obsidian-vault/my-novel-project
 pi install -l git:github.com/delfianto/pi-creative-writing@v0.1.0
 ```
 
@@ -34,20 +35,21 @@ after they trust the project.
 For local development, use a project-local symlink instead of `pi install`:
 
 ```bash
-mkdir -p /path/to/my-novel/.pi/extensions
+mkdir -p /path/to/my-obsidian-vault/my-novel-project/.pi/extensions
 ln -s /absolute/path/to/pi-creative-writing/src \
-  /path/to/my-novel/.pi/extensions/pi-creative-writing
+  /path/to/my-obsidian-vault/my-novel-project/.pi/extensions/pi-creative-writing
 ```
 
 Pi discovers the linked `index.ts` as `.pi/extensions/pi-creative-writing/index.ts`. In either
-case, copy the example vault configuration:
+case, copy the example project configuration:
 
 ```bash
-mkdir -p /path/to/my-novel/.pi
-cp /path/to/pi-creative-writing/examples/writer.yaml /path/to/my-novel/.pi/writer.yaml
+mkdir -p /path/to/my-obsidian-vault/my-novel-project/.pi
+cp /path/to/pi-creative-writing/examples/writer.yaml \
+  /path/to/my-obsidian-vault/my-novel-project/.pi/writer.yaml
 ```
 
-Edit the vault-local `.pi/writer.yaml`. At minimum, point `spec.validator` at the validator from
+Edit the project-local `.pi/writer.yaml`. At minimum, point `spec.validator` at the validator from
 your `silly-agents` checkout:
 
 ```yaml
@@ -90,7 +92,7 @@ authenticated; otherwise activation fails without changing the active preset.
 Start Pi from the vault and trust the project on first launch:
 
 ```bash
-cd /path/to/my-novel
+cd /path/to/my-obsidian-vault/my-novel-project
 pi --approve
 ```
 
