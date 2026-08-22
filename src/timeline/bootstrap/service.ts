@@ -1,15 +1,15 @@
 import { copyFile, readFile } from "node:fs/promises";
 import path from "node:path";
-import { type WriterConfig } from "../config.js";
-import { findBeatSpans, type BeatSpan } from "../markers.js";
+import { type WriterConfig } from "../../config.js";
+import { findBeatSpans, type BeatSpan } from "../../markers.js";
 import {
   type TimelineAnalyzer,
-  type TimelineInitChapter,
-  type TimelineInitManifest,
-  type TimelineInitPreflight,
-} from "./bootstrap-types.js";
-import { loadTimelineInitManifest, saveTimelineInitManifest } from "./checkpoint.js";
-import { discoverChapters } from "./discovery.js";
+  type TimelineBootstrapChapter,
+  type TimelineBootstrapManifest,
+  type TimelineBootstrapPreflight,
+} from "./types.js";
+import { loadTimelineBootstrapManifest, saveTimelineBootstrapManifest } from "./checkpoint.js";
+import { discoverChapters } from "../discovery.js";
 import {
   digestText,
   EXTRACTION_VERSION,
@@ -18,21 +18,24 @@ import {
   normalizeTimelineSegment,
   type TimelineEntry,
   type TimelineSegment,
-} from "./model.js";
-import { selectTimelineContext } from "./retrieval.js";
-import { loadTimelineIndex, saveTimelineIndex, timelineIndexPath } from "./store.js";
-import { splitChapterSource, timelinePreflight } from "./splitter.js";
+} from "../model.js";
+import { selectTimelineContext } from "../retrieval.js";
+import { loadTimelineIndex, saveTimelineIndex, timelineIndexPath } from "../repository.js";
+import { splitChapterSource, timelineBootstrapPreflight } from "./splitter.js";
 
-export async function prepareTimelineInitialization(options: {
+export async function prepareTimelineBootstrap(options: {
   root: string;
   config: WriterConfig;
   model: string;
   rebuild?: boolean;
-}): Promise<{ manifest: TimelineInitManifest; preflight: TimelineInitPreflight }> {
+}): Promise<{
+  manifest: TimelineBootstrapManifest;
+  preflight: TimelineBootstrapPreflight;
+}> {
   const chapters = await discoverChapters(options.root, options.config);
   if (!chapters.length)
     throw new Error(`No Markdown chapters found beneath ${options.config.paths.scenes}.`);
-  const existing = await loadTimelineInitManifest(options.root);
+  const existing = await loadTimelineBootstrapManifest(options.root);
   if (existing && !options.rebuild && existing.status !== "complete")
     throw new Error("Timeline initialization is incomplete. Use /writer timeline init resume.");
   if (existing?.status === "complete" && !options.rebuild)
@@ -64,7 +67,7 @@ export async function prepareTimelineInitialization(options: {
     );
   }
   const now = new Date().toISOString();
-  const manifest: TimelineInitManifest = {
+  const manifest: TimelineBootstrapManifest = {
     version: 1,
     extractionVersion: EXTRACTION_VERSION,
     timeline: options.config.continuity.timeline,
@@ -81,16 +84,16 @@ export async function prepareTimelineInitialization(options: {
       attempts: 0,
     })),
   };
-  await saveTimelineInitManifest(options.root, manifest);
-  return { manifest, preflight: timelinePreflight(chapters) };
+  await saveTimelineBootstrapManifest(options.root, manifest);
+  return { manifest, preflight: timelineBootstrapPreflight(chapters) };
 }
 
-export async function prepareTimelineResume(options: {
+export async function prepareTimelineBootstrapResume(options: {
   root: string;
   config: WriterConfig;
   model: string;
-}): Promise<TimelineInitManifest> {
-  const manifest = await loadTimelineInitManifest(options.root);
+}): Promise<TimelineBootstrapManifest> {
+  const manifest = await loadTimelineBootstrapManifest(options.root);
   if (!manifest) throw new Error("Timeline initialization has not been started.");
   if (manifest.status === "complete")
     throw new Error("Timeline initialization is already complete.");
@@ -112,14 +115,14 @@ export async function prepareTimelineResume(options: {
   manifest.model = options.model;
   manifest.status = "running";
   manifest.error = undefined;
-  await saveTimelineInitManifest(options.root, manifest);
+  await saveTimelineBootstrapManifest(options.root, manifest);
   return manifest;
 }
 
 async function analyzeChapter(options: {
   root: string;
   config: WriterConfig;
-  chapter: TimelineInitChapter;
+  chapter: TimelineBootstrapChapter;
   order: number;
   analyzer: TimelineAnalyzer;
   signal?: AbortSignal;
@@ -190,27 +193,27 @@ async function analyzeChapter(options: {
   };
 }
 
-export async function runTimelineInitialization(options: {
+export async function runTimelineBootstrap(options: {
   root: string;
   config: WriterConfig;
-  manifest: TimelineInitManifest;
+  manifest: TimelineBootstrapManifest;
   analyzer: TimelineAnalyzer;
   signal?: AbortSignal;
-  onProgress?: (manifest: TimelineInitManifest) => void | Promise<void>;
-}): Promise<TimelineInitManifest> {
+  onProgress?: (manifest: TimelineBootstrapManifest) => void | Promise<void>;
+}): Promise<TimelineBootstrapManifest> {
   const { manifest } = options;
   try {
     for (const [index, chapter] of manifest.chapters.entries()) {
       if (chapter.status === "complete") continue;
       if (options.signal?.aborted) {
         manifest.status = "cancelled";
-        await saveTimelineInitManifest(options.root, manifest);
+        await saveTimelineBootstrapManifest(options.root, manifest);
         return manifest;
       }
       chapter.status = "processing";
       chapter.attempts += 1;
       chapter.error = undefined;
-      await saveTimelineInitManifest(options.root, manifest);
+      await saveTimelineBootstrapManifest(options.root, manifest);
       await options.onProgress?.(manifest);
       try {
         const entry = await analyzeChapter({
@@ -234,13 +237,13 @@ export async function runTimelineInitialization(options: {
         if (options.signal?.aborted) {
           chapter.status = "pending";
           manifest.status = "cancelled";
-          await saveTimelineInitManifest(options.root, manifest);
+          await saveTimelineBootstrapManifest(options.root, manifest);
           return manifest;
         }
         chapter.status = "failed";
         chapter.error = (error as Error).message;
       }
-      await saveTimelineInitManifest(options.root, manifest);
+      await saveTimelineBootstrapManifest(options.root, manifest);
       await options.onProgress?.(manifest);
     }
     const failed = manifest.chapters.filter((chapter) => chapter.status === "failed");
@@ -248,12 +251,12 @@ export async function runTimelineInitialization(options: {
     manifest.error = failed.length
       ? `${failed.length} chapter(s) failed; use resume to retry.`
       : undefined;
-    await saveTimelineInitManifest(options.root, manifest);
+    await saveTimelineBootstrapManifest(options.root, manifest);
     return manifest;
   } catch (error) {
     manifest.status = options.signal?.aborted ? "cancelled" : "failed";
     manifest.error = (error as Error).message;
-    await saveTimelineInitManifest(options.root, manifest);
+    await saveTimelineBootstrapManifest(options.root, manifest);
     return manifest;
   }
 }

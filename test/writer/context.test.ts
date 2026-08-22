@@ -5,7 +5,8 @@ import path from "node:path";
 import test from "node:test";
 import { defaultConfig } from "../../src/config.js";
 import { assembleContext } from "../../src/context.js";
-import { digestText, saveTimelineIndex } from "../../src/timeline.js";
+import { digestText } from "../../src/timeline/model.js";
+import { saveTimelineIndex } from "../../src/timeline/repository.js";
 
 test("assembles only beat-linked lore and bounded local context", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));

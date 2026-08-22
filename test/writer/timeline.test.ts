@@ -4,17 +4,16 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { defaultConfig } from "../../src/config.js";
+import { auditTimeline } from "../../src/timeline/audit.js";
+import { discoverChapters } from "../../src/timeline/discovery.js";
 import {
-  auditTimeline,
   digestText,
-  discoverChapters,
-  loadTimelineIndex,
   normalizeChapterAnalysis,
-  renderTimeline,
-  saveTimelineIndex,
-  selectTimelineContext,
   type TimelineEntry,
-} from "../../src/timeline.js";
+} from "../../src/timeline/model.js";
+import { renderTimeline } from "../../src/timeline/render.js";
+import { loadTimelineIndex, saveTimelineIndex } from "../../src/timeline/repository.js";
+import { selectTimelineContext } from "../../src/timeline/retrieval.js";
 
 async function project(): Promise<string> {
   const root = await mkdtemp(path.join(os.tmpdir(), "writer-timeline-"));

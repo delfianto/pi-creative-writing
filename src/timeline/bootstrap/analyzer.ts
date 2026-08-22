@@ -1,5 +1,5 @@
 import { type ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { type TimelineAnalysisRequest, type TimelineAnalyzer } from "./bootstrap-types.js";
+import { type TimelineAnalysisRequest, type TimelineAnalyzer } from "./types.js";
 
 function extractionPrompt(request: TimelineAnalysisRequest): string {
   const schema = `{

@@ -3,9 +3,11 @@ import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { recordBeatContinuity } from "../../src/continuity.js";
 import { defaultConfig } from "../../src/config.js";
-import { auditTimeline, hasCurrentContinuity, loadTimelineIndex } from "../../src/timeline.js";
+import { auditTimeline } from "../../src/timeline/audit.js";
+import { recordBeatContinuity } from "../../src/timeline/continuity.js";
+import { loadTimelineIndex } from "../../src/timeline/repository.js";
+import { hasCurrentContinuity } from "../../src/timeline/retrieval.js";
 
 test("records canonical beat continuity idempotently and invalidates it when prose changes", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "writer-continuity-"));

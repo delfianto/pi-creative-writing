@@ -1,29 +1,29 @@
-export type TimelineInitStatus = "running" | "cancelled" | "complete" | "failed";
-export type ChapterInitStatus = "pending" | "processing" | "complete" | "failed";
+export type TimelineBootstrapStatus = "running" | "cancelled" | "complete" | "failed";
+export type ChapterBootstrapStatus = "pending" | "processing" | "complete" | "failed";
 
-export interface TimelineInitChapter {
+export interface TimelineBootstrapChapter {
   path: string;
   digest: string;
   chars: number;
   words: number;
-  status: ChapterInitStatus;
+  status: ChapterBootstrapStatus;
   attempts: number;
   error?: string;
 }
 
-export interface TimelineInitManifest {
+export interface TimelineBootstrapManifest {
   version: number;
   extractionVersion: number;
   timeline: string;
   model: string;
-  status: TimelineInitStatus;
+  status: TimelineBootstrapStatus;
   startedAt: string;
   updatedAt: string;
-  chapters: TimelineInitChapter[];
+  chapters: TimelineBootstrapChapter[];
   error?: string;
 }
 
-export interface TimelineInitPreflight {
+export interface TimelineBootstrapPreflight {
   chapters: number;
   words: number;
   chars: number;

@@ -21,15 +21,18 @@ responsibility:
 | Area | Modules | Responsibility |
 |---|---|---|
 | Pi adapters | `commands/`, `tools/`, `writer-hooks.ts`, `writer-ui.ts` | Parse Pi input, present UI output, and translate calls into the writer runtime. |
-| Shared application services | `writer-runtime.ts`, `timeline-job-manager.ts`, `command-catalog.ts` | Load active transactions, own background-job lifecycle, and define command metadata once. |
-| Timeline domain | `timeline/model.ts`, `discovery.ts`, `retrieval.ts`, `audit.ts`, `store.ts`, `render.ts` | Normalize, persist, query, render, and audit derived continuity without depending on command routing. |
-| Timeline bootstrap | `timeline/bootstrap.ts`, `checkpoint.ts`, `splitter.ts`, `pi-analyzer.ts` | Prepare resumable indexing, split bounded inputs, and adapt Pi direct completions to the analyzer interface. |
+| Shared application services | `writer-runtime.ts`, `command-catalog.ts` | Load active transactions and define command metadata once. |
+| Timeline domain | `timeline/model.ts`, `discovery.ts`, `continuity.ts`, `retrieval.ts`, `audit.ts`, `repository.ts`, `render.ts` | Normalize, incrementally update, persist, query, render, and audit derived continuity without depending on command routing. |
+| Timeline bootstrap | `timeline/bootstrap/service.ts`, `controller.ts`, `checkpoint.ts`, `splitter.ts`, `analyzer.ts` | Prepare and supervise resumable indexing, split bounded inputs, and adapt Pi direct completions to the analyzer interface. |
 | Core writing domain | `config.ts`, `spec.ts`, `context.ts`, `prompt.ts`, `draft.ts`, `validation.ts` | Enforce configuration, sealed contracts, bounded context, guarded manuscript writes, and validation. |
 
-The top-level `timeline.ts` and `timeline-init.ts` files are compatibility facades. They re-export the
-smaller modules so existing imports keep working while new code can depend on the narrow module it
-actually needs. Command routing has one outer error boundary; individual command modules either
-handle an action or return control to the dispatcher.
+There are no catch-all timeline exports. Consumers import the narrow module they need, making it
+visible whether a path discovers source files, reads the repository, retrieves bounded context,
+records incremental continuity, audits derived state, or controls the expensive bootstrap. The
+public `/writer timeline init` wording remains user-facing; implementation code calls the operation
+bootstrap to distinguish it from ordinary timeline reads and updates. Command routing has one outer
+error boundary; individual command modules either handle an action or return control to the
+dispatcher.
 
 ## Artifact ownership
 

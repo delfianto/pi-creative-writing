@@ -1,5 +1,5 @@
-import { type DiscoveredChapter } from "./model.js";
-import { type TimelineInitPreflight } from "./bootstrap-types.js";
+import { type DiscoveredChapter } from "../model.js";
+import { type TimelineBootstrapPreflight } from "./types.js";
 
 export const MAX_TIMELINE_SOURCE_CHARS = 60_000;
 const CHUNK_OVERLAP_CHARS = 500;
@@ -87,7 +87,9 @@ export function splitChapterSource(
   return chunkText(source, maxChars, CHUNK_OVERLAP_CHARS);
 }
 
-export function timelinePreflight(chapters: DiscoveredChapter[]): TimelineInitPreflight {
+export function timelineBootstrapPreflight(
+  chapters: DiscoveredChapter[],
+): TimelineBootstrapPreflight {
   const chars = chapters.reduce((total, chapter) => total + chapter.chars, 0);
   const passes = chapters.reduce(
     (total, chapter) => total + Math.max(1, Math.ceil(chapter.chars / MAX_TIMELINE_SOURCE_CHARS)),

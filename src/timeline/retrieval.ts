@@ -4,7 +4,7 @@ import { type WriterConfig } from "../config.js";
 import { findBeatSpans } from "../markers.js";
 import { digestText, type TimelineEntry, type TimelineIndex } from "./model.js";
 import { renderTimelineSegment } from "./render.js";
-import { loadTimelineIndex } from "./store.js";
+import { loadTimelineIndex } from "./repository.js";
 
 function contextEntry(entry: TimelineEntry): string {
   return `SOURCE: ${entry.source}\n${renderTimelineSegment({ ...entry, label: entry.title }, 3)}`;

@@ -1,27 +1,25 @@
 import { type ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { loadConfig } from "./config.js";
-import { auditTimeline } from "./timeline.js";
-import {
-  createPiTimelineAnalyzer,
-  runTimelineInitialization,
-  type TimelineInitManifest,
-} from "./timeline-init.js";
+import { loadConfig } from "../../config.js";
+import { auditTimeline } from "../audit.js";
+import { createPiTimelineAnalyzer } from "./analyzer.js";
+import { runTimelineBootstrap } from "./service.js";
+import { type TimelineBootstrapManifest } from "./types.js";
 
-export interface TimelineJobDependencies {
+export interface TimelineBootstrapDependencies {
   loadConfig: typeof loadConfig;
   auditTimeline: typeof auditTimeline;
   createAnalyzer: typeof createPiTimelineAnalyzer;
-  runInitialization: typeof runTimelineInitialization;
+  runBootstrap: typeof runTimelineBootstrap;
 }
 
-const defaultDependencies: TimelineJobDependencies = {
+const defaultDependencies: TimelineBootstrapDependencies = {
   loadConfig,
   auditTimeline,
   createAnalyzer: createPiTimelineAnalyzer,
-  runInitialization: runTimelineInitialization,
+  runBootstrap: runTimelineBootstrap,
 };
 
-export function formatTimelineProgress(manifest: TimelineInitManifest): string {
+export function formatTimelineBootstrapProgress(manifest: TimelineBootstrapManifest): string {
   const complete = manifest.chapters.filter((chapter) => chapter.status === "complete").length;
   const failed = manifest.chapters.filter((chapter) => chapter.status === "failed").length;
   const processing = manifest.chapters.find((chapter) => chapter.status === "processing")?.path;
@@ -39,22 +37,22 @@ export function formatTimelineProgress(manifest: TimelineInitManifest): string {
     .join("\n");
 }
 
-interface TimelineJob {
+interface TimelineBootstrapJob {
   controller: AbortController;
   completion: Promise<void>;
 }
 
-export class TimelineJobManager {
-  private readonly jobs = new Map<string, TimelineJob>();
+export class TimelineBootstrapController {
+  private readonly jobs = new Map<string, TimelineBootstrapJob>();
   private active = true;
 
-  constructor(private readonly dependencies: TimelineJobDependencies = defaultDependencies) {}
+  constructor(private readonly dependencies: TimelineBootstrapDependencies = defaultDependencies) {}
 
   isRunning(root: string): boolean {
     return this.jobs.has(root);
   }
 
-  async start(ctx: ExtensionContext, manifest: TimelineInitManifest): Promise<void> {
+  async start(ctx: ExtensionContext, manifest: TimelineBootstrapManifest): Promise<void> {
     if (!ctx.model) throw new Error("Select a model before initializing the timeline.");
     if (this.isRunning(ctx.cwd)) throw new Error("Timeline initialization is already running.");
     const config = await this.dependencies.loadConfig(ctx.cwd);
@@ -63,11 +61,11 @@ export class TimelineJobManager {
       modelRegistry: ctx.modelRegistry,
     });
     const controller = new AbortController();
-    const job: TimelineJob = { controller, completion: Promise.resolve() };
+    const job: TimelineBootstrapJob = { controller, completion: Promise.resolve() };
     this.jobs.set(ctx.cwd, job);
     ctx.ui.setStatus("writer-timeline", "Timeline · starting");
     job.completion = this.dependencies
-      .runInitialization({
+      .runBootstrap({
         root: ctx.cwd,
         config,
         manifest,
@@ -88,7 +86,7 @@ export class TimelineJobManager {
             : undefined;
         if (this.active)
           ctx.ui.notify(
-            `${formatTimelineProgress(result)}${
+            `${formatTimelineBootstrapProgress(result)}${
               audit
                 ? `\nAudit: ${audit.ok ? "pass" : "fail"} · ${audit.warnings.length} warning(s)`
                 : ""

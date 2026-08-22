@@ -1,16 +1,15 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { type WriterConfig } from "./config.js";
-import { findBeatSpans } from "./markers.js";
+import { type WriterConfig } from "../config.js";
+import { findBeatSpans } from "../markers.js";
+import { discoverChapters } from "./discovery.js";
 import {
   digestText,
-  discoverChapters,
-  loadTimelineIndex,
   normalizeTimelineSegment,
-  saveTimelineIndex,
   type TimelineEntry,
   type TimelineThreads,
-} from "./timeline.js";
+} from "./model.js";
+import { loadTimelineIndex, saveTimelineIndex } from "./repository.js";
 
 export interface BeatContinuityInput {
   chapterSummary: string;

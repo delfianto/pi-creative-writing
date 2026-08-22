@@ -5,7 +5,7 @@ import { resolveOperation } from "./operation.js";
 import { compileWriterPrompt } from "./prompt.js";
 import { loadSessionState } from "./session-state.js";
 import { loadLedger, loadSpec, ledgerPathFor } from "./spec.js";
-import { TimelineJobManager } from "./timeline-job-manager.js";
+import { TimelineBootstrapController } from "./timeline/bootstrap/controller.js";
 import { refreshWriterStatus } from "./writer-ui.js";
 import { loadWorkspace } from "./workspace.js";
 
@@ -19,7 +19,10 @@ export function writerFailurePrompt(message: string): string {
   ].join("\n");
 }
 
-export function registerWriterHooks(pi: ExtensionAPI, timelineJobs: TimelineJobManager): void {
+export function registerWriterHooks(
+  pi: ExtensionAPI,
+  timelineBootstrap: TimelineBootstrapController,
+): void {
   pi.on("before_agent_start", async (event, ctx) => {
     let state;
     try {
@@ -71,6 +74,6 @@ export function registerWriterHooks(pi: ExtensionAPI, timelineJobs: TimelineJobM
   });
 
   pi.on("session_shutdown", async () => {
-    timelineJobs.dispose();
+    timelineBootstrap.dispose();
   });
 }

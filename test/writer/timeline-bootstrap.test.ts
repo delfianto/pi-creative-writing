@@ -4,16 +4,19 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { defaultConfig } from "../../src/config.js";
+import { loadTimelineBootstrapManifest } from "../../src/timeline/bootstrap/checkpoint.js";
 import {
-  loadTimelineInitManifest,
-  prepareTimelineInitialization,
-  prepareTimelineResume,
-  runTimelineInitialization,
+  prepareTimelineBootstrap,
+  prepareTimelineBootstrapResume,
+  runTimelineBootstrap,
+} from "../../src/timeline/bootstrap/service.js";
+import {
   splitChapterSource,
-  timelinePreflight,
-  type TimelineAnalyzer,
-} from "../../src/timeline-init.js";
-import { discoverChapters, loadTimelineIndex } from "../../src/timeline.js";
+  timelineBootstrapPreflight,
+} from "../../src/timeline/bootstrap/splitter.js";
+import { type TimelineAnalyzer } from "../../src/timeline/bootstrap/types.js";
+import { discoverChapters } from "../../src/timeline/discovery.js";
+import { loadTimelineIndex } from "../../src/timeline/repository.js";
 
 async function project(): Promise<string> {
   const root = await mkdtemp(path.join(os.tmpdir(), "writer-timeline-init-"));
@@ -86,15 +89,15 @@ test("initialization checkpoints every chapter and produces a resumable timeline
     writeFile(path.join(root, "Scenes", "2.md"), "# Two\n\nDeparture."),
   ]);
   const chapters = await discoverChapters(root, defaultConfig);
-  const preflight = timelinePreflight(chapters);
+  const preflight = timelineBootstrapPreflight(chapters);
   assert.equal(preflight.chapters, 2);
   assert.equal(preflight.estimatedPasses, 2);
-  const prepared = await prepareTimelineInitialization({
+  const prepared = await prepareTimelineBootstrap({
     root,
     config: defaultConfig,
     model: "test/model",
   });
-  const completed = await runTimelineInitialization({
+  const completed = await runTimelineBootstrap({
     root,
     config: defaultConfig,
     manifest: prepared.manifest,
@@ -106,7 +109,7 @@ test("initialization checkpoints every chapter and produces a resumable timeline
     true,
   );
   assert.equal((await loadTimelineIndex(root, defaultConfig)).entries.length, 2);
-  assert.equal((await loadTimelineInitManifest(root))?.status, "complete");
+  assert.equal((await loadTimelineBootstrapManifest(root))?.status, "complete");
 });
 
 test("failed chapters are isolated and resume skips unchanged completed chapters", async () => {
@@ -115,7 +118,7 @@ test("failed chapters are isolated and resume skips unchanged completed chapters
     writeFile(path.join(root, "Scenes", "1.md"), "First"),
     writeFile(path.join(root, "Scenes", "2.md"), "Second"),
   ]);
-  const prepared = await prepareTimelineInitialization({
+  const prepared = await prepareTimelineBootstrap({
     root,
     config: defaultConfig,
     model: "test/model",
@@ -128,7 +131,7 @@ test("failed chapters are isolated and resume skips unchanged completed chapters
     }
     return analyzer(request, signal);
   };
-  const first = await runTimelineInitialization({
+  const first = await runTimelineBootstrap({
     root,
     config: defaultConfig,
     manifest: prepared.manifest,
@@ -139,7 +142,7 @@ test("failed chapters are isolated and resume skips unchanged completed chapters
     first.chapters.map((chapter) => chapter.status),
     ["complete", "failed"],
   );
-  const resumed = await prepareTimelineResume({
+  const resumed = await prepareTimelineBootstrapResume({
     root,
     config: defaultConfig,
     model: "test/model",
@@ -148,7 +151,7 @@ test("failed chapters are isolated and resume skips unchanged completed chapters
     resumed.chapters.map((chapter) => chapter.status),
     ["complete", "pending"],
   );
-  const completed = await runTimelineInitialization({
+  const completed = await runTimelineBootstrap({
     root,
     config: defaultConfig,
     manifest: resumed,

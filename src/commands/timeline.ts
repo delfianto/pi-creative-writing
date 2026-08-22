@@ -1,30 +1,37 @@
 import { type ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
 import { loadConfig } from "../config.js";
-import { auditTimeline, discoverChapters, loadTimelineIndex } from "../timeline.js";
+import { auditTimeline } from "../timeline/audit.js";
 import {
-  loadTimelineInitManifest,
-  markTimelineInitializationCancelled,
-  prepareTimelineInitialization,
-  prepareTimelineResume,
-  timelinePreflight,
-} from "../timeline-init.js";
-import { formatTimelineProgress, TimelineJobManager } from "../timeline-job-manager.js";
+  cancelTimelineBootstrap,
+  loadTimelineBootstrapManifest,
+} from "../timeline/bootstrap/checkpoint.js";
+import {
+  TimelineBootstrapController,
+  formatTimelineBootstrapProgress,
+} from "../timeline/bootstrap/controller.js";
+import {
+  prepareTimelineBootstrap,
+  prepareTimelineBootstrapResume,
+} from "../timeline/bootstrap/service.js";
+import { timelineBootstrapPreflight } from "../timeline/bootstrap/splitter.js";
+import { discoverChapters } from "../timeline/discovery.js";
+import { loadTimelineIndex } from "../timeline/repository.js";
 import { loadWorkspace } from "../workspace.js";
 import { modelName, renderJson } from "../writer-runtime.js";
 
 export async function handleTimelineCommand(
   rest: string[],
   ctx: ExtensionCommandContext,
-  jobs: TimelineJobManager,
+  bootstrap: TimelineBootstrapController,
 ): Promise<void> {
   const action = rest[0] ?? "status";
   if (action === "status") {
-    const manifest = await loadTimelineInitManifest(ctx.cwd);
+    const manifest = await loadTimelineBootstrapManifest(ctx.cwd);
     const config = await loadConfig(ctx.cwd);
     const index = await loadTimelineIndex(ctx.cwd, config);
     ctx.ui.notify(
       manifest
-        ? `${formatTimelineProgress(manifest)}\nIndexed entries: ${index.entries.length}\nFile: ${config.continuity.timeline}`
+        ? `${formatTimelineBootstrapProgress(manifest)}\nIndexed entries: ${index.entries.length}\nFile: ${config.continuity.timeline}`
         : `Timeline is not initialized.\nIndexed entries: ${index.entries.length}\nRun /writer timeline init.`,
       "info",
     );
@@ -40,42 +47,45 @@ export async function handleTimelineCommand(
     throw new Error("Usage: /writer timeline [status|audit|init [status|resume|cancel|rebuild]]");
   const subcommand = rest[1];
   if (subcommand === "status") {
-    const manifest = await loadTimelineInitManifest(ctx.cwd);
+    const manifest = await loadTimelineBootstrapManifest(ctx.cwd);
     ctx.ui.notify(
-      manifest ? formatTimelineProgress(manifest) : "Timeline initialization has not started.",
+      manifest
+        ? formatTimelineBootstrapProgress(manifest)
+        : "Timeline initialization has not started.",
       "info",
     );
     return;
   }
   if (subcommand === "cancel") {
-    jobs.cancel(ctx.cwd);
-    await markTimelineInitializationCancelled(ctx.cwd);
+    bootstrap.cancel(ctx.cwd);
+    await cancelTimelineBootstrap(ctx.cwd);
     ctx.ui.notify("Timeline initialization cancellation requested.", "warning");
     return;
   }
   if (subcommand === "resume") {
-    if (jobs.isRunning(ctx.cwd)) throw new Error("Timeline initialization is already running.");
+    if (bootstrap.isRunning(ctx.cwd))
+      throw new Error("Timeline initialization is already running.");
     const config = await loadConfig(ctx.cwd);
-    const manifest = await prepareTimelineResume({
+    const manifest = await prepareTimelineBootstrapResume({
       root: ctx.cwd,
       config,
       model: modelName(ctx),
     });
-    await jobs.start(ctx, manifest);
+    await bootstrap.start(ctx, manifest);
     ctx.ui.notify("Timeline initialization resumed in isolated worker contexts.", "info");
     return;
   }
   const rebuild = subcommand === "rebuild";
   if (subcommand && !rebuild)
     throw new Error("Usage: /writer timeline init [status|resume|cancel|rebuild]");
-  if (jobs.isRunning(ctx.cwd)) throw new Error("Timeline initialization is already running.");
+  if (bootstrap.isRunning(ctx.cwd)) throw new Error("Timeline initialization is already running.");
   const selectedModel = modelName(ctx);
   const config = await loadConfig(ctx.cwd);
   await loadWorkspace(ctx.cwd, config);
   const chapters = await discoverChapters(ctx.cwd, config);
   if (!chapters.length)
     throw new Error(`No Markdown chapters found beneath ${config.paths.scenes}.`);
-  const preflight = timelinePreflight(chapters);
+  const preflight = timelineBootstrapPreflight(chapters);
   const confirmed = await ctx.ui.confirm(
     rebuild ? "Rebuild plot timeline?" : "Initialize plot timeline?",
     [
@@ -95,13 +105,13 @@ export async function handleTimelineCommand(
       .join("\n"),
   );
   if (!confirmed) return;
-  const { manifest } = await prepareTimelineInitialization({
+  const { manifest } = await prepareTimelineBootstrap({
     root: ctx.cwd,
     config,
     model: selectedModel,
     rebuild,
   });
-  await jobs.start(ctx, manifest);
+  await bootstrap.start(ctx, manifest);
   ctx.ui.notify(
     "Timeline initialization started. Use /writer timeline init status or cancel; failures can be resumed.",
     "info",

@@ -3,7 +3,8 @@ import path from "node:path";
 import { type WriterConfig } from "./config.js";
 import { type StorySpec } from "./spec.js";
 import { findBeatSpans } from "./markers.js";
-import { loadTimelineIndex, selectTimelineContext } from "./timeline.js";
+import { loadTimelineIndex } from "./timeline/repository.js";
+import { selectTimelineContext } from "./timeline/retrieval.js";
 
 async function readOptional(file: string): Promise<string> {
   try {

@@ -3,12 +3,12 @@ import test from "node:test";
 import { type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { defaultConfig } from "../../src/config.js";
 import {
-  TimelineJobManager,
-  type TimelineJobDependencies,
-} from "../../src/timeline-job-manager.js";
-import { type TimelineInitManifest } from "../../src/timeline-init.js";
+  TimelineBootstrapController,
+  type TimelineBootstrapDependencies,
+} from "../../src/timeline/bootstrap/controller.js";
+import { type TimelineBootstrapManifest } from "../../src/timeline/bootstrap/types.js";
 
-function manifest(): TimelineInitManifest {
+function manifest(): TimelineBootstrapManifest {
   const now = new Date().toISOString();
   return {
     version: 1,
@@ -31,7 +31,7 @@ function manifest(): TimelineInitManifest {
   };
 }
 
-test("timeline job manager owns cancellation and clears UI lifecycle state", async () => {
+test("timeline bootstrap controller owns cancellation and clears UI lifecycle state", async () => {
   const dependencies = {
     async loadConfig() {
       return defaultConfig;
@@ -42,14 +42,14 @@ test("timeline job manager owns cancellation and clears UI lifecycle state", asy
     async createAnalyzer() {
       return async () => ({});
     },
-    async runInitialization(options) {
+    async runBootstrap(options) {
       await new Promise<void>((resolve) => {
         options.signal?.addEventListener("abort", () => resolve(), { once: true });
       });
       options.manifest.status = "cancelled";
       return options.manifest;
     },
-  } as TimelineJobDependencies;
+  } as TimelineBootstrapDependencies;
   const statuses: Array<string | undefined> = [];
   const ctx = {
     cwd: "/project",
@@ -62,12 +62,12 @@ test("timeline job manager owns cancellation and clears UI lifecycle state", asy
       notify() {},
     },
   } as unknown as ExtensionContext;
-  const manager = new TimelineJobManager(dependencies);
-  await manager.start(ctx, manifest());
-  assert.equal(manager.isRunning(ctx.cwd), true);
-  assert.equal(manager.cancel(ctx.cwd), true);
-  await manager.whenIdle(ctx.cwd);
-  assert.equal(manager.isRunning(ctx.cwd), false);
+  const controller = new TimelineBootstrapController(dependencies);
+  await controller.start(ctx, manifest());
+  assert.equal(controller.isRunning(ctx.cwd), true);
+  assert.equal(controller.cancel(ctx.cwd), true);
+  await controller.whenIdle(ctx.cwd);
+  assert.equal(controller.isRunning(ctx.cwd), false);
   assert.equal(statuses[0], "Timeline · starting");
   assert.equal(statuses.at(-1), undefined);
 });

@@ -5,7 +5,7 @@ import { findBeatSpans } from "../markers.js";
 import { discoverChapters } from "./discovery.js";
 import { digestText, type TimelineAudit } from "./model.js";
 import { renderTimeline } from "./render.js";
-import { loadTimelineIndex, timelineIndexPath } from "./store.js";
+import { loadTimelineIndex, timelineIndexPath } from "./repository.js";
 
 async function isFile(pathname: string): Promise<boolean> {
   try {

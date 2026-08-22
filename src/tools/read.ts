@@ -5,7 +5,8 @@ import { loadConfig } from "../config.js";
 import { assembleContext } from "../context.js";
 import { loadSessionState } from "../session-state.js";
 import { loadSpec } from "../spec.js";
-import { loadTimelineIndex, selectTimelineContext } from "../timeline.js";
+import { loadTimelineIndex } from "../timeline/repository.js";
+import { selectTimelineContext } from "../timeline/retrieval.js";
 import { loadActiveTransaction, loadWriterStatus, renderJson } from "../writer-runtime.js";
 import { toolError } from "./result.js";
 

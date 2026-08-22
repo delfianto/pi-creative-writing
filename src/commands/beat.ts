@@ -9,7 +9,7 @@ import {
   recordCriterionEvidence,
   transitionLedgerBeat,
 } from "../spec.js";
-import { hasCurrentContinuity } from "../timeline.js";
+import { hasCurrentContinuity } from "../timeline/retrieval.js";
 import { validateBeat } from "../validation.js";
 import { loadActiveTransaction, renderJson } from "../writer-runtime.js";
 
