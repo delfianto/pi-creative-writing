@@ -8,6 +8,7 @@ import {
   hasPassingValidation,
   loadBeatTargetWords,
   loadLedger,
+  loadSpec,
   recordCriterionEvidence,
   recordBeatValidation,
   transitionLedgerBeat,
@@ -128,4 +129,23 @@ test("reads the sealed target word count for the active beat", async () => {
     "---\nstatus: sealed\nsealed: 2026-08-22\ntarget: Scenes/Chapter-01.md\n---\n\n### Beat 1: Arrival (~350 words)\n",
   );
   assert.equal(await loadBeatTargetWords(file, 0), 350);
+});
+
+test("allows a missing in-project manuscript target but rejects escaping targets", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
+  const file = path.join(root, "Chapter-01-v1-Spec.md");
+  const frontmatter = (target: string) =>
+    `---\nstatus: sealed\nsealed: 2026-08-22\ntarget: ${target}\n---\n\n### Beat 1: Arrival (~350 words)\n`;
+
+  await writeFile(file, frontmatter("Scenes/New/Chapter-01.md"));
+  assert.equal(
+    (await loadSpec(file, root, true)).target,
+    path.join(root, "Scenes", "New", "Chapter-01.md"),
+  );
+
+  await writeFile(file, frontmatter("../Outside.md"));
+  await assert.rejects(() => loadSpec(file, root, true), /target must stay within the project/);
+
+  await writeFile(file, frontmatter("/tmp/Outside.md"));
+  await assert.rejects(() => loadSpec(file, root, true), /target must be project-relative/);
 });

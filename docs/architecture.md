@@ -199,10 +199,11 @@ relative to and remain within the Pi project. Normalized configured paths that e
 are rejected. The interactive picker returns only matching files beneath the configured specs
 directory.
 
-A directly supplied `/writer spec <path>` and a spec's own `target` frontmatter are resolved with
-Node path semantics but are not currently subjected to the configuration parser's containment
-guard. Use project-relative, in-project values; do not treat direct spec selection as a security
-sandbox.
+A spec's `target` frontmatter must be project-relative and remain within the project. The target may
+be absent when a new manuscript begins; `writer_replace_active_beat` creates its missing in-project
+parent directories and file. A directly supplied `/writer spec <path>` is resolved with Node path
+semantics and is not itself a security sandbox, although its declared manuscript target is still
+contained.
 
 The extension performs no whole-vault mutation and no autonomous canon write. Timeline bootstrap is
 an explicit, confirmed, cancellable project operation restricted to `paths.scenes`. Its material

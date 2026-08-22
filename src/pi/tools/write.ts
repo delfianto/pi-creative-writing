@@ -79,7 +79,7 @@ export function registerWriterWriteTools(pi: ExtensionAPI): void {
       name: "writer_replace_active_beat",
       label: "Replace active beat",
       description:
-        "Write prose only to the legal active story-spec beat. The tool creates and verifies its canonical Obsidian callout; it cannot edit another beat or a sealed spec.",
+        "Write prose only to the legal active story-spec beat. If the target manuscript or an in-project parent directory does not exist yet, the tool creates it. The tool creates and verifies its canonical Obsidian callout; it cannot edit another beat or a sealed spec.",
       parameters: Type.Object({
         location: Type.String({
           description:
@@ -99,10 +99,16 @@ export function registerWriterWriteTools(pi: ExtensionAPI): void {
             throw new Error(
               `Beat ${transaction.beatIndex + 1} must be opened for drafting before prose can be written.`,
             );
-          await replaceActiveBeat(transaction.spec.target, transaction.beatIndex, params.prose, {
-            location: params.location,
-            time: params.time,
-          });
+          await replaceActiveBeat(
+            ctx.cwd,
+            transaction.spec.target,
+            transaction.beatIndex,
+            params.prose,
+            {
+              location: params.location,
+              time: params.time,
+            },
+          );
           return {
             content: [
               {

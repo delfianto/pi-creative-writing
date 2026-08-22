@@ -1,4 +1,5 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { MalformedBeatMarkersError, WriterError } from "../shared/errors.js";
 import { containsBeatMarker, findBeatSpans } from "./markers.js";
 
@@ -30,6 +31,7 @@ function assertMarkerOrder(manuscript: string, beatIndex: number): void {
 }
 
 export async function replaceActiveBeat(
+  root: string,
   target: string,
   beatIndex: number,
   prose: string,
@@ -42,9 +44,14 @@ export async function replaceActiveBeat(
     );
   const number = beatIndex + 1;
   const marker = formatCallout(number, callout);
+  const projectRoot = path.resolve(root);
+  const targetPath = path.resolve(target);
+  const relative = path.relative(projectRoot, targetPath);
+  if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative))
+    throw new WriterError("The manuscript target must stay within the project directory.");
   let manuscript = "";
   try {
-    manuscript = await readFile(target, "utf8");
+    manuscript = await readFile(targetPath, "utf8");
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
@@ -73,5 +80,6 @@ export async function replaceActiveBeat(
     observed.time !== callout.time
   )
     throw new WriterError(`Could not verify the persisted Beat ${number} prose and callout.`);
-  await writeFile(target, manuscript, "utf8");
+  await mkdir(path.dirname(targetPath), { recursive: true });
+  await writeFile(targetPath, manuscript, "utf8");
 }

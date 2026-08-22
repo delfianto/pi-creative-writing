@@ -41,7 +41,19 @@ export async function loadSpec(
     throw new UnsealedSpecError(`${path.relative(root, specPath)} is not sealed.`);
   if (typeof data.target !== "string")
     throw new WriterError(`${path.relative(root, specPath)} must declare a string target.`);
-  return { path: specPath, target: path.resolve(root, data.target), sealed };
+  const target = data.target.trim();
+  if (!target || path.isAbsolute(target) || path.win32.isAbsolute(target))
+    throw new WriterError(`${path.relative(root, specPath)} target must be project-relative.`);
+  const projectRoot = path.resolve(root);
+  const resolvedTarget = path.resolve(projectRoot, target);
+  const relativeTarget = path.relative(projectRoot, resolvedTarget);
+  if (
+    relativeTarget === ".." ||
+    relativeTarget.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(relativeTarget)
+  )
+    throw new WriterError(`${path.relative(root, specPath)} target must stay within the project.`);
+  return { path: specPath, target: resolvedTarget, sealed };
 }
 
 export async function loadBeatTargetWords(specPath: string, beatIndex: number): Promise<number> {

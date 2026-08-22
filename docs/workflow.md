@@ -158,7 +158,7 @@ The normal transaction is:
 ### 1. Open
 
 `/writer beat open` moves the first non-passed beat from `pending` to `drafting`. It does not write
-prose.
+prose. A new spec's target manuscript does not need to exist yet.
 
 ### 2. Draft
 
@@ -168,9 +168,11 @@ During `drafting`, the model can call `writer_replace_active_beat` with three fi
 - `time`: a 24-hour time in exact `HH:MM` form;
 - `prose`: active-beat prose without a beat callout.
 
-The tool constructs `> [!tip] Beat N — Location, HH:MM`, creates or replaces that callout's span in
-the target manuscript, and verifies the persisted callout and prose. It cannot write a later beat,
-accept empty prose, or accept a beat separator inside the prose argument.
+The tool constructs `> [!tip] Beat N — Location, HH:MM`, creates the project-contained target and
+its parent directories when this is the first draft, then creates or replaces that callout's span
+and verifies the persisted callout and prose. The model should not probe or pre-create a missing
+target with generic filesystem tools. The guarded tool cannot write a later beat, accept empty
+prose, or accept a beat separator inside the prose argument.
 
 Calling the tool again while the beat remains drafting replaces the same span, which supports
 iteration without widening the write boundary.
