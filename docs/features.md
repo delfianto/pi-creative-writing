@@ -46,10 +46,22 @@ validating or blocked beat in place; doing so clears stale validation and accept
 
 ### Mechanical validation and human-readable evidence
 
-`/writer beat validate` first checks the manuscript's canonical beat callouts and then invokes the
-configured external validator. `/writer beat accept` records evidence against an exact acceptance
-criterion copied from the spec. `/writer beat commit` requires both a passing validation record and
-evidence for every criterion.
+`/writer execute` asks the model to complete one active beat through guarded transaction tools.
+Validation first checks canonical beat callouts and then invokes the configured external validator.
+Acceptance records evidence against exact criteria copied from the spec, and commit requires both a
+passing validation record and evidence for every criterion.
+
+### Controlled correction revisions
+
+`/writer beat edit N <instruction>` repairs an unfinished active beat in place. A passed beat is
+never reopened: the command hands the correction intent to `story-spec`, which creates the next
+versioned spec and ledger and determines affected downstream beats. The prior sealed revision stays
+immutable. Only a sealed immediate next revision with a matching ledger can be activated.
+
+Generic Pi `write` and `edit` calls are blocked for the active sealed spec, run ledger, and target
+manuscript. Normal prose changes must pass through the beat-aware writer tool. Shell commands are
+not a filesystem sandbox, so execution instructions also explicitly prohibit shell-based mutation
+of these files.
 
 ### Operation-specific context
 
@@ -84,13 +96,14 @@ and review instructions without swapping the project's `SYSTEM.md` or `AGENTS.md
 
 ### Interactive selection and visible status
 
-`/writer spec` and `/writer preset` open Pi-native selectors when called without an argument.
-The extension also displays its active spec, mode, and preset in the Pi interface.
+Bare `/writer` opens a state-aware dashboard. `/writer spec`, `/writer preset`, and `/writer mode`
+open Pi-native selectors when called without an argument. The extension displays its active spec,
+mode, and preset in the Pi interface; `Writer ✓` means the selected execution inputs are ready.
 
 ### Configuration audit and recovery
 
-`/writer config` checks the merged configuration and every configured path. `/writer resume`
-derives the next safe action from files on disk instead of trusting chat history.
+`/writer config` checks the merged configuration and every configured path. The bare `/writer`
+dashboard derives legal actions from files on disk instead of trusting chat history.
 
 ## Files the extension expects
 
@@ -129,7 +142,7 @@ The extension does not:
 - create a missing run ledger;
 - provide a database, embeddings, vector retrieval, or canon-owning autonomous memory;
 - scan the entire vault and inject it into every turn;
-- automatically invoke `story-spec` or `spicy-writer` as skills;
+- invoke `spicy-writer` or perform its review automatically;
 - perform the `spicy-writer` review or rewrite prose from a review;
 - replace Pi's base prompt, `AGENTS.md`, or Pi-managed skill instructions.
 

@@ -15,12 +15,10 @@ project may be a subdirectory of a larger writing or Obsidian vault.
 pi install git:github.com/delfianto/pi-creative-writing@v0.1.0
 /writer init
 /writer timeline init
-/writer status
 /writer mode draft
 /writer spec
-/writer preset list
-/writer context
-/writer beat open
+/writer preset
+/writer execute
 ```
 
 ## Install in a writing project
@@ -120,35 +118,31 @@ Existing manuscripts can be bootstrapped into a compact, derived continuity inde
 `/writer timeline init`. The command scans Markdown below `paths.scenes`, shows a chapter/word/token
 preflight, asks for confirmation, then analyzes each chapter in a fresh isolated model context. Long
 chapters split at canonical beat callouts, scene separators, or bounded overlapping chunks. Progress
-is checkpointed after every chapter, so `/writer timeline init resume` skips completed unchanged
+is checkpointed after every chapter, so `/writer timeline resume` skips completed unchanged
 sources. The generated `Timeline.md` distinguishes manuscript order from story time and records
 unknown chronology as unknown instead of inventing it.
 
 The active spec must be sealed and have a matching `-Run.md` ledger. `/writer status` then reports
 the one legal active beat, or why the project is blocked.
 
-The transaction workflow is explicit:
+The transaction remains explicit internally, but the normal user workflow is one command:
 
 ![Guarded beat transaction from pending to passed](docs/assets/beat.svg)
 
 ```text
-/writer beat open
-# let writer_replace_active_beat write the active beat prose
-/writer beat validate
-/writer beat accept 1 <evidence for criterion 1>
-/writer beat accept 2 <evidence for criterion 2>
-/writer beat commit
+/writer execute
 ```
 
-`validate` moves the beat to `validating`, checks the marker structure, then invokes the
-configured `story-spec` validator. A failed validation leaves the beat validating for in-place
-repair; it must not be reopened. Repairing prose clears stale validation and acceptance evidence.
-`writer_replace_active_beat` is the preferred model tool for prose: it constructs the canonical
-callout from `location` and `time`, creates a missing in-project manuscript target on the first
-beat, and can replace only the active beat. `commit` requires a
-recorded passing mechanical validation and
-evidence for every copied acceptance criterion before it marks a beat `passed`. `/writer resume`
-shows the single safe next action after an interruption.
+`execute` checks the active loadout, opens a pending beat, and asks the model to follow the
+`story-spec` execution workflow. Model-facing writer tools own prose replacement, validation,
+acceptance evidence, continuity, and commit. A failed validation stays in a bounded repair loop;
+repairing prose clears stale validation and evidence. Each invocation completes at most one beat so
+the following beat receives a fresh bounded prompt.
+
+For a focused correction, use `/writer beat edit N <instruction>`. An unfinished active beat is
+repaired in place. Editing a passed beat instead asks `story-spec` to create the next versioned spec
+and ledger; the sealed prior revision remains immutable and manuscript prose is not changed until
+the new revision is activated and executed.
 
 After bootstrap, the `writer_record_continuity` model tool updates only the active validating beat's
 capsule. Set `continuity.require_on_commit: true` to require that update before commit. Draft and

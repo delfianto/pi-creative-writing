@@ -34,6 +34,16 @@ export async function loadSpec(
   root: string,
   requireSealed: boolean,
 ): Promise<StorySpec> {
+  const projectRoot = path.resolve(root);
+  const resolvedSpec = path.resolve(specPath);
+  const relativeSpec = path.relative(projectRoot, resolvedSpec);
+  if (
+    relativeSpec === ".." ||
+    relativeSpec.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(relativeSpec)
+  )
+    throw new WriterError("Story spec path must stay within the project directory.");
+  specPath = resolvedSpec;
   const source = await readFile(specPath, "utf8");
   const data = frontmatter(source);
   const sealed = data.status === "sealed" && typeof data.sealed === "string";
@@ -44,7 +54,6 @@ export async function loadSpec(
   const target = data.target.trim();
   if (!target || path.isAbsolute(target) || path.win32.isAbsolute(target))
     throw new WriterError(`${path.relative(root, specPath)} target must be project-relative.`);
-  const projectRoot = path.resolve(root);
   const resolvedTarget = path.resolve(projectRoot, target);
   const relativeTarget = path.relative(projectRoot, resolvedTarget);
   if (

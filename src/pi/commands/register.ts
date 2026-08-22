@@ -1,6 +1,68 @@
 import { type ExtensionAPI, type ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
 import { TimelineBootstrapController } from "../../timeline/bootstrap/controller.js";
-import { writerCommandDescription, writerCommandRegistry } from "./registry.js";
+import { loadWriterStatus } from "../../workflow/transaction.js";
+import { inspectExecutionReadiness } from "../../workflow/readiness.js";
+import {
+  writerArgumentCompletions,
+  writerCommandDescription,
+  writerCommandRegistry,
+  writerHelp,
+} from "./registry.js";
+
+async function showWriterDashboard(
+  ctx: ExtensionCommandContext,
+  dependencies: { pi: ExtensionAPI; timelineBootstrap: TimelineBootstrapController },
+): Promise<void> {
+  if (!ctx.hasUI || !ctx.ui.select) {
+    ctx.ui.notify(writerHelp, "info");
+    return;
+  }
+  let status;
+  try {
+    status = await loadWriterStatus(ctx.cwd);
+  } catch (error) {
+    const selected = await ctx.ui.select(`Writer — ${(error as Error).message}`, [
+      "Initialize directories",
+      "Configuration audit",
+      "Help",
+    ]);
+    const recoveryRoutes: Record<string, string> = {
+      "Initialize directories": "init",
+      "Configuration audit": "config",
+      Help: "help",
+    };
+    if (selected) await dispatchWriterCommand(recoveryRoutes[selected], ctx, dependencies);
+    return;
+  }
+  const readiness = await inspectExecutionReadiness(ctx.cwd);
+  const choices = status.activeSpec
+    ? [
+        ...(status.beatState === "complete" ? [] : ["Execute active beat"]),
+        "Select story spec",
+        "Select preset",
+        "Select mode",
+        "Timeline",
+        "Detailed status",
+        "Configuration audit",
+        "Help",
+      ]
+    : ["Select story spec", "Select preset", "Select mode", "Configuration audit", "Help"];
+  const selected = await ctx.ui.select(
+    `Writer ${readiness.ready ? "✓" : "— not ready"} · ${status.activeSpec ?? "no spec"}${status.activeBeat ? ` · Beat ${status.activeBeat} ${status.beatState}` : ""}`,
+    choices,
+  );
+  const routes: Record<string, string> = {
+    "Execute active beat": "execute",
+    "Select story spec": "spec",
+    "Select preset": "preset",
+    "Select mode": "mode",
+    Timeline: "timeline",
+    "Detailed status": "status",
+    "Configuration audit": "config",
+    Help: "help",
+  };
+  if (selected) await dispatchWriterCommand(routes[selected], ctx, dependencies);
+}
 
 export async function dispatchWriterCommand(
   args: string,
@@ -20,9 +82,12 @@ export function registerWriterCommand(
 ): void {
   pi.registerCommand("writer", {
     description: writerCommandDescription,
+    getArgumentCompletions: writerArgumentCompletions,
     handler: async (args, ctx) => {
       try {
-        await dispatchWriterCommand(args, ctx, { pi, timelineBootstrap });
+        const dependencies = { pi, timelineBootstrap };
+        if (!args.trim()) await showWriterDashboard(ctx, dependencies);
+        else await dispatchWriterCommand(args, ctx, dependencies);
       } catch (error) {
         ctx.ui.notify((error as Error).message, "error");
       }

@@ -37,11 +37,9 @@ export async function prepareTimelineBootstrap(options: {
     throw new Error(`No Markdown chapters found beneath ${options.config.paths.scenes}.`);
   const existing = await loadTimelineBootstrapManifest(options.root);
   if (existing && !options.rebuild && existing.status !== "complete")
-    throw new Error("Timeline initialization is incomplete. Use /writer timeline init resume.");
+    throw new Error("Timeline initialization is incomplete. Use /writer timeline resume.");
   if (existing?.status === "complete" && !options.rebuild)
-    throw new Error(
-      "Timeline is already initialized. Use /writer timeline init rebuild to replace it.",
-    );
+    throw new Error("Timeline is already initialized. Use /writer timeline rebuild to replace it.");
   if (options.rebuild) {
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
     for (const pathname of [
@@ -62,9 +60,7 @@ export async function prepareTimelineBootstrap(options: {
       entries: [],
     });
   } else if ((await loadTimelineIndex(options.root, options.config)).entries.length) {
-    throw new Error(
-      "Timeline data already exists. Use /writer timeline init rebuild to replace it.",
-    );
+    throw new Error("Timeline data already exists. Use /writer timeline rebuild to replace it.");
   }
   const now = new Date().toISOString();
   const manifest: TimelineBootstrapManifest = {

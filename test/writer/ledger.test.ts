@@ -176,4 +176,11 @@ test("allows a missing in-project manuscript target but rejects escaping targets
 
   await writeFile(file, frontmatter("/tmp/Outside.md"));
   await assert.rejects(() => loadSpec(file, root, true), /target must be project-relative/);
+
+  const outside = `${root}-Outside-Spec.md`;
+  await writeFile(outside, frontmatter("Scenes/Chapter-01.md"));
+  await assert.rejects(
+    () => loadSpec(outside, root, true),
+    /Story spec path must stay within the project directory/,
+  );
 });

@@ -27,9 +27,10 @@ an external validator, and refuses to commit work that has not passed validation
 
 ![Responsibility map for story-spec, pi-creative-writing, prose contracts, and spicy-writer](assets/integration.svg)
 
-The extension does not silently run either skill. `story-spec` produces the files and validator
-contract consumed by the extension. A review-oriented mode or preset can prepare useful context
-for `spicy-writer`, but the reviewer remains a separate skill invocation.
+`/writer execute` and `/writer beat edit` explicitly ask the model to follow `story-spec`; they stop
+if that skill is unavailable. `story-spec` still owns creation, sealing, and revision semantics. A
+review-oriented mode or preset can prepare useful context for `spicy-writer`, but that reviewer
+remains a separate skill invocation.
 
 All ordinary project paths are relative to the directory from which Pi was launched. If an
 Obsidian vault is `/vault` and Pi is launched in `/vault/Novel`, then `Lore` means

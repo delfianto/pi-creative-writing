@@ -165,7 +165,7 @@ Changing the configured timeline path after initialization requires a rebuild.
 Initialization is deliberately not automatic. `/writer timeline init` shows the discovered chapter
 order and an approximate input-token/pass estimate before asking for confirmation. Each chapter is
 processed in an isolated model session; a long chapter may require several segment passes and one
-compact rollup pass. `/writer timeline init rebuild` backs up the old Markdown and JSON index before
+compact rollup pass. `/writer timeline rebuild` backs up the old Markdown and JSON index before
 replacement.
 
 For ordinary turns, selection starts with the preceding `context.recent_scenes` entries and adds

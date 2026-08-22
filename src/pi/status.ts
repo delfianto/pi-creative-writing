@@ -1,9 +1,13 @@
 import { type WriterMode } from "../project/config.js";
 import { type WriterSessionState } from "../project/session.js";
 
-export function writerStatusLabel(state: WriterSessionState, defaultMode: WriterMode): string {
+export function writerStatusLabel(
+  state: WriterSessionState,
+  defaultMode: WriterMode,
+  ready = false,
+): string {
   const parts = [
-    "Writer",
+    ready ? "Writer ✓" : "Writer",
     `Spec: ${state.activeSpec ?? "none"}`,
     `Mode: ${state.mode ?? defaultMode}`,
   ];

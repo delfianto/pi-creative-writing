@@ -40,10 +40,11 @@ Use `story-spec` to author, revise, and seal those artifacts. Then select the re
 `/writer spec`. The extension never edits the sealed spec; it mutates only the run ledger and the
 guarded manuscript span.
 
-The `story-spec` skill also describes higher-level actions such as review and correction. The
-current extension command set implements the active-beat execution transaction, not the entire
-skill command vocabulary. In particular, it has no automatic `/writer review` or correction-cycle
-command.
+`/writer execute` explicitly hands one active beat to the model with instructions to load and follow
+`story-spec`; it stops if the skill is unavailable. `/writer beat edit N <instruction>` uses the
+same skill for a focused repair or, when the beat has passed, for creation of the next versioned
+correction spec and ledger. The extension still does not copy the skill's artifact-generation or
+sealing logic.
 
 ## Beat callout standard
 
@@ -141,7 +142,7 @@ loadouts, not end-to-end review orchestration.
 
 ```text
 1. Author + story-spec  → create/revise spec, ledger, and target; seal the spec
-2. Extension            → select the spec and execute each guarded beat transaction
+2. `/writer execute`     → ask story-spec to drive one guarded beat transaction through model tools
 3. story-spec validator → mechanically validate a compatible manuscript beat
 4. Author/extension     → record criterion evidence and commit beats
 5. spicy-writer         → review the complete target against its prose contract, spec, and canon

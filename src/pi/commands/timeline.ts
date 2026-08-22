@@ -16,8 +16,8 @@ import { loadTimelineIndex } from "../../timeline/repository.js";
 import { modelName, renderJson } from "../../workflow/transaction.js";
 import { assertNoArguments, type WriterCommand, type WriterCommandEnvironment } from "./types.js";
 
-const timelineUsage = "/writer timeline [status|audit]";
-const bootstrapUsage = "/writer timeline init [status|resume|cancel|rebuild]";
+const timelineUsage = "/writer timeline";
+const bootstrapUsage = "/writer timeline init";
 
 async function showTimelineStatus(
   args: string[],
@@ -36,26 +36,12 @@ async function showTimelineStatus(
   );
 }
 
-async function showBootstrapStatus(
-  args: string[],
-  { ctx }: WriterCommandEnvironment,
-): Promise<void> {
-  assertNoArguments(args, "/writer timeline init status");
-  const manifest = await loadTimelineBootstrapManifest(ctx.cwd);
-  ctx.ui.notify(
-    manifest
-      ? formatTimelineBootstrapProgress(manifest)
-      : "Timeline initialization has not started.",
-    "info",
-  );
-}
-
 async function startTimelineBootstrap(
   args: string[],
   { ctx, timelineBootstrap }: WriterCommandEnvironment,
   rebuild: boolean,
 ): Promise<void> {
-  assertNoArguments(args, rebuild ? "/writer timeline init rebuild" : bootstrapUsage);
+  assertNoArguments(args, rebuild ? "/writer timeline rebuild" : bootstrapUsage);
   if (timelineBootstrap.isRunning(ctx.cwd))
     throw new Error("Timeline initialization is already running.");
   const selectedModel = modelName(ctx);
@@ -92,7 +78,7 @@ async function startTimelineBootstrap(
   });
   await timelineBootstrap.start(ctx, manifest);
   ctx.ui.notify(
-    "Timeline initialization started. Use /writer timeline init status or cancel; failures can be resumed.",
+    "Timeline initialization started. Use /writer timeline for status or /writer timeline cancel; failures can be resumed.",
     "info",
   );
 }
@@ -103,12 +89,6 @@ export const timelineCommands = [
     usage: timelineUsage,
     summary: "inspect the derived continuity index",
     execute: (args, environment) => showTimelineStatus(args, environment, timelineUsage),
-  },
-  {
-    path: ["timeline", "status"],
-    usage: "/writer timeline status",
-    execute: (args, environment) =>
-      showTimelineStatus(args, environment, "/writer timeline status"),
   },
   {
     path: ["timeline", "audit"],
@@ -126,25 +106,20 @@ export const timelineCommands = [
     execute: (args, environment) => startTimelineBootstrap(args, environment, false),
   },
   {
-    path: ["timeline", "init", "status"],
-    usage: "/writer timeline init status",
-    execute: showBootstrapStatus,
-  },
-  {
-    path: ["timeline", "init", "cancel"],
-    usage: "/writer timeline init cancel",
+    path: ["timeline", "cancel"],
+    usage: "/writer timeline cancel",
     async execute(args, { ctx, timelineBootstrap }) {
-      assertNoArguments(args, "/writer timeline init cancel");
+      assertNoArguments(args, "/writer timeline cancel");
       timelineBootstrap.cancel(ctx.cwd);
       await cancelTimelineBootstrap(ctx.cwd);
       ctx.ui.notify("Timeline initialization cancellation requested.", "warning");
     },
   },
   {
-    path: ["timeline", "init", "resume"],
-    usage: "/writer timeline init resume",
+    path: ["timeline", "resume"],
+    usage: "/writer timeline resume",
     async execute(args, { ctx, timelineBootstrap }) {
-      assertNoArguments(args, "/writer timeline init resume");
+      assertNoArguments(args, "/writer timeline resume");
       if (timelineBootstrap.isRunning(ctx.cwd))
         throw new Error("Timeline initialization is already running.");
       const config = await loadConfig(ctx.cwd);
@@ -158,8 +133,8 @@ export const timelineCommands = [
     },
   },
   {
-    path: ["timeline", "init", "rebuild"],
-    usage: "/writer timeline init rebuild",
+    path: ["timeline", "rebuild"],
+    usage: "/writer timeline rebuild",
     execute: (args, environment) => startTimelineBootstrap(args, environment, true),
   },
 ] satisfies readonly WriterCommand[];

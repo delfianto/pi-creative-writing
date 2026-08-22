@@ -79,9 +79,9 @@ overlapping chunks, then rolled up from those compact segment capsules.
 Manage the job with:
 
 ```text
-/writer timeline init status
-/writer timeline init cancel
-/writer timeline init resume
+/writer timeline
+/writer timeline cancel
+/writer timeline resume
 ```
 
 Cancellation stops the current worker and preserves completed chapters. Resume re-discovers source
@@ -91,7 +91,7 @@ requeues changed sources. One chapter failure does not discard successful entrie
 To intentionally replace a completed index:
 
 ```text
-/writer timeline init rebuild
+/writer timeline rebuild
 ```
 
 Rebuild asks for confirmation and writes timestamped `.bak` copies of the old Markdown timeline and
@@ -144,24 +144,32 @@ selection are stored in project-local `.writer/session.json`.
 
 ## Execute one beat
 
-The normal transaction is:
+Once the footer shows `Writer ✓`, the normal transaction is:
 
 ```text
-/writer beat open
-# Ask the model to draft. It calls writer_replace_active_beat with location, time, and prose.
-/writer beat validate
-/writer beat accept 1 <specific evidence from the manuscript>
-/writer beat accept 2 <specific evidence from the manuscript>
-/writer beat commit
+/writer execute
 ```
 
-### 1. Open
+The checkmark means the selected sealed spec, adjacent ledger, validator, mode, active preset, and
+operation-specific prompt assets are ready. `/writer config` remains the broader audit of every
+configured path, including inactive presets.
 
-`/writer beat open` moves the first non-passed beat from `pending` to `drafting`. It does not write
-prose. A new spec's target manuscript does not need to exist yet. Mode selection does not alter this
-ledger state, and an already validating beat must not be reopened.
+`/writer execute` performs the preflight, opens a pending beat, and sends a model turn that requires
+the `story-spec` skill and writer-owned tools. The model drafts or repairs the active beat, validates
+it, records evidence for every criterion, records continuity when configured, and commits. It stops
+after one beat so the next invocation receives a fresh operation-specific prompt and bounded
+context.
 
-### 2. Draft
+### Internal transaction
+
+#### 1. Open
+
+The writer transaction tool moves the first non-passed beat from `pending` to `drafting`. It does
+not write prose. A new spec's target manuscript does not need to exist yet. Mode selection does not
+alter ledger state, and an already validating beat must not be reopened. The old direct beat
+commands remain hidden recovery interfaces rather than the normal workflow.
+
+#### 2. Draft
 
 During `drafting`, or while repairing a `validating` or `blocked` beat, the model can call
 `writer_replace_active_beat` with three fields:
@@ -181,9 +189,9 @@ boundary. A repair during `validating` or `blocked` clears the old validation re
 evidence because both describe the previous prose. Run validation and record evidence again before
 commit.
 
-### 3. Validate
+#### 3. Validate
 
-`/writer beat validate` moves a drafting beat to `validating`, extracts `~X words` from its
+The transaction tool moves a drafting beat to `validating`, extracts `~X words` from its
 `### Beat N: … (~X words)` spec heading, verifies the ordered canonical callouts, and executes:
 
 ```text
@@ -198,36 +206,47 @@ and errors in the run ledger. A failed result does not pass or commit the beat; 
 run validation again. In the current command workflow the ledger remains `validating` after a
 reported failure.
 
-### 4. Record acceptance evidence
+#### 4. Record acceptance evidence
 
 For every acceptance criterion, record a concise location or observation proving the manuscript
 satisfies it:
-
-```text
-/writer beat accept 1 Paragraph 3 establishes the locked-room constraint before entry.
-```
 
 Acceptance is allowed only while validating. Before writing evidence, the extension compares every
 ledger criterion with the sealed spec's criterion at the same position. They must match exactly.
 Evidence cannot be empty and an already accepted criterion cannot be accepted twice.
 
-### 5. Commit
+#### 5. Commit
 
-`/writer beat commit` moves the beat to `passed` only if a passing mechanical validation is recorded
+The transaction tool moves the beat to `passed` only if a passing mechanical validation is recorded
 and every acceptance criterion is checked with evidence. When `continuity.require_on_commit` is
 true, the model must first call `writer_record_continuity` for the active validating beat; its
 capsule must match the current manuscript digest. The next non-passed beat then becomes active.
 Committing does not edit or reseal the story spec.
 
+## Targeted beat correction
+
+```text
+/writer beat edit 2 tighten the argument and remove the repeated exposition
+```
+
+If Beat 2 is the unfinished active beat, the command asks the model to repair only that canonical
+span and repeat its verification transaction. If Beat 2 is already passed, the old sealed spec,
+completed ledger, and manuscript transaction are preserved. The command asks `story-spec` to create
+the immediate next revision, including any downstream beats affected by the correction. After that
+revision is sealed, `writer_activate_revision` verifies the same chapter name, exact `vN + 1`
+version, and matching run ledger before selecting it in `rewrite` mode. Run `/writer execute` to
+apply the correction revision.
+
 ## Command reference
 
 | Command | Effect |
 |---|---|
-| `/writer` or `/writer help` | Show the built-in command guide. |
+| `/writer` | Open the state-aware writer dashboard. |
+| `/writer help` | Show the concise public command guide. |
 | `/writer init` | Create configured lore, scene, and spec directories without overwriting files. |
 | `/writer status` | Show mode, selected spec, target, active beat, and ledger state. |
 | `/writer config` | Audit merged config, directories, prompt assets, and validator paths. |
-| `/writer mode <name>` | Select `brainstorm`, `spec`, `draft`, `rewrite`, `critique`, or `lore`. |
+| `/writer mode [name]` | Interactively or directly select `brainstorm`, `spec`, `draft`, `rewrite`, `critique`, or `lore`. |
 | `/writer spec [path]` | Interactively select or directly activate a spec. |
 | `/writer spec clear` | Unselect the spec without changing story artifacts. |
 | `/writer preset [name]` | Interactively select or directly activate a preset. |
@@ -235,21 +254,18 @@ Committing does not edit or reseal the story spec.
 | `/writer preset clear` | Clear the preset and return to fallback `style` assets. |
 | `/writer context` | Show the raw bounded snapshot for the active beat. |
 | `/writer prompt` | Show the resolved operation, brief, manifest, and budget information. |
-| `/writer timeline` or `/writer timeline status` | Show bootstrap state, indexed entry count, model, and output path. |
+| `/writer execute` | Execute the active beat end-to-end through the model and guarded tools. |
+| `/writer beat edit N INSTRUCTION` | Repair the active beat or initiate a controlled revision for a passed beat. |
+| `/writer timeline` | Show bootstrap state, indexed entry count, model, and output path. |
 | `/writer timeline audit` | Check timeline files, source hashes, coverage, and extraction warnings. |
 | `/writer timeline init` | Confirm and start one-time chapter discovery and isolated analysis. |
-| `/writer timeline init status` | Show background bootstrap progress. |
-| `/writer timeline init resume` | Retry pending/failed/changed chapters while skipping current completed entries. |
-| `/writer timeline init cancel` | Abort the active worker after preserving its checkpoint. |
-| `/writer timeline init rebuild` | Back up and deliberately replace an existing index. |
-| `/writer beat open` | Transition the active beat to drafting. |
-| `/writer beat validate` | Run callout checks and the configured external validator. |
-| `/writer beat accept N EVIDENCE` | Record evidence for one exact criterion. |
-| `/writer beat commit` | Pass the beat after validation and acceptance gates. |
-| `/writer resume` | Re-read disk state and show the next safe action. |
+| `/writer timeline resume` | Retry pending/failed/changed chapters while skipping current completed entries. |
+| `/writer timeline cancel` | Abort the active worker after preserving its checkpoint. |
+| `/writer timeline rebuild` | Back up and deliberately replace an existing index. |
 
-The widget above Pi's editor shows the selected spec, mode, and preset. It refreshes on session
-start and when those selections change. `/writer status` remains the authoritative detailed view.
+The widget above Pi's editor shows the selected spec, mode, and preset. `Writer ✓` means the active
+execution—not every inactive preset—is ready. It refreshes on session start and workflow changes.
+`/writer status` remains the authoritative detailed view.
 
 ## Model tools
 
@@ -258,16 +274,20 @@ start and when those selections change. `/writer status` remains the authoritati
 | `writer_get_status` | None | Let the model inspect the legal active beat. |
 | `writer_get_context` | None | Let the model inspect the source-cited raw context snapshot. |
 | `writer_get_timeline` | None | Retrieve recent and query-matching continuity under the configured hard budget. |
+| `writer_manage_active_beat` | Run ledger | Open, validate, accept, or commit only the legal active beat. |
+| `writer_activate_revision` | Session selection only | Select only a sealed immediate next revision with a matching ledger. |
 | `writer_replace_active_beat` | Target manuscript only | Construct the canonical callout and replace its active prose span. |
 | `writer_record_continuity` | Timeline Markdown and machine index | Upsert only the active validating beat's bounded capsule using extension-owned source metadata. |
 
-The replace tool is available only when the active ledger beat is `drafting`. Commands, not the
-model, own state transitions, mechanical validation, evidence recording, and commit.
+The replace tool is available while the active ledger beat is `drafting`, `validating`, or
+`blocked`; repairs clear stale verification. The model can request transitions only through the
+guarded transaction tool, which applies the same filesystem services as the hidden recovery
+commands.
 
 ## Recovery and common failures
 
-Use `/writer resume` after restarting Pi or losing conversation context. It derives the next action
-from the selected spec and ledger.
+Use bare `/writer` after restarting Pi or losing conversation context. Its dashboard derives legal
+actions from the selected spec and ledger.
 
 - **No active spec:** run `/writer spec`, or inspect `/writer config` and the specs directory.
 - **Missing `-Run.md`:** create it through the `story-spec` workflow; selection will not fabricate
@@ -284,7 +304,7 @@ from the selected spec and ledger.
   previously active preset remains unchanged when activation fails.
 - **Prompt asset omitted:** omit the preset slot or set it to `null`/`""`; do not point it at a
   nonexistent placeholder file.
-- **Timeline bootstrap interrupted:** run `/writer timeline init status`, then `resume`; completed
+- **Timeline bootstrap interrupted:** run `/writer timeline`, then `/writer timeline resume`; completed
   unchanged chapters are not analyzed again.
 - **Timeline source is stale:** run `/writer timeline audit`; resume an incomplete bootstrap, record
   the current active beat again, or deliberately rebuild an old completed index.

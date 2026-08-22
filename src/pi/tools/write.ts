@@ -117,7 +117,7 @@ export function registerWriterWriteTools(pi: ExtensionAPI): void {
             content: [
               {
                 type: "text",
-                text: `Persisted and verified Beat ${transaction.beatIndex + 1}.${state === "drafting" ? "" : " Cleared stale validation and acceptance evidence."} Run /writer beat validate next.`,
+                text: `Persisted and verified Beat ${transaction.beatIndex + 1}.${state === "drafting" ? "" : " Cleared stale validation and acceptance evidence."} Validate next with writer_manage_active_beat.`,
               },
             ],
             details: { beat: transaction.beatIndex + 1 },

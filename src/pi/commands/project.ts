@@ -14,7 +14,6 @@ const usages = {
   config: "/writer config",
   context: "/writer context",
   prompt: "/writer prompt",
-  resume: "/writer resume",
 } as const;
 
 export const projectCommands = [
@@ -54,7 +53,6 @@ export const projectCommands = [
   {
     path: ["context"],
     usage: usages.context,
-    summary: "show bounded context for the active beat",
     async execute(args, { ctx }) {
       assertNoArguments(args, usages.context);
       const transaction = await loadActiveTransaction(ctx.cwd);
@@ -74,7 +72,6 @@ export const projectCommands = [
   {
     path: ["prompt"],
     usage: usages.prompt,
-    summary: "show the resolved writer brief",
     async execute(args, { ctx }) {
       assertNoArguments(args, usages.prompt);
       const transaction = await loadActiveTransaction(ctx.cwd);
@@ -101,24 +98,6 @@ export const projectCommands = [
         }),
         "info",
       );
-    },
-  },
-  {
-    path: ["resume"],
-    usage: usages.resume,
-    summary: "show the safe next action",
-    async execute(args, { ctx }) {
-      assertNoArguments(args, usages.resume);
-      const current = await loadWriterStatus(ctx.cwd);
-      const action =
-        current.beatState === "pending"
-          ? "Run /writer beat open."
-          : current.beatState === "drafting"
-            ? "Draft only the active beat, then run /writer beat validate."
-            : current.beatState === "validating"
-              ? "Repair the active beat if needed, validate again, record each acceptance criterion, then commit."
-              : "Select a spec or inspect /writer status.";
-      ctx.ui.notify(`${renderJson(current)}\n\nSafe next action: ${action}`, "info");
     },
   },
 ] satisfies readonly WriterCommand[];

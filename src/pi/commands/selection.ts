@@ -54,14 +54,21 @@ async function activatePreset(
 export const selectionCommands = [
   {
     path: ["mode"],
-    usage: "/writer mode <name>",
-    summary: "set brainstorm, spec, draft, rewrite, critique, or lore mode",
+    usage: "/writer mode [name]",
+    summary: "select brainstorm, spec, draft, rewrite, critique, or lore mode",
     async execute(args, { ctx }) {
-      const mode = args[0] as WriterMode;
-      if (args.length !== 1 || !writerModes.has(mode))
+      if (args.length > 1)
+        throw new Error("Usage: /writer mode <brainstorm|spec|draft|rewrite|critique|lore>");
+      let mode: string | undefined = args[0];
+      if (!mode) {
+        const selected = await ctx.ui.select("Select writer mode:", [...writerModes]);
+        if (!selected) return;
+        mode = selected;
+      }
+      if (!writerModes.has(mode as WriterMode))
         throw new Error("Usage: /writer mode <brainstorm|spec|draft|rewrite|critique|lore>");
       const state = await loadSessionState(ctx.cwd);
-      await saveSessionState(ctx.cwd, { ...state, mode });
+      await saveSessionState(ctx.cwd, { ...state, mode: mode as WriterMode });
       await refreshWriterStatus(ctx);
       ctx.ui.notify(`Writer mode: ${mode}`, "info");
     },

@@ -62,7 +62,7 @@ function context(root: string) {
   return { ctx, notifications, widgets };
 }
 
-test("entry point registers one command, five tools, and only lifecycle hooks", () => {
+test("entry point registers one command, guarded tools, and lifecycle hooks", () => {
   const registered = harness();
   assert.deepEqual([...registered.commands.keys()], ["writer"]);
   assert.deepEqual(
@@ -71,13 +71,15 @@ test("entry point registers one command, five tools, and only lifecycle hooks", 
       "writer_get_status",
       "writer_get_context",
       "writer_get_timeline",
+      "writer_manage_active_beat",
+      "writer_activate_revision",
       "writer_record_continuity",
       "writer_replace_active_beat",
     ],
   );
   assert.deepEqual(
     [...registered.hooks.keys()],
-    ["before_agent_start", "session_start", "session_shutdown"],
+    ["tool_call", "before_agent_start", "session_start", "session_shutdown"],
   );
 });
 
@@ -89,7 +91,8 @@ test("writer command routes help and reports unknown commands through one error 
   const observed = context(root);
   await writer.handler("", observed.ctx);
   assert.match(observed.notifications.at(-1)?.message ?? "", /\/writer preset/);
-  assert.match(observed.notifications.at(-1)?.message ?? "", /\/writer resume/);
+  assert.match(observed.notifications.at(-1)?.message ?? "", /\/writer execute/);
+  assert.doesNotMatch(observed.notifications.at(-1)?.message ?? "", /\/writer resume/);
   await writer.handler("unknown", observed.ctx);
   assert.equal(observed.notifications.at(-1)?.level, "error");
   assert.match(observed.notifications.at(-1)?.message ?? "", /^Usage: \/writer help/);
@@ -122,4 +125,52 @@ test("prompt hook ignores inactive workspaces but blocks turns for a broken acti
   assert.match(result.systemPrompt, /<writer-harness-error>/);
   assert.match(result.systemPrompt, /Do not draft/);
   assert.deepEqual(active.widgets.at(-1)?.lines, ["Writer · blocked by project error"]);
+});
+
+test("prompt hook appends the active preset system asset to Pi's system prompt", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "writer-extension-preset-"));
+  await Promise.all([
+    mkdir(path.join(root, ".pi"), { recursive: true }),
+    mkdir(path.join(root, ".writer")),
+    mkdir(path.join(root, "Lore")),
+    mkdir(path.join(root, "Scenes")),
+    mkdir(path.join(root, "Specs")),
+  ]);
+  await Promise.all([
+    writeFile(
+      path.join(root, ".pi", "writer.yaml"),
+      "presets:\n  precise:\n    assets:\n      system: .pi/preset-system.md\n",
+    ),
+    writeFile(
+      path.join(root, ".pi", "preset-system.md"),
+      "PRESET_SYSTEM_MARKER: Narration must remain in close third person.\n",
+    ),
+    writeFile(
+      path.join(root, "Specs", "1-v1-Spec.md"),
+      "---\nstatus: sealed\nsealed: now\ntarget: Scenes/1.md\n---\n\n### Beat 1: Arrival (~10 words)\n\n### Acceptance\n\n- Arrival is shown.\n",
+    ),
+    writeFile(
+      path.join(root, "Specs", "1-v1-Run.md"),
+      "---\nspec: 1-v1-Spec.md\n---\n\n## Beat 1: Arrival\n\n- Status: drafting\n\n### Acceptance\n\n- [ ] Arrival is shown.\n",
+    ),
+    writeFile(path.join(root, "Scenes", "1.md"), ""),
+    writeFile(
+      path.join(root, ".writer", "session.json"),
+      '{"activeSpec":"Specs/1-v1-Spec.md","activePreset":"precise","mode":"draft"}\n',
+    ),
+  ]);
+  const registered = harness();
+  const hook = registered.hooks.get("before_agent_start");
+  assert.ok(hook);
+  const observed = context(root);
+  const result = (await hook(
+    { systemPrompt: "PI_BASE_SYSTEM", systemPromptOptions: { contextFiles: [] } },
+    observed.ctx as unknown as ExtensionContext,
+  )) as { systemPrompt: string };
+  assert.match(result.systemPrompt, /^PI_BASE_SYSTEM/);
+  assert.match(result.systemPrompt, /RULES: \.pi\/preset-system\.md/);
+  assert.match(
+    result.systemPrompt,
+    /PRESET_SYSTEM_MARKER: Narration must remain in close third person/,
+  );
 });

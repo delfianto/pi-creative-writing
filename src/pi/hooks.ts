@@ -8,6 +8,7 @@ import { loadWorkspace } from "../project/workspace.js";
 import { TimelineBootstrapController } from "../timeline/bootstrap/controller.js";
 import { loadLedger, loadSpec, ledgerPathFor } from "../workflow/spec.js";
 import { refreshWriterStatus } from "./ui.js";
+import { guardWriterMutation } from "./mutation-guard.js";
 
 export function writerFailurePrompt(message: string): string {
   return [
@@ -23,6 +24,19 @@ export function registerWriterHooks(
   pi: ExtensionAPI,
   timelineBootstrap: TimelineBootstrapController,
 ): void {
+  pi.on("tool_call", async (event, ctx) => {
+    try {
+      const decision = await guardWriterMutation(ctx.cwd, event.toolName, event.input);
+      return decision.block ? { block: true, reason: decision.reason, terminate: true } : undefined;
+    } catch (error) {
+      return {
+        block: true,
+        reason: `Writer mutation guard could not verify the target: ${(error as Error).message}`,
+        terminate: true,
+      };
+    }
+  });
+
   pi.on("before_agent_start", async (event, ctx) => {
     let state;
     try {

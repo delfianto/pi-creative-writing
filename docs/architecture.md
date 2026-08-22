@@ -34,12 +34,14 @@ records incremental continuity, audits derived state, or controls the expensive 
 public `/writer timeline init` wording remains user-facing; implementation code calls the operation
 bootstrap to distinguish it from ordinary timeline reads and updates.
 
-Commands are declarative definitions grouped by project, selection, beat, and timeline domain. Each
+Commands are declarative definitions grouped by project, execution, selection, beat, and timeline domain. Each
 definition owns its path, usage text, optional help summary, and executor. A single router performs
-longest-prefix matching, so nested paths such as `timeline init resume` do not require nested
-dispatch conditionals. Help and global usage output are generated from the same executable registry.
-Every executor receives one uniform environment containing Pi, the command context, and the timeline
-bootstrap controller; command registration supplies the sole UI error boundary.
+longest-prefix matching for the shallow `/writer` surface and hidden recovery actions. Bare
+`/writer` adds a state-aware Pi selector in front of that registry, while argument completion
+exposes the direct power-user forms. Help and global usage output are generated from the same
+executable registry. Every executor receives one uniform environment containing Pi, the command
+context, and the timeline bootstrap controller; command registration supplies the sole UI error
+boundary.
 
 The dependency direction points inward: Pi adapters may import any application capability, while
 project, workflow, prompt, and timeline modules never import Pi commands, tools, UI, or hooks. A
@@ -99,8 +101,8 @@ does not expose a separate `blocked` subcommand; failed validation is reported f
 revalidation.
 
 Writer mode selects prompt behavior; it does not rewrite ledger state. Selecting `draft` while a
-beat is validating therefore leaves it validating. Do not run `beat open` again—ask the model to
-repair the active beat with `writer_replace_active_beat`, then validate and record evidence again.
+beat is validating therefore leaves it validating. `/writer execute` and `/writer beat edit` ask
+the model to repair that beat with `writer_replace_active_beat`, then repeat validation and evidence.
 
 ## Manuscript addressing
 
@@ -204,11 +206,15 @@ relative to and remain within the Pi project. Normalized configured paths that e
 are rejected. The interactive picker returns only matching files beneath the configured specs
 directory.
 
-A spec's `target` frontmatter must be project-relative and remain within the project. The target may
+A selected spec path and its `target` frontmatter must remain within the project; the target itself
+must be project-relative. The target may
 be absent when a new manuscript begins; `writer_replace_active_beat` creates its missing in-project
-parent directories and file. A directly supplied `/writer spec <path>` is resolved with Node path
-semantics and is not itself a security sandbox, although its declared manuscript target is still
-contained.
+parent directories and file. Generic Pi `write` and `edit` calls are blocked for every sealed spec
+and for the active spec, adjacent run ledger, and target manuscript. Unsealed next-revision artifacts
+remain writable by `story-spec`; activation requires a sealed immediate next version, the same
+chapter and manuscript target, and a readable matching ledger. Shell access is not a filesystem
+sandbox, so generated execution instructions also prohibit shell-based mutation of protected story
+artifacts.
 
 The extension performs no whole-vault mutation and no autonomous canon write. Timeline bootstrap is
 an explicit, confirmed, cancellable project operation restricted to `paths.scenes`. Its material

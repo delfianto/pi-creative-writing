@@ -14,6 +14,7 @@ export interface ActiveWriterTransaction {
 
 export interface WriterStatus {
   mode: string;
+  activePreset: string | null;
   activeSpec: string | null;
   target?: string;
   activeBeat: number | null;
@@ -33,6 +34,7 @@ export async function loadWriterStatus(root: string): Promise<WriterStatus> {
   if (!state.activeSpec)
     return {
       mode,
+      activePreset: state.activePreset ?? null,
       activeSpec: null,
       activeBeat: null,
       message: "No active spec. Use /writer spec <path>.",
@@ -42,6 +44,7 @@ export async function loadWriterStatus(root: string): Promise<WriterStatus> {
   const ledger = await loadLedger(ledgerPathFor(spec.path));
   return {
     mode,
+    activePreset: state.activePreset ?? null,
     activeSpec: path.relative(root, spec.path),
     target: path.relative(root, spec.target),
     activeBeat: ledger.activeBeat === null ? null : ledger.activeBeat + 1,
