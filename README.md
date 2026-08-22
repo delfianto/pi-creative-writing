@@ -20,6 +20,79 @@ pi
 /writer beat open
 ```
 
+## Install in a writing vault
+
+This extension is currently installed from a local clone; it is not a published Pi package.
+
+```bash
+git clone https://github.com/delfianto/pi-creative-writing.git ~/src/pi-creative-writing
+cd ~/src/pi-creative-writing
+bun install
+```
+
+For a vault at `/path/to/my-novel`, link the project-local extension and copy the example
+configuration:
+
+```bash
+mkdir -p /path/to/my-novel/.pi/extensions
+ln -s ~/src/pi-creative-writing/.pi/extensions/writer \
+  /path/to/my-novel/.pi/extensions/writer
+cp ~/src/pi-creative-writing/.pi/writer.yaml \
+  /path/to/my-novel/.pi/writer.yaml
+```
+
+Edit the vault-local `.pi/writer.yaml`. At minimum, point `spec.validator` at the validator from
+your `silly-agents` checkout:
+
+```yaml
+spec:
+  validator: /path/to/silly-agents/skills/story-spec/scripts/validate_beat.py
+```
+
+### Example writing preset
+
+Create the referenced Markdown files in your vault, then add a preset to `.pi/writer.yaml`:
+
+```yaml
+presets:
+  ds-v4-flash-creative-0.2:
+    # Must match a provider/model visible to your Pi installation.
+    model: opencode-go/deepseek-v4-flash
+    assets:
+      system: .pi/presets/ds-v4-flash-creative-0.2/system.md
+      append: .pi/presets/ds-v4-flash-creative-0.2/append.md
+      prose: .pi/presets/ds-v4-flash-creative-0.2/WREN.md
+      spec: .pi/presets/ds-v4-flash-creative-0.2/spec.md
+      review: .pi/presets/ds-v4-flash-creative-0.2/review.md
+```
+
+The active operation chooses which assets are loaded: `draft` uses `system`, `append`, and
+`prose`; `spec` uses `spec`; `validate`, `accept`, and `commit` load none of these prose assets;
+and `review` uses `system`, `prose`, and `review`.
+
+Activate it from Pi:
+
+```text
+/writer preset use ds-v4-flash-creative-0.2
+/writer preset status
+/writer prompt
+```
+
+`preset use` switches Pi to the configured model only when that provider/model is available and
+authenticated; otherwise activation fails without changing the active preset.
+
+Start Pi from the vault and trust its project-local extension on first launch:
+
+```bash
+cd /path/to/my-novel
+pi --approve
+```
+
+Your vault needs the configured `Lore/`, `Scenes/`, `Specs/`, and `Memory/` directories. Run
+`/writer init` to create any missing directories without overwriting existing files. After updating
+the clone, run `/reload` inside Pi; use `git pull` and `bun install` in the clone when dependencies
+change.
+
 `/writer init` creates the configured `Lore`, `Scenes`, `Specs`, and `Memory` directories. It
 does not create a story spec or overwrite existing files.
 
