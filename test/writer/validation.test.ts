@@ -3,10 +3,10 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { validateBeat } from "../../.pi/extensions/writer/src/validation.js";
+import { validateBeat } from "../../src/validation.js";
 
 test("runs the configured story-spec validator and parses its JSON result", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "pi-novel-writer-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
   const target = path.join(root, "Chapter-01.md");
   await writeFile(
     target,
@@ -34,7 +34,7 @@ test("runs the configured story-spec validator and parses its JSON result", asyn
 });
 
 test("requires a validator path instead of silently skipping validation", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "pi-novel-writer-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
   await assert.rejects(
     () =>
       validateBeat({

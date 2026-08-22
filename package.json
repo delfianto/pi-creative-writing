@@ -1,21 +1,28 @@
 {
-  "name": "pi-novel-writer",
-  "private": true,
+  "name": "pi-creative-writing",
+  "version": "0.1.0",
+  "description": "A structured-fiction writing harness for Pi.",
+  "keywords": ["pi-package", "pi", "creative-writing", "fiction"],
+  "repository": "https://github.com/delfianto/pi-creative-writing.git",
   "type": "module",
+  "files": ["src", "examples", "docs", "README.md", "LICENSE"],
+  "pi": {
+    "extensions": ["./src/index.ts"]
+  },
   "scripts": {
-    "build": "bun build .pi/extensions/writer/index.ts --outdir dist --target node --external @earendil-works/pi-ai --external @earendil-works/pi-coding-agent",
+    "build": "bun build src/index.ts --outdir dist --target node --external @earendil-works/pi-ai --external @earendil-works/pi-coding-agent",
     "test": "bun test test",
     "check": "bunx tsc --noEmit",
-    "lint": "oxlint .pi test",
-    "format": "oxfmt --write .pi test",
-    "format:check": "oxfmt --check .pi test"
+    "lint": "oxlint src test",
+    "format": "oxfmt --write src test",
+    "format:check": "oxfmt --check src test"
   },
   "dependencies": {
     "yaml": "^2.8.1"
   },
   "peerDependencies": {
-    "@earendil-works/pi-ai": "^0.84.2",
-    "@earendil-works/pi-coding-agent": "^0.84.2"
+    "@earendil-works/pi-ai": "*",
+    "@earendil-works/pi-coding-agent": "*"
   },
   "devDependencies": {
     "@earendil-works/pi-ai": "^0.84.2",

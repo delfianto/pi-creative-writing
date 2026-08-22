@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { findBeatSpans } from "../../.pi/extensions/writer/src/markers.js";
+import { findBeatSpans } from "../../src/markers.js";
 
 test("parses stable beat spans", () => {
   const spans = findBeatSpans(

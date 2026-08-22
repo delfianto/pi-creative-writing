@@ -1,10 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  assertActiveBeat,
-  activeBeatIndex,
-  transitionBeat,
-} from "../../.pi/extensions/writer/src/state-machine.js";
+import { assertActiveBeat, activeBeatIndex, transitionBeat } from "../../src/state-machine.js";
 
 test("only the first non-passed beat is active", () => {
   assert.equal(activeBeatIndex(["passed", "validating", "pending"]), 1);

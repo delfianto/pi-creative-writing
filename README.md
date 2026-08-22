@@ -1,16 +1,15 @@
-# pi-novel-writer
+# pi-creative-writing
 
-A lightweight, project-local [Pi](https://pi.dev/) harness for LLM-assisted fiction. Markdown
-vault files and sealed `story-spec` contracts own story state; Pi supplies guarded workflow,
-context composition, and model tools.
+A [Pi](https://pi.dev/) package for structured, LLM-assisted fiction. Markdown vault files and
+sealed `story-spec` contracts own story state; Pi supplies guarded workflow, context composition,
+and model tools.
 
 ## Quick start
 
-Run Pi from a writing vault with this repository's extension available at
-`.pi/extensions/writer/`:
+Install the package, add its vault configuration, and run Pi from the writing vault:
 
 ```text
-pi
+pi install git:github.com/delfianto/pi-creative-writing@v0.1.0
 /writer init
 /writer status
 /writer mode draft
@@ -22,23 +21,30 @@ pi
 
 ## Install in a writing vault
 
-This extension is currently installed from a local clone; it is not a published Pi package.
+Install from a tagged GitHub release:
 
 ```bash
-git clone https://github.com/delfianto/pi-creative-writing.git ~/src/pi-creative-writing
-cd ~/src/pi-creative-writing
-bun install
+cd /path/to/my-novel
+pi install -l git:github.com/delfianto/pi-creative-writing@v0.1.0
 ```
 
-For a vault at `/path/to/my-novel`, link the project-local extension and copy the example
-configuration:
+`-l` records the package in `.pi/settings.json`, so Pi installs it automatically for collaborators
+after they trust the project.
+
+For local development, use a project-local symlink instead of `pi install`:
 
 ```bash
 mkdir -p /path/to/my-novel/.pi/extensions
-ln -s ~/src/pi-creative-writing/.pi/extensions/writer \
-  /path/to/my-novel/.pi/extensions/writer
-cp ~/src/pi-creative-writing/.pi/writer.yaml \
-  /path/to/my-novel/.pi/writer.yaml
+ln -s /absolute/path/to/pi-creative-writing/src \
+  /path/to/my-novel/.pi/extensions/pi-creative-writing
+```
+
+Pi discovers the linked `index.ts` as `.pi/extensions/pi-creative-writing/index.ts`. In either
+case, copy the example vault configuration:
+
+```bash
+mkdir -p /path/to/my-novel/.pi
+cp /path/to/pi-creative-writing/examples/writer.yaml /path/to/my-novel/.pi/writer.yaml
 ```
 
 Edit the vault-local `.pi/writer.yaml`. At minimum, point `spec.validator` at the validator from
@@ -81,7 +87,7 @@ Activate it from Pi:
 `preset use` switches Pi to the configured model only when that provider/model is available and
 authenticated; otherwise activation fails without changing the active preset.
 
-Start Pi from the vault and trust its project-local extension on first launch:
+Start Pi from the vault and trust the project on first launch:
 
 ```bash
 cd /path/to/my-novel
@@ -90,8 +96,7 @@ pi --approve
 
 Your vault needs the configured `Lore/`, `Scenes/`, `Specs/`, and `Memory/` directories. Run
 `/writer init` to create any missing directories without overwriting existing files. After updating
-the clone, run `/reload` inside Pi; use `git pull` and `bun install` in the clone when dependencies
-change.
+the package, run `/reload` inside Pi.
 
 `/writer init` creates the configured `Lore`, `Scenes`, `Specs`, and `Memory` directories. It
 does not create a story spec or overwrite existing files.

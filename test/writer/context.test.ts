@@ -3,11 +3,11 @@ import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { defaultConfig } from "../../.pi/extensions/writer/src/config.js";
-import { assembleContext } from "../../.pi/extensions/writer/src/context.js";
+import { defaultConfig } from "../../src/config.js";
+import { assembleContext } from "../../src/context.js";
 
 test("assembles only beat-linked lore and bounded local context", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "pi-novel-writer-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
   await mkdir(path.join(root, "Lore", "Characters"), { recursive: true });
   await mkdir(path.join(root, "Scenes"), { recursive: true });
   await mkdir(path.join(root, "Specs"), { recursive: true });

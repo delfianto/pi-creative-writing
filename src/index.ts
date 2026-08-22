@@ -2,7 +2,7 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { Type } from "@earendil-works/pi-ai";
 import { defineTool, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { loadConfig, presetAssets, type WriterMode } from "./src/config.js";
+import { loadConfig, presetAssets, type WriterMode } from "./config.js";
 import {
   allAcceptanceCriteriaMet,
   hasPassingValidation,
@@ -15,14 +15,14 @@ import {
   recordCriterionEvidence,
   recordBeatValidation,
   transitionLedgerBeat,
-} from "./src/spec.js";
-import { loadSessionState, saveSessionState } from "./src/session-state.js";
-import { validateBeat } from "./src/validation.js";
-import { assembleContext } from "./src/context.js";
-import { loadWorkspace } from "./src/workspace.js";
-import { replaceActiveBeat } from "./src/draft.js";
-import { compileWriterPrompt } from "./src/prompt.js";
-import { resolveOperation } from "./src/operation.js";
+} from "./spec.js";
+import { loadSessionState, saveSessionState } from "./session-state.js";
+import { validateBeat } from "./validation.js";
+import { assembleContext } from "./context.js";
+import { loadWorkspace } from "./workspace.js";
+import { replaceActiveBeat } from "./draft.js";
+import { compileWriterPrompt } from "./prompt.js";
+import { resolveOperation } from "./operation.js";
 
 async function status(root: string) {
   const config = await loadConfig(root);

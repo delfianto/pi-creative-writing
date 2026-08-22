@@ -11,7 +11,7 @@ import {
   recordCriterionEvidence,
   recordBeatValidation,
   transitionLedgerBeat,
-} from "../../.pi/extensions/writer/src/spec.js";
+} from "../../src/spec.js";
 
 const ledger = `---
 spec: Chapter-01-v1-Spec.md
@@ -48,7 +48,7 @@ status: pending
 `;
 
 async function fixture(): Promise<string> {
-  const root = await mkdtemp(path.join(os.tmpdir(), "pi-novel-writer-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
   const file = path.join(root, "Chapter-01-v1-Run.md");
   await writeFile(file, ledger);
   return file;
@@ -121,7 +121,7 @@ test("does not treat a failed validator result as committable", async () => {
 });
 
 test("reads the sealed target word count for the active beat", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "pi-novel-writer-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
   const file = path.join(root, "Chapter-01-v1-Spec.md");
   await writeFile(
     file,

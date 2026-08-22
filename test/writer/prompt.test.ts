@@ -3,11 +3,11 @@ import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { defaultConfig } from "../../.pi/extensions/writer/src/config.js";
-import { compileWriterPrompt } from "../../.pi/extensions/writer/src/prompt.js";
+import { defaultConfig } from "../../src/config.js";
+import { compileWriterPrompt } from "../../src/prompt.js";
 
 async function fixture() {
-  const root = await mkdtemp(path.join(os.tmpdir(), "pi-novel-writer-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
   await mkdir(path.join(root, "Lore"), { recursive: true });
   await mkdir(path.join(root, "Scenes"), { recursive: true });
   await mkdir(path.join(root, "Specs"), { recursive: true });

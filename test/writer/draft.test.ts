@@ -3,10 +3,10 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { replaceActiveBeat } from "../../.pi/extensions/writer/src/draft.js";
+import { replaceActiveBeat } from "../../src/draft.js";
 
 test("creates and verifies the active beat's canonical marker pair", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "pi-novel-writer-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
   const target = path.join(root, "Chapter-01.md");
   await replaceActiveBeat(target, 0, "Mara stepped into the observatory.");
   assert.equal(
@@ -16,7 +16,7 @@ test("creates and verifies the active beat's canonical marker pair", async () =>
 });
 
 test("replaces only the active beat and preserves an earlier checkpoint", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "pi-novel-writer-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
   const target = path.join(root, "Chapter-01.md");
   await writeFile(
     target,
@@ -31,7 +31,7 @@ test("replaces only the active beat and preserves an earlier checkpoint", async 
 });
 
 test("refuses marker injection and later beat mutation", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "pi-novel-writer-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
   const target = path.join(root, "Chapter-01.md");
   await assert.rejects(
     () => replaceActiveBeat(target, 0, "<!-- story-spec:beat=1:start -->"),

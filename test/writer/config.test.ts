@@ -3,16 +3,16 @@ import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { loadConfig } from "../../.pi/extensions/writer/src/config.js";
-import { loadWorkspace } from "../../.pi/extensions/writer/src/workspace.js";
+import { loadConfig } from "../../src/config.js";
+import { loadWorkspace } from "../../src/workspace.js";
 
 test("uses defaults when writer.yaml is absent", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "pi-novel-writer-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
   assert.equal((await loadConfig(root)).mode, "draft");
 });
 
 test("reports a missing configured vault directory", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "pi-novel-writer-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
   await mkdir(path.join(root, ".pi"));
   await writeFile(
     path.join(root, ".pi", "writer.yaml"),

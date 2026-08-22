@@ -1,14 +1,14 @@
 # Contributor Guide
 
-`pi-novel-writer` is a Bun/TypeScript project-local Pi extension for structured fiction writing.
+`pi-creative-writing` is a Bun/TypeScript Pi package for structured fiction writing.
 It is a harness, not a novel generator: sealed story specs and Markdown vault files own state; the
 extension enforces legal workflow transitions and assembles bounded context.
 
 ## Repository map
 
 ```text
-.pi/extensions/writer/   Pi extension and pure runtime modules
-.pi/writer.yaml          example project configuration
+src/                  Pi extension and pure runtime modules
+examples/writer.yaml  example vault configuration
 test/writer/             Bun tests
 docs/                    user and architecture documentation
 ```
