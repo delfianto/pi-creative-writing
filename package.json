@@ -1,0 +1,26 @@
+{
+  "name": "pi-novel-writer",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build .pi/extensions/writer/index.ts --outdir dist --target node --external @earendil-works/pi-ai --external @earendil-works/pi-coding-agent",
+    "test": "bun test test",
+    "check": "bunx tsc --noEmit",
+    "lint": "oxlint .pi test",
+    "format": "oxfmt --write .pi test",
+    "format:check": "oxfmt --check .pi test"
+  },
+  "dependencies": {
+    "yaml": "^2.8.1"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-ai": "^0.84.2",
+    "@earendil-works/pi-coding-agent": "^0.84.2"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-ai": "^0.84.2",
+    "@earendil-works/pi-coding-agent": "^0.84.2",
+    "@types/node": "^22.15.3",
+    "typescript": "^5.8.3"
+  }
+}

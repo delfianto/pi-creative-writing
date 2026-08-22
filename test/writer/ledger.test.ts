@@ -1,0 +1,131 @@
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import {
+  allAcceptanceCriteriaMet,
+  hasPassingValidation,
+  loadBeatTargetWords,
+  loadLedger,
+  recordCriterionEvidence,
+  recordBeatValidation,
+  transitionLedgerBeat,
+} from "../../.pi/extensions/writer/src/spec.js";
+
+const ledger = `---
+spec: Chapter-01-v1-Spec.md
+target: Scenes/Chapter-01.md
+status: pending
+---
+
+# Execution Ledger
+
+## Beat 1: Arrival
+
+- Status: pending
+
+### Acceptance
+
+- [ ] Mara enters the observatory.
+- [ ] Mara names the storm.
+
+### Evidence
+
+- —
+
+## Beat 2: Argument
+
+- Status: pending
+
+### Acceptance
+
+- [ ] Calder refuses to follow.
+
+### Evidence
+
+- —
+`;
+
+async function fixture(): Promise<string> {
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi-novel-writer-"));
+  const file = path.join(root, "Chapter-01-v1-Run.md");
+  await writeFile(file, ledger);
+  return file;
+}
+
+test("opens only the first pending beat and preserves the rest of the ledger", async () => {
+  const file = await fixture();
+  const updated = await transitionLedgerBeat(file, 0, "drafting");
+  assert.deepEqual(updated.states, ["drafting", "pending"]);
+  assert.equal(updated.activeBeat, 0);
+  const source = await readFile(file, "utf8");
+  assert.match(source, /## Beat 1: Arrival[\s\S]*?- Status: drafting/);
+  assert.match(source, /## Beat 2: Argument[\s\S]*?- Status: pending/);
+});
+
+test("refuses a later beat and leaves the ledger unchanged", async () => {
+  const file = await fixture();
+  await assert.rejects(() => transitionLedgerBeat(file, 1, "drafting"), /Beat 1 is active/);
+  assert.deepEqual((await loadLedger(file)).states, ["pending", "pending"]);
+});
+
+test("refuses to reopen an already drafting beat", async () => {
+  const file = await fixture();
+  await transitionLedgerBeat(file, 0, "drafting");
+  await assert.rejects(
+    () => transitionLedgerBeat(file, 0, "drafting"),
+    /Cannot transition beat from drafting to drafting/,
+  );
+});
+
+test("records evidence against individual acceptance criteria before committing", async () => {
+  const file = await fixture();
+  await transitionLedgerBeat(file, 0, "drafting");
+  await transitionLedgerBeat(file, 0, "validating");
+  await recordBeatValidation(file, 0, {
+    ok: true,
+    status: "pass",
+    word_count: 349,
+    target_words: 350,
+    warnings: [],
+    errors: [],
+  });
+  assert.equal(await hasPassingValidation(file, 0), true);
+  await recordCriterionEvidence(file, 0, 0, "Mara enters the observatory.");
+  assert.equal(await allAcceptanceCriteriaMet(file, 0), false);
+  await recordCriterionEvidence(file, 0, 1, "Mara names the storm.");
+  assert.equal(await allAcceptanceCriteriaMet(file, 0), true);
+  await transitionLedgerBeat(file, 0, "passed");
+  const source = await readFile(file, "utf8");
+  assert.match(
+    source,
+    /- \[x\] Mara enters the observatory\.\n  - Evidence: Mara enters the observatory\./,
+  );
+  assert.deepEqual((await loadLedger(file)).states, ["passed", "pending"]);
+});
+
+test("does not treat a failed validator result as committable", async () => {
+  const file = await fixture();
+  await transitionLedgerBeat(file, 0, "drafting");
+  await transitionLedgerBeat(file, 0, "validating");
+  await recordBeatValidation(file, 0, {
+    ok: false,
+    status: "fail",
+    word_count: 0,
+    target_words: 350,
+    warnings: [],
+    errors: ["beat contains no prose"],
+  });
+  assert.equal(await hasPassingValidation(file, 0), false);
+});
+
+test("reads the sealed target word count for the active beat", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi-novel-writer-"));
+  const file = path.join(root, "Chapter-01-v1-Spec.md");
+  await writeFile(
+    file,
+    "---\nstatus: sealed\nsealed: 2026-08-22\ntarget: Scenes/Chapter-01.md\n---\n\n### Beat 1: Arrival (~350 words)\n",
+  );
+  assert.equal(await loadBeatTargetWords(file, 0), 350);
+});

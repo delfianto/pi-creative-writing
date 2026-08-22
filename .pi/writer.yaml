@@ -1,0 +1,33 @@
+# Pi Novel Writer: project-local defaults. All paths are relative to this vault.
+mode: draft
+paths:
+  lore: Lore
+  scenes: Scenes
+  specs: Specs
+  memory: Memory
+style:
+  system: .pi/SYSTEM.md
+  append_system: .pi/APPEND_SYSTEM.md
+  # WREN or other prose contracts. Keep each focused; they are compiled per turn.
+  rules: []
+context:
+  recent_scenes: 2
+  max_lore_chars: 24000
+prompt:
+  # Approximate character budgets; `/writer prompt` exposes the effective result.
+  max_total_chars: 40000
+  max_injected_chars: 12000
+  max_rule_chars: 6000
+profiles:
+  spec: { contract: false, prose: false, lore: true, proseRules: false }
+  draft: { contract: true, prose: true, lore: true, proseRules: true }
+  validate: { contract: true, prose: true, lore: false, proseRules: false }
+  accept: { contract: true, prose: true, lore: false, proseRules: false }
+  commit: { contract: true, prose: false, lore: false, proseRules: false }
+  review: { contract: true, prose: true, lore: true, proseRules: true }
+# A preset is a loadout: operations select slots, and the active preset resolves slots to files.
+presets: {}
+spec:
+  require_sealed: true
+  # Point this at silly-agents/skills/story-spec/scripts/validate_beat.py when available.
+  validator: null

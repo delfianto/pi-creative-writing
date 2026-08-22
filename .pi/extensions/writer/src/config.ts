@@ -1,0 +1,215 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { parse } from "yaml";
+import { WriterConfigError } from "./errors.js";
+
+export type WriterMode = "brainstorm" | "spec" | "draft" | "rewrite" | "critique" | "lore";
+export type ContextOperation = "spec" | "draft" | "validate" | "accept" | "commit" | "review";
+export interface PromptProfile {
+  contract: boolean;
+  prose: boolean;
+  lore: boolean;
+  proseRules: boolean;
+}
+export type AssetSlot = "system" | "append" | "prose" | "spec" | "review" | "lore";
+export interface WriterPreset {
+  model?: string;
+  assets: Partial<Record<AssetSlot, string>>;
+}
+const slots: Record<ContextOperation, AssetSlot[]> = {
+  spec: ["spec"],
+  draft: ["system", "append", "prose"],
+  validate: [],
+  accept: [],
+  commit: [],
+  review: ["system", "prose", "review"],
+};
+
+export interface WriterConfig {
+  mode: WriterMode;
+  paths: { lore: string; scenes: string; specs: string; memory: string };
+  style: { system: string; appendSystem: string; rules: string[] };
+  context: { recentScenes: number; maxLoreChars: number };
+  prompt: { maxTotalChars: number; maxInjectedChars: number; maxRuleChars: number };
+  profiles: Record<ContextOperation, PromptProfile>;
+  presets: Record<string, WriterPreset>;
+  spec: { requireSealed: boolean; validator: string | null };
+}
+
+const modes = new Set<WriterMode>(["brainstorm", "spec", "draft", "rewrite", "critique", "lore"]);
+const operations: ContextOperation[] = ["spec", "draft", "validate", "accept", "commit", "review"];
+const defaultProfiles: Record<ContextOperation, PromptProfile> = {
+  spec: { contract: false, prose: false, lore: true, proseRules: false },
+  draft: { contract: true, prose: true, lore: true, proseRules: true },
+  validate: { contract: true, prose: true, lore: false, proseRules: false },
+  accept: { contract: true, prose: true, lore: false, proseRules: false },
+  commit: { contract: true, prose: false, lore: false, proseRules: false },
+  review: { contract: true, prose: true, lore: true, proseRules: true },
+};
+
+export const defaultConfig: WriterConfig = {
+  mode: "draft",
+  paths: { lore: "Lore", scenes: "Scenes", specs: "Specs", memory: "Memory" },
+  style: { system: ".pi/SYSTEM.md", appendSystem: ".pi/APPEND_SYSTEM.md", rules: [] },
+  context: { recentScenes: 2, maxLoreChars: 24_000 },
+  prompt: { maxTotalChars: 40_000, maxInjectedChars: 12_000, maxRuleChars: 6_000 },
+  profiles: defaultProfiles,
+  presets: {},
+  spec: { requireSealed: true, validator: null },
+};
+
+function object(value: unknown, field: string): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new WriterConfigError(`${field} must be a mapping.`);
+  return value as Record<string, unknown>;
+}
+
+function string(value: unknown, field: string): string {
+  if (typeof value !== "string" || !value.trim())
+    throw new WriterConfigError(`${field} must be a non-empty string.`);
+  return value;
+}
+
+function number(value: unknown, field: string): number {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0)
+    throw new WriterConfigError(`${field} must be a non-negative integer.`);
+  return value;
+}
+
+function strings(value: unknown, field: string): string[] {
+  if (!Array.isArray(value) || value.some((item) => typeof item !== "string" || !item.trim()))
+    throw new WriterConfigError(`${field} must be a list of non-empty strings.`);
+  return value;
+}
+
+function profiles(value: unknown): Record<ContextOperation, PromptProfile> {
+  const source = value === undefined ? {} : object(value, "profiles");
+  return Object.fromEntries(
+    operations.map((operation) => {
+      const item =
+        source[operation] === undefined ? {} : object(source[operation], `profiles.${operation}`);
+      const fallback = defaultProfiles[operation];
+      const flag = (name: keyof PromptProfile) =>
+        typeof item[name] === "boolean" ? item[name] : fallback[name];
+      return [
+        operation,
+        {
+          contract: flag("contract"),
+          prose: flag("prose"),
+          lore: flag("lore"),
+          proseRules: flag("proseRules"),
+        },
+      ];
+    }),
+  ) as Record<ContextOperation, PromptProfile>;
+}
+
+function presets(value: unknown): Record<string, WriterPreset> {
+  if (value === undefined) return {};
+  const source = object(value, "presets");
+  return Object.fromEntries(
+    Object.entries(source).map(([name, raw]) => {
+      const preset = object(raw, `presets.${name}`);
+      const assets = object(preset.assets ?? {}, `presets.${name}.assets`);
+      const entries = Object.entries(assets).map(([slot, file]) => {
+        if (!(["system", "append", "prose", "spec", "review", "lore"] as string[]).includes(slot))
+          throw new WriterConfigError(`presets.${name}.assets has unknown slot: ${slot}.`);
+        return [slot, string(file, `presets.${name}.assets.${slot}`)];
+      });
+      if (preset.model !== undefined && typeof preset.model !== "string")
+        throw new WriterConfigError(`presets.${name}.model must be a string.`);
+      return [
+        name,
+        { model: preset.model as string | undefined, assets: Object.fromEntries(entries) },
+      ];
+    }),
+  );
+}
+
+export async function loadConfig(root: string): Promise<WriterConfig> {
+  const configPath = path.join(root, ".pi", "writer.yaml");
+  let raw: unknown;
+  try {
+    raw = parse(await readFile(configPath, "utf8"));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return defaultConfig;
+    throw new WriterConfigError(`Cannot read ${configPath}: ${(error as Error).message}`);
+  }
+  const source = object(raw, configPath);
+  const paths = object(source.paths ?? defaultConfig.paths, "paths");
+  const style = object(source.style ?? {}, "style");
+  const context = object(source.context ?? {}, "context");
+  const prompt = object(source.prompt ?? {}, "prompt");
+  const spec = object(source.spec ?? {}, "spec");
+  const profileConfig = profiles(source.profiles);
+  const presetConfig = presets(source.presets);
+  const mode = source.mode ?? defaultConfig.mode;
+  if (typeof mode !== "string" || !modes.has(mode as WriterMode))
+    throw new WriterConfigError(`mode must be one of: ${[...modes].join(", ")}.`);
+  const validator = spec.validator ?? null;
+  if (validator !== null && typeof validator !== "string")
+    throw new WriterConfigError("spec.validator must be a path string or null.");
+  return {
+    mode: mode as WriterMode,
+    paths: {
+      lore: string(paths.lore ?? defaultConfig.paths.lore, "paths.lore"),
+      scenes: string(paths.scenes ?? defaultConfig.paths.scenes, "paths.scenes"),
+      specs: string(paths.specs ?? defaultConfig.paths.specs, "paths.specs"),
+      memory: string(paths.memory ?? defaultConfig.paths.memory, "paths.memory"),
+    },
+    style: {
+      system: string(style.system ?? defaultConfig.style.system, "style.system"),
+      appendSystem: string(
+        style.append_system ?? defaultConfig.style.appendSystem,
+        "style.append_system",
+      ),
+      rules: strings(style.rules ?? defaultConfig.style.rules, "style.rules"),
+    },
+    context: {
+      recentScenes: number(
+        context.recent_scenes ?? defaultConfig.context.recentScenes,
+        "context.recent_scenes",
+      ),
+      maxLoreChars: number(
+        context.max_lore_chars ?? defaultConfig.context.maxLoreChars,
+        "context.max_lore_chars",
+      ),
+    },
+    prompt: {
+      maxTotalChars: number(
+        prompt.max_total_chars ?? defaultConfig.prompt.maxTotalChars,
+        "prompt.max_total_chars",
+      ),
+      maxInjectedChars: number(
+        prompt.max_injected_chars ?? defaultConfig.prompt.maxInjectedChars,
+        "prompt.max_injected_chars",
+      ),
+      maxRuleChars: number(
+        prompt.max_rule_chars ?? defaultConfig.prompt.maxRuleChars,
+        "prompt.max_rule_chars",
+      ),
+    },
+    profiles: profileConfig,
+    presets: presetConfig,
+    spec: {
+      requireSealed:
+        typeof spec.require_sealed === "boolean"
+          ? spec.require_sealed
+          : defaultConfig.spec.requireSealed,
+      validator,
+    },
+  };
+}
+
+export function presetAssets(
+  config: WriterConfig,
+  presetName: string | undefined,
+  operation: ContextOperation,
+): string[] {
+  const preset = presetName ? config.presets[presetName] : undefined;
+  if (!preset)
+    return operation === "draft" || operation === "review"
+      ? [config.style.system, config.style.appendSystem, ...config.style.rules]
+      : [];
+  return slots[operation].flatMap((slot) => (preset.assets[slot] ? [preset.assets[slot]!] : []));
+}

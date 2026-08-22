@@ -1,0 +1,159 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { type ContextOperation, type WriterConfig, type WriterMode } from "./config.js";
+import { assembleContext, type ContextSnapshot } from "./context.js";
+import { type StorySpec } from "./spec.js";
+import { resolveOperation } from "./operation.js";
+
+export interface PromptCompilation {
+  operation: ContextOperation;
+  text: string;
+  chars: number;
+  estimatedTokens: number;
+  truncated: boolean;
+  sources: string[];
+  manifest: Array<{ source: string; reason: string; chars: number; excluded?: string }>;
+}
+
+function truncate(text: string, maxChars: number): { text: string; truncated: boolean } {
+  if (maxChars <= 0) return { text: "", truncated: text.length > 0 };
+  if (text.length <= maxChars) return { text, truncated: false };
+  if (maxChars < 43) return { text: text.slice(0, maxChars), truncated: true };
+  return {
+    text: `${text.slice(0, Math.max(0, maxChars - 43))}\n[… truncated by writer prompt budget …]`,
+    truncated: true,
+  };
+}
+
+async function optional(pathname: string): Promise<string> {
+  try {
+    return await readFile(pathname, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return "";
+    throw error;
+  }
+}
+
+function formatContext(snapshot: ContextSnapshot): string {
+  const lore = snapshot.lore.map((item) => `SOURCE: ${item.path}\n${item.content}`).join("\n\n");
+  return [
+    `ACTIVE BEAT: ${snapshot.beat}`,
+    "SEALED BEAT CONTRACT:",
+    snapshot.contract || "(No beat contract was found.)",
+    lore ? `RELEVANT LORE:\n${lore}` : "RELEVANT LORE: (No linked lore notes found.)",
+  ].join("\n");
+}
+
+export async function compileWriterPrompt(options: {
+  root: string;
+  config: WriterConfig;
+  mode: WriterMode;
+  spec: StorySpec;
+  beatIndex: number;
+  basePromptChars: number;
+  loadedContextPaths?: readonly string[];
+  operation?: ContextOperation;
+  assetPaths?: string[];
+}): Promise<PromptCompilation> {
+  const snapshot = await assembleContext(options);
+  const operation = options.operation ?? resolveOperation(options.mode, "drafting");
+  const profile = options.config.profiles[operation];
+  const loaded = new Set(
+    (options.loadedContextPaths ?? []).map((item) => path.resolve(options.root, item)),
+  );
+  const rulePaths = (
+    options.assetPaths ??
+    (profile.proseRules
+      ? [
+          options.config.style.system,
+          options.config.style.appendSystem,
+          ...options.config.style.rules,
+        ]
+      : [])
+  ).map((item) => path.resolve(options.root, item));
+  const available = Math.max(
+    0,
+    Math.min(
+      options.config.prompt.maxInjectedChars,
+      options.config.prompt.maxTotalChars - options.basePromptChars,
+    ),
+  );
+  const ruleChunks = await Promise.all(
+    rulePaths.map(async (file) => ({
+      file,
+      content: loaded.has(file) ? "" : await optional(file),
+    })),
+  );
+  const rules = truncate(
+    ruleChunks
+      .filter((item) => item.content)
+      .map((item) => `RULES: ${path.relative(options.root, item.file)}\n${item.content}`)
+      .join("\n\n"),
+    options.config.prompt.maxRuleChars,
+  );
+  const core = [
+    "<writer-harness>",
+    `Operation: ${operation}. Mode: ${options.mode}. Work on fiction as an assistant to the author; preserve author control and follow applicable provider policies.`,
+    "Use explicit story state. Never alter a sealed spec. For drafting, use writer_replace_active_beat only after the active beat is opened; validate and record criterion evidence before commit.",
+    "If a requested detail cannot be provided, state the boundary briefly and offer a safe high-level, non-graphic, or alternative scene treatment without changing canon.",
+    "</writer-harness>",
+  ].join("\n");
+  const context = [
+    profile.contract ? `SEALED BEAT CONTRACT:\n${snapshot.contract}` : "",
+    profile.prose
+      ? `${operation === "draft" ? "PRECEDING BEAT PROSE" : "ACTIVE BEAT PROSE"}:\n${operation === "draft" ? snapshot.precedingProse : snapshot.activeProse}`
+      : "",
+    profile.lore ? formatContext({ ...snapshot, contract: "" }) : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  const proposed = [
+    core,
+    rules.text ? `PROSE RULES:\n${rules.text}` : "",
+    `WRITER CONTEXT:\n${context}`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  const capped = truncate(proposed, available);
+  return {
+    operation,
+    text: capped.text,
+    chars: capped.text.length,
+    estimatedTokens: Math.ceil(capped.text.length / 4),
+    truncated:
+      capped.truncated ||
+      rules.truncated ||
+      options.basePromptChars + proposed.length > options.config.prompt.maxTotalChars,
+    sources: [
+      ...(profile.contract ? [path.relative(options.root, options.spec.path)] : []),
+      ...(profile.lore ? snapshot.lore.map((item) => item.path) : []),
+      ...ruleChunks
+        .filter((item) => item.content)
+        .map((item) => path.relative(options.root, item.file)),
+    ],
+    manifest: [
+      {
+        source: path.relative(options.root, options.spec.path),
+        reason: "sealed beat contract",
+        chars: profile.contract ? snapshot.contract.length : 0,
+        excluded: profile.contract ? undefined : "not required",
+      },
+      {
+        source: path.relative(options.root, options.spec.target),
+        reason: operation === "draft" ? "preceding beat prose" : "active beat prose",
+        chars: profile.prose
+          ? operation === "draft"
+            ? snapshot.precedingProse.length
+            : snapshot.activeProse.length
+          : 0,
+        excluded: profile.prose ? undefined : "not required",
+      },
+      ...snapshot.lore.map((item) => ({
+        source: item.path,
+        reason: "linked lore",
+        chars: profile.lore ? item.content.length : 0,
+        excluded: profile.lore ? undefined : "not required",
+      })),
+    ],
+  };
+}

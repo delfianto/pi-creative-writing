@@ -1,0 +1,270 @@
+import { readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { parse } from "yaml";
+import { NoActiveSpecError, UnsealedSpecError, WriterError } from "./errors.js";
+import {
+  assertActiveBeat,
+  type BeatState,
+  activeBeatIndex,
+  transitionBeat,
+} from "./state-machine.js";
+
+export interface StorySpec {
+  path: string;
+  target: string;
+  sealed: boolean;
+}
+export interface RunLedger {
+  path: string;
+  states: BeatState[];
+  activeBeat: number | null;
+}
+
+function frontmatter(markdown: string): Record<string, unknown> {
+  const match = markdown.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  if (!match) throw new WriterError("Expected YAML frontmatter.");
+  const value = parse(match[1]);
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new WriterError("Frontmatter must be a mapping.");
+  return value as Record<string, unknown>;
+}
+
+export async function loadSpec(
+  specPath: string,
+  root: string,
+  requireSealed: boolean,
+): Promise<StorySpec> {
+  const source = await readFile(specPath, "utf8");
+  const data = frontmatter(source);
+  const sealed = data.status === "sealed" && typeof data.sealed === "string";
+  if (requireSealed && !sealed)
+    throw new UnsealedSpecError(`${path.relative(root, specPath)} is not sealed.`);
+  if (typeof data.target !== "string")
+    throw new WriterError(`${path.relative(root, specPath)} must declare a string target.`);
+  return { path: specPath, target: path.resolve(root, data.target), sealed };
+}
+
+export async function loadBeatTargetWords(specPath: string, beatIndex: number): Promise<number> {
+  const source = await readFile(specPath, "utf8");
+  const number = beatIndex + 1;
+  const match = source.match(new RegExp(`^### Beat ${number}:.*?\\(~(\\d+) words\\)\\s*$`, "mi"));
+  if (!match)
+    throw new WriterError(
+      `Cannot find a "### Beat ${number}: … (~X words)" heading in ${specPath}.`,
+    );
+  return Number(match[1]);
+}
+
+export async function loadLedger(ledgerPath: string): Promise<RunLedger> {
+  const source = await readFile(ledgerPath, "utf8");
+  const states = ledgerStates(source, ledgerPath);
+  return { path: ledgerPath, states, activeBeat: activeBeatIndex(states) };
+}
+
+function ledgerStates(source: string, ledgerPath: string): BeatState[] {
+  frontmatter(source);
+  const states = [
+    ...source.matchAll(/^\s*- Status:\s*(pending|drafting|validating|passed|blocked)\s*$/gim),
+  ].map((match) => match[1] as BeatState);
+  if (!states.length) throw new WriterError(`${ledgerPath} has no beat statuses.`);
+  return states;
+}
+
+/** Persist one legal state transition without touching any other ledger content. */
+export async function transitionLedgerBeat(
+  ledgerPath: string,
+  beatIndex: number,
+  target: BeatState,
+): Promise<RunLedger> {
+  const source = await readFile(ledgerPath, "utf8");
+  const states = ledgerStates(source, ledgerPath);
+  assertActiveBeat(states, beatIndex);
+  transitionBeat(states[beatIndex], target);
+  const matches = [
+    ...source.matchAll(/^(\s*- Status:\s*)(pending|drafting|validating|passed|blocked)(\s*)$/gim),
+  ];
+  const match = matches[beatIndex];
+  if (!match || match.index === undefined)
+    throw new WriterError(`Cannot locate Beat ${beatIndex + 1} status in ${ledgerPath}.`);
+  const stateOffset = match.index + match[1].length;
+  const updated = `${source.slice(0, stateOffset)}${target}${source.slice(stateOffset + match[2].length)}`;
+  await writeFile(ledgerPath, updated, "utf8");
+  const updatedStates = [...states];
+  updatedStates[beatIndex] = target;
+  return { path: ledgerPath, states: updatedStates, activeBeat: activeBeatIndex(updatedStates) };
+}
+
+export async function loadSpecAcceptanceCriteria(
+  specPath: string,
+  beatIndex: number,
+): Promise<string[]> {
+  const source = await readFile(specPath, "utf8");
+  return acceptanceCriteria(locateSpecBeatBlock(source, specPath, beatIndex), specPath, beatIndex);
+}
+
+export async function loadLedgerAcceptanceCriteria(
+  ledgerPath: string,
+  beatIndex: number,
+): Promise<string[]> {
+  const source = await readFile(ledgerPath, "utf8");
+  const states = ledgerStates(source, ledgerPath);
+  assertActiveBeat(states, beatIndex);
+  if (states[beatIndex] !== "validating")
+    throw new WriterError(
+      `Beat ${beatIndex + 1} must be validating before acceptance can be recorded.`,
+    );
+  return acceptanceCriteria(
+    locateBeatBlock(source, ledgerPath, beatIndex).beatBlock,
+    ledgerPath,
+    beatIndex,
+  );
+}
+
+export async function recordCriterionEvidence(
+  ledgerPath: string,
+  beatIndex: number,
+  criterionIndex: number,
+  evidence: string,
+): Promise<void> {
+  if (!evidence.trim()) throw new WriterError("Acceptance evidence cannot be empty.");
+  const source = await readFile(ledgerPath, "utf8");
+  const states = ledgerStates(source, ledgerPath);
+  assertActiveBeat(states, beatIndex);
+  if (states[beatIndex] !== "validating")
+    throw new WriterError(
+      `Beat ${beatIndex + 1} must be validating before acceptance can be recorded.`,
+    );
+  const { afterHeading, beatBlock } = locateBeatBlock(source, ledgerPath, beatIndex);
+  const matches = [...beatBlock.matchAll(/^- \[([ x])\] (.+?)\s*$/gim)];
+  const match = matches[criterionIndex];
+  if (!match || match.index === undefined)
+    throw new WriterError(
+      `Beat ${beatIndex + 1} has no acceptance criterion ${criterionIndex + 1}.`,
+    );
+  if (match[1] === "x")
+    throw new WriterError(
+      `Beat ${beatIndex + 1} acceptance criterion ${criterionIndex + 1} already has evidence.`,
+    );
+  const start = afterHeading + match.index;
+  const replacement = `- [x] ${match[2].trim()}\n  - Evidence: ${evidence.trim()}`;
+  const updated = `${source.slice(0, start)}${replacement}${source.slice(start + match[0].length)}`;
+  await writeFile(ledgerPath, updated, "utf8");
+}
+
+export async function allAcceptanceCriteriaMet(
+  ledgerPath: string,
+  beatIndex: number,
+): Promise<boolean> {
+  const source = await readFile(ledgerPath, "utf8");
+  const states = ledgerStates(source, ledgerPath);
+  assertActiveBeat(states, beatIndex);
+  const criteria = acceptanceCriteria(
+    locateBeatBlock(source, ledgerPath, beatIndex).beatBlock,
+    ledgerPath,
+    beatIndex,
+  );
+  const checked = [
+    ...locateBeatBlock(source, ledgerPath, beatIndex).beatBlock.matchAll(/^\s*- \[x\] .+$/gim),
+  ];
+  return criteria.length > 0 && checked.length === criteria.length;
+}
+
+export interface ValidationRecord {
+  ok: boolean;
+  status: string;
+  word_count: number;
+  target_words: number;
+  warnings: string[];
+  errors: string[];
+}
+
+export async function recordBeatValidation(
+  ledgerPath: string,
+  beatIndex: number,
+  result: ValidationRecord,
+): Promise<void> {
+  const source = await readFile(ledgerPath, "utf8");
+  const states = ledgerStates(source, ledgerPath);
+  assertActiveBeat(states, beatIndex);
+  if (states[beatIndex] !== "validating")
+    throw new WriterError(
+      `Beat ${beatIndex + 1} must be validating before validation can be recorded.`,
+    );
+  const { afterHeading, beatBlock } = locateBeatBlock(source, ledgerPath, beatIndex);
+  const lines = [
+    "### Validation",
+    "",
+    `- Result: ${result.ok ? "pass" : "fail"}`,
+    `- Word Count: ${result.word_count} / ~${result.target_words}`,
+  ];
+  if (result.warnings.length) lines.push(`- Warnings: ${result.warnings.join(" | ")}`);
+  if (result.errors.length) lines.push(`- Errors: ${result.errors.join(" | ")}`);
+  const section = `${lines.join("\n")}\n\n`;
+  const existing = /^### Validation\s*$[\s\S]*?(?=^### |$(?![\s\S]))/im.exec(beatBlock);
+  const updated =
+    existing && existing.index !== undefined
+      ? `${source.slice(0, afterHeading + existing.index)}${section}${source.slice(afterHeading + existing.index + existing[0].length)}`
+      : `${source.slice(0, afterHeading)}\n${section}${source.slice(afterHeading)}`;
+  await writeFile(ledgerPath, updated, "utf8");
+}
+
+export async function hasPassingValidation(
+  ledgerPath: string,
+  beatIndex: number,
+): Promise<boolean> {
+  const source = await readFile(ledgerPath, "utf8");
+  const states = ledgerStates(source, ledgerPath);
+  assertActiveBeat(states, beatIndex);
+  const { beatBlock } = locateBeatBlock(source, ledgerPath, beatIndex);
+  return /^### Validation\s*$[\s\S]*?^- Result: pass\s*$/im.test(beatBlock);
+}
+
+function locateBeatBlock(
+  source: string,
+  ledgerPath: string,
+  beatIndex: number,
+): { number: number; afterHeading: number; boundary: number; beatBlock: string } {
+  const number = beatIndex + 1;
+  const heading = new RegExp(`^## Beat ${number}:.*$`, "mi").exec(source);
+  if (!heading || heading.index === undefined)
+    throw new WriterError(`Cannot find Beat ${number} in ${ledgerPath}.`);
+  const afterHeading = heading.index + heading[0].length;
+  const followingBeat = /^## Beat \d+:/gim;
+  followingBeat.lastIndex = afterHeading;
+  const boundary = followingBeat.exec(source)?.index ?? source.length;
+  return { number, afterHeading, boundary, beatBlock: source.slice(afterHeading, boundary) };
+}
+
+function acceptanceCriteria(block: string, source: string, beatIndex: number): string[] {
+  const heading = /^(?:\*\*Acceptance Criteria:\*\*|### Acceptance)\s*$/im.exec(block);
+  if (!heading || heading.index === undefined)
+    throw new WriterError(`Beat ${beatIndex + 1} has no Acceptance Criteria section in ${source}.`);
+  const followingHeading = /^#{1,4} /gim;
+  followingHeading.lastIndex = heading.index + heading[0].length;
+  const section = block.slice(
+    heading.index + heading[0].length,
+    followingHeading.exec(block)?.index ?? block.length,
+  );
+  const criteria = [...section.matchAll(/^- (?:\[[ x]\] )?(.+?)\s*$/gim)].map((match) =>
+    match[1].trim(),
+  );
+  if (!criteria.length)
+    throw new WriterError(`Beat ${beatIndex + 1} has no acceptance criteria in ${source}.`);
+  return criteria;
+}
+
+function locateSpecBeatBlock(source: string, specPath: string, beatIndex: number): string {
+  const number = beatIndex + 1;
+  const heading = new RegExp(`^### Beat ${number}:.*$`, "im").exec(source);
+  if (!heading || heading.index === undefined)
+    throw new WriterError(`Cannot find Beat ${number} in ${specPath}.`);
+  const next = /^### Beat \d+:/gim;
+  next.lastIndex = heading.index + heading[0].length;
+  return source.slice(heading.index + heading[0].length, next.exec(source)?.index ?? source.length);
+}
+
+export function ledgerPathFor(specPath: string): string {
+  if (!specPath.endsWith("-Spec.md"))
+    throw new NoActiveSpecError(`Expected a story-spec filename ending in -Spec.md: ${specPath}`);
+  return specPath.replace(/-Spec\.md$/, "-Run.md");
+}
