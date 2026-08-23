@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, unlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -16,10 +16,11 @@ test("checks only the selected operation loadout while requiring execution gates
   ]);
   await Promise.all([
     writeFile(path.join(root, ".pi", "active.md"), "active"),
+    writeFile(path.join(root, ".pi", "chapter.md"), "chapter template"),
     writeFile(path.join(root, ".pi", "validator.py"), "validator"),
     writeFile(
       path.join(root, ".pi", "writer.yaml"),
-      "presets:\n  active:\n    assets:\n      prose: .pi/active.md\n  unused:\n    assets:\n      prose: .pi/missing.md\nspec:\n  validator: .pi/validator.py\n",
+      "manuscript:\n  template: .pi/chapter.md\npresets:\n  active:\n    assets:\n      prose: .pi/active.md\n  unused:\n    assets:\n      prose: .pi/missing.md\nspec:\n  validator: .pi/validator.py\n",
     ),
     writeFile(
       path.join(root, "Specs", "1-v1-Spec.md"),
@@ -35,6 +36,12 @@ test("checks only the selected operation loadout while requiring execution gates
     ),
   ]);
   assert.deepEqual(await inspectExecutionReadiness(root), { ready: true, issues: [] });
+
+  await unlink(path.join(root, ".pi", "chapter.md"));
+  const missingTemplate = await inspectExecutionReadiness(root);
+  assert.equal(missingTemplate.ready, false);
+  assert.match(missingTemplate.issues.join("\n"), /Manuscript template does not exist/);
+  await writeFile(path.join(root, ".pi", "chapter.md"), "chapter template");
 
   await writeFile(
     path.join(root, ".writer", "session.json"),

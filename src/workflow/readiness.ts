@@ -32,6 +32,11 @@ export async function inspectExecutionReadiness(root: string): Promise<Execution
       config.spec.requireSealed,
     );
     const ledger = await loadLedger(ledgerPathFor(spec.path));
+    if (
+      config.manuscript.template &&
+      !(await fileExists(path.resolve(root, config.manuscript.template)))
+    )
+      issues.push(`Manuscript template does not exist: ${config.manuscript.template}.`);
     if (!config.spec.validator) issues.push("spec.validator is not configured.");
     else if (!(await fileExists(path.resolve(root, config.spec.validator))))
       issues.push(`Validator does not exist: ${config.spec.validator}.`);

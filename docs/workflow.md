@@ -180,9 +180,11 @@ During `drafting`, or while repairing a `validating` or `blocked` beat, the mode
 
 The tool constructs `> [!tip] Beat N — Location, HH:MM`, creates the project-contained target and
 its parent directories when this is the first draft, then creates or replaces that callout's span
-and verifies the persisted callout and prose. The model should not probe or pre-create a missing
-target with generic filesystem tools. The guarded tool cannot write a later beat, accept empty
-prose, or accept a beat separator inside the prose argument.
+and verifies the persisted callout and prose. If `manuscript.template` is configured, a missing
+target is initialized from that Markdown file before the first callout is appended. The template is
+never applied to an existing target. The model should not probe or pre-create a missing target with
+generic filesystem tools. The guarded tool cannot write a later beat, accept empty prose, or accept
+a beat separator inside the prose argument.
 
 Calling the tool again replaces the same span, which supports iteration without widening the write
 boundary. A repair during `validating` or `blocked` clears the old validation record and acceptance
@@ -280,7 +282,10 @@ location of every model-invocable discovered skill in `<available_skills>`; the 
 loaded only when invoked. A project `.agents` symlink to a shared skill repository therefore exposes
 that repository's complete catalog. Use `pi --no-skills --skill PATH ...` when a writing session
 should advertise only explicitly selected skills. `--no-context-files`/`-nc` controls
-`AGENTS.md`/`CLAUDE.md` separately and does not disable skills.
+`AGENTS.md`/`CLAUDE.md` separately and does not disable skills. Pi also walks ancestor directories,
+so a vault-level and project-level `AGENTS.md` are both normally placed in the system prompt. See
+[Pi context files and selective skills](pi-context.md) for precedence, risks, and a lean launch
+recipe.
 
 The widget above Pi's editor shows the selected spec, mode, and preset. `Writer ✓` means the active
 execution—not every inactive preset—is ready. It refreshes on session start and workflow changes.

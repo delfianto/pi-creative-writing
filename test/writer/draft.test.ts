@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -79,6 +79,67 @@ test("creates missing in-project parent directories for a new manuscript", async
     time: "06:00",
   });
   assert.match(await readFile(target, "utf8"), /The first line exists now\./);
+});
+
+test("initializes a missing manuscript from a project template exactly once", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
+  const template = path.join(root, ".pi", "templates", "chapter.md");
+  const target = path.join(root, "Scenes", "Chapter-01.md");
+  await mkdir(path.dirname(template), { recursive: true });
+  await writeFile(
+    template,
+    "---\ntitle: null\ncharacters: []\nstatus: draft\n---\n\n# {{ title }}\n",
+  );
+  await replaceActiveBeat(
+    root,
+    target,
+    0,
+    "The first line exists now.",
+    { location: "Station", time: "06:00" },
+    ".pi/templates/chapter.md",
+  );
+  await writeFile(template, "THIS MUST NOT REPLACE AN EXISTING MANUSCRIPT\n");
+  await replaceActiveBeat(
+    root,
+    target,
+    0,
+    "The revised first line.",
+    { location: "Station", time: "06:00" },
+    ".pi/templates/chapter.md",
+  );
+  assert.equal(
+    await readFile(target, "utf8"),
+    "---\ntitle: null\ncharacters: []\nstatus: draft\n---\n\n# {{ title }}\n\n> [!tip] Beat 1 — Station, 06:00\n\nThe revised first line.",
+  );
+});
+
+test("rejects a missing or escaping manuscript template", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
+  const target = path.join(root, "Scenes", "Chapter-01.md");
+  await assert.rejects(
+    () =>
+      replaceActiveBeat(
+        root,
+        target,
+        0,
+        "Prose.",
+        { location: "Station", time: "06:00" },
+        ".pi/templates/missing.md",
+      ),
+    /Configured manuscript template does not exist/,
+  );
+  await assert.rejects(
+    () =>
+      replaceActiveBeat(
+        root,
+        target,
+        0,
+        "Prose.",
+        { location: "Station", time: "06:00" },
+        "../outside.md",
+      ),
+    /template must stay within the project directory/,
+  );
 });
 
 test("refuses to create a manuscript outside the project", async () => {

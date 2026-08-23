@@ -36,6 +36,7 @@ export async function replaceActiveBeat(
   beatIndex: number,
   prose: string,
   callout: BeatCallout,
+  template?: string | null,
 ): Promise<void> {
   if (!prose.trim()) throw new WriterError("Active beat prose cannot be empty.");
   if (containsBeatMarker(prose))
@@ -54,6 +55,23 @@ export async function replaceActiveBeat(
     manuscript = await readFile(targetPath, "utf8");
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    if (template) {
+      const templatePath = path.resolve(projectRoot, template);
+      const templateRelative = path.relative(projectRoot, templatePath);
+      if (
+        templateRelative === ".." ||
+        templateRelative.startsWith(`..${path.sep}`) ||
+        path.isAbsolute(templateRelative)
+      )
+        throw new WriterError("The manuscript template must stay within the project directory.");
+      try {
+        manuscript = await readFile(templatePath, "utf8");
+      } catch (templateError) {
+        if ((templateError as NodeJS.ErrnoException).code === "ENOENT")
+          throw new WriterError(`Configured manuscript template does not exist: ${template}.`);
+        throw templateError;
+      }
+    }
   }
   const spans = findBeatSpans(manuscript);
   const current = spans.get(number);

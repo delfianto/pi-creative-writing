@@ -133,6 +133,49 @@ test("prompt hook ignores inactive workspaces but blocks turns for a broken acti
   assert.deepEqual(active.widgets.at(-1)?.lines, ["Writer · blocked by project error"]);
 });
 
+test("prompt hook removes ancestor context even when no spec is active", async () => {
+  const vault = await mkdtemp(path.join(os.tmpdir(), "writer-extension-vault-"));
+  const root = path.join(vault, "NovelProject");
+  await mkdir(root);
+  const registered = harness();
+  const hook = registered.hooks.get("before_agent_start");
+  assert.ok(hook);
+  const observed = context(root);
+  const projectAgents = path.join(root, "AGENTS.md");
+  const result = (await hook(
+    {
+      systemPrompt: `PI_BASE
+
+<project_context>
+
+Project-specific instructions and guidelines:
+
+<project_instructions path="${path.join(vault, "AGENTS.md")}">
+VAULT_AGENT_MARKER
+</project_instructions>
+
+<project_instructions path="${projectAgents}">
+PROJECT_AGENT_MARKER
+</project_instructions>
+
+</project_context>
+`,
+      systemPromptOptions: {
+        cwd: root,
+        selectedTools: [],
+        skills: [],
+        contextFiles: [
+          { path: path.join(vault, "AGENTS.md"), content: "VAULT_AGENT_MARKER" },
+          { path: projectAgents, content: "PROJECT_AGENT_MARKER" },
+        ],
+      },
+    },
+    observed.ctx as unknown as ExtensionContext,
+  )) as { systemPrompt: string };
+  assert.doesNotMatch(result.systemPrompt, /VAULT_AGENT_MARKER/);
+  assert.match(result.systemPrompt, /PROJECT_AGENT_MARKER/);
+});
+
 test("prompt hook replaces Pi's base prompt with the preset system asset", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "writer-extension-preset-"));
   await Promise.all([

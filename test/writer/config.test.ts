@@ -10,12 +10,25 @@ test("uses defaults when writer.yaml is absent", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
   const config = await loadConfig(root);
   assert.equal(config.mode, "draft");
+  assert.deepEqual(config.pi, { context: "project" });
   assert.deepEqual(config.paths, { lore: "Lore", scenes: "Scenes", specs: "Specs" });
+  assert.deepEqual(config.manuscript, { template: null });
   assert.deepEqual(config.continuity, {
     timeline: "Timeline.md",
     maxContextChars: 10_000,
     requireOnCommit: false,
   });
+});
+
+test("loads and validates the Pi context inheritance policy", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
+  await mkdir(path.join(root, ".pi"));
+  const configPath = path.join(root, ".pi", "writer.yaml");
+  await writeFile(configPath, "pi:\n  context: inherited\n");
+  assert.deepEqual((await loadConfig(root)).pi, { context: "inherited" });
+
+  await writeFile(configPath, "pi:\n  context: repository\n");
+  await assert.rejects(() => loadConfig(root), /pi\.context must be one of: project, inherited/);
 });
 
 test("reports a missing configured project directory", async () => {
@@ -41,6 +54,8 @@ test("resolves paths from Pi's project directory and skips empty preset asset sl
   lore: Vault/./Lore
   scenes: Vault/Scenes
   specs: Vault/Specs
+manuscript:
+  template: .pi/templates/chapter.md
 style:
   system: .pi/styles/system.md
   append_system: .pi/styles/append.md
@@ -67,6 +82,7 @@ presets:
     scenes: "Vault/Scenes",
     specs: "Vault/Specs",
   });
+  assert.deepEqual(config.manuscript, { template: ".pi/templates/chapter.md" });
   assert.deepEqual(config.style, {
     system: ".pi/styles/system.md",
     appendSystem: ".pi/styles/append.md",
@@ -121,6 +137,12 @@ test("rejects configured paths that are absolute or escape the project", async (
   await assert.rejects(
     () => loadConfig(root),
     /continuity\.timeline must stay within the project directory/,
+  );
+
+  await writeFile(configPath, "manuscript:\n  template: ../chapter.md\n");
+  await assert.rejects(
+    () => loadConfig(root),
+    /manuscript\.template must stay within the project directory/,
   );
 });
 

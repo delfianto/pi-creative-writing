@@ -5,6 +5,7 @@ import { WriterConfigError } from "../shared/errors.js";
 
 export type WriterMode = "brainstorm" | "spec" | "draft" | "rewrite" | "critique" | "lore";
 export type ContextOperation = "spec" | "draft" | "validate" | "accept" | "commit" | "review";
+export type PiContextScope = "project" | "inherited";
 export interface PromptProfile {
   contract: boolean;
   prose: boolean;
@@ -33,7 +34,9 @@ export interface ResolvedPromptAssets {
 
 export interface WriterConfig {
   mode: WriterMode;
+  pi: { context: PiContextScope };
   paths: { lore: string; scenes: string; specs: string };
+  manuscript: { template: string | null };
   style: { system: string; appendSystem: string; rules: string[] };
   context: { recentScenes: number; maxLoreChars: number };
   continuity: { timeline: string; maxContextChars: number; requireOnCommit: boolean };
@@ -56,7 +59,9 @@ const defaultProfiles: Record<ContextOperation, PromptProfile> = {
 
 export const defaultConfig: WriterConfig = {
   mode: "draft",
+  pi: { context: "project" },
   paths: { lore: "Lore", scenes: "Scenes", specs: "Specs" },
+  manuscript: { template: null },
   style: { system: ".pi/SYSTEM.md", appendSystem: ".pi/APPEND_SYSTEM.md", rules: [] },
   context: { recentScenes: 2, maxLoreChars: 24_000 },
   continuity: { timeline: "Timeline.md", maxContextChars: 10_000, requireOnCommit: false },
@@ -196,7 +201,9 @@ export async function loadConfig(root: string): Promise<WriterConfig> {
   ]);
   if (!base && !override) return defaultConfig;
   const source = mergeConfig(base ?? {}, override ?? {});
+  const pi = object(source.pi ?? {}, "pi");
   const paths = object(source.paths ?? defaultConfig.paths, "paths");
+  const manuscript = object(source.manuscript ?? {}, "manuscript");
   const style = object(source.style ?? {}, "style");
   const context = object(source.context ?? {}, "context");
   const continuity = object(source.continuity ?? {}, "continuity");
@@ -207,15 +214,28 @@ export async function loadConfig(root: string): Promise<WriterConfig> {
   const mode = source.mode ?? defaultConfig.mode;
   if (typeof mode !== "string" || !modes.has(mode as WriterMode))
     throw new WriterConfigError(`mode must be one of: ${[...modes].join(", ")}.`);
+  const piContext = pi.context ?? defaultConfig.pi.context;
+  if (piContext !== "project" && piContext !== "inherited")
+    throw new WriterConfigError("pi.context must be one of: project, inherited.");
   const validator = spec.validator ?? null;
   if (validator !== null && typeof validator !== "string")
     throw new WriterConfigError("spec.validator must be a path string or null.");
+  const template = manuscript.template ?? null;
+  if (template !== null && typeof template !== "string")
+    throw new WriterConfigError("manuscript.template must be a path string or null.");
   return {
     mode: mode as WriterMode,
+    pi: { context: piContext },
     paths: {
       lore: projectPath(root, paths.lore ?? defaultConfig.paths.lore, "paths.lore"),
       scenes: projectPath(root, paths.scenes ?? defaultConfig.paths.scenes, "paths.scenes"),
       specs: projectPath(root, paths.specs ?? defaultConfig.paths.specs, "paths.specs"),
+    },
+    manuscript: {
+      template:
+        typeof template === "string" && template.trim()
+          ? projectPath(root, template, "manuscript.template")
+          : null,
     },
     style: {
       system: projectPath(root, style.system ?? defaultConfig.style.system, "style.system"),

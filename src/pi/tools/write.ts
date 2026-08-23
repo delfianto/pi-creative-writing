@@ -80,7 +80,7 @@ export function registerWriterWriteTools(pi: ExtensionAPI): void {
       name: "writer_replace_active_beat",
       label: "Replace active beat",
       description:
-        "Write or repair prose only in the legal active story-spec beat while it is drafting, validating, or blocked. If the target manuscript or an in-project parent directory does not exist yet, the tool creates it. Repair writes clear stale validation and acceptance evidence. The tool creates and verifies its canonical Obsidian callout; it cannot edit another beat or a sealed spec.",
+        "Write or repair prose only in the legal active story-spec beat while it is drafting, validating, or blocked. If the target manuscript does not exist, the tool initializes it from the configured project template when present, then creates missing in-project parent directories. Repair writes clear stale validation and acceptance evidence. The tool creates and verifies its canonical Obsidian callout; it cannot edit another beat or a sealed spec.",
       parameters: Type.Object({
         location: Type.String({
           description:
@@ -112,6 +112,7 @@ export function registerWriterWriteTools(pi: ExtensionAPI): void {
               location: params.location,
               time: params.time,
             },
+            transaction.config.manuscript.template,
           );
           return {
             content: [

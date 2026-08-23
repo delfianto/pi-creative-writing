@@ -12,7 +12,9 @@ Pi owns `AGENTS.md` discovery, loaded skills, provider policy, and conversation 
 active writer operation, a selected `system` asset may replace Pi's base system prompt for that
 turn. The extension reconstructs Pi-managed project context and skills after the replacement, then
 injects one bounded `<writer-harness>` message during Pi's `before_agent_start` event. Dynamic story
-state is never appended to the system prompt.
+state is never appended to the system prompt. Pi may load instruction files from both an enclosing
+vault and the nested writing project; see [Pi context files and selective skills](pi-context.md) for
+the exact discovery order and lean-session flags.
 
 ## Runtime module boundaries
 
@@ -228,7 +230,9 @@ directory.
 A selected spec path and its `target` frontmatter must remain within the project; the target itself
 must be project-relative. The target may
 be absent when a new manuscript begins; `writer_replace_active_beat` creates its missing in-project
-parent directories and file. Generic Pi `write` and `edit` calls are blocked for every sealed spec
+parent directories and file, first copying the configured `manuscript.template` verbatim when one is
+set. Templates must remain inside the project and never replace an existing target. Generic Pi
+`write` and `edit` calls are blocked for every sealed spec
 and for the active spec, adjacent run ledger, and target manuscript. Unsealed next-revision artifacts
 remain writable by `story-spec`; activation requires a sealed immediate next version, the same
 chapter and manuscript target, and a readable matching ledger. Shell access is not a filesystem

@@ -81,6 +81,9 @@ export async function inspectProject(root: string): Promise<ProjectStatus> {
   await Promise.all([
     checkPath(checks, root, "style.system", config.style.system, "file"),
     checkPath(checks, root, "style.append_system", config.style.appendSystem, "file"),
+    ...(config.manuscript.template
+      ? [checkPath(checks, root, "manuscript.template", config.manuscript.template, "file")]
+      : []),
     ...config.style.rules.map((pathname, index) =>
       checkPath(checks, root, `style.rules[${index}]`, pathname, "file"),
     ),

@@ -16,10 +16,16 @@ and audit its filesystem dependencies.
 ```yaml
 mode: draft
 
+pi:
+  context: project
+
 paths:
   lore: Lore
   scenes: Scenes
   specs: Specs
+
+manuscript:
+  template: .pi/templates/chapter.md
 
 style:
   system: .pi/SYSTEM.md
@@ -68,6 +74,22 @@ spec:
 All numeric limits are non-negative integer character counts. Unknown modes, malformed mappings,
 invalid path types, and unknown preset asset slots are configuration errors.
 
+## `pi.context`
+
+`pi.context` controls which context files the extension delivers to the model. Its default is
+`project`.
+
+| Value | Behavior |
+|---|---|
+| `project` | Keep only `AGENTS.md`, `CLAUDE.md`, and other Pi context files located inside the directory where Pi was launched. Ancestor files outside that project are removed before the model request. |
+| `inherited` | Preserve Pi's native context-file behavior, including its walk from the current directory to the filesystem root. |
+
+Pi still discovers and reads ancestor files before extensions load. In `project` mode, the writer
+extension removes their structured context sections from the provider system prompt, so they
+consume no model context. System-replacement presets are composed from the already-filtered prompt
+inputs. The boundary is enforced on every turn, including turns with no active spec and turns whose
+active spec has no remaining beat.
+
 ## `mode`
 
 The mode is the default behavior selected at startup. `/writer mode <name>` changes it for the
@@ -107,6 +129,18 @@ paths:
 
 resolves to `~/Obsidian/FooVault/BarProject/Lore`. It never resolves to
 `~/Obsidian/FooVault/Lore` merely because that directory is an Obsidian vault root.
+
+## `manuscript`
+
+| Key | Default | Meaning |
+|---|---|---|
+| `manuscript.template` | `null` | Optional Markdown scaffold copied before the first beat when the spec target does not exist. |
+
+The template path is relative to the Pi project directory and must remain inside it. A shared
+`.pi/` symlink therefore supports `.pi/templates/chapter.md` without making the path vault-relative.
+The file is copied verbatim: the extension does not evaluate Obsidian Templates, Templater syntax,
+or placeholders, and it does not infer missing canon metadata. It is never applied to an existing
+target, including during beat repair.
 
 ## `style`
 

@@ -1,8 +1,9 @@
 import path from "node:path";
 import { type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { resolveOperation } from "../prompt/operation.js";
+import { applyPiContextPolicy } from "../prompt/pi-context.js";
 import { assertWriterBriefAvailable, buildWriterTurnPrompt } from "../prompt/turn.js";
-import { loadConfig } from "../project/config.js";
+import { defaultConfig, loadConfig } from "../project/config.js";
 import { loadSessionState } from "../project/session.js";
 import { loadWorkspace } from "../project/workspace.js";
 import { TimelineBootstrapController } from "../timeline/bootstrap/controller.js";
@@ -44,17 +45,36 @@ export function registerWriterHooks(
   });
 
   pi.on("before_agent_start", async (event, ctx) => {
+    const safePiContext = applyPiContextPolicy(
+      ctx.cwd,
+      defaultConfig.pi.context,
+      event.systemPrompt,
+      event.systemPromptOptions,
+    );
     let state;
+    let config;
     try {
-      state = await loadSessionState(ctx.cwd);
+      [state, config] = await Promise.all([loadSessionState(ctx.cwd), loadConfig(ctx.cwd)]);
     } catch (error) {
       const message = (error as Error).message;
       ctx.ui.setWidget("writer-status", ["Writer · state error"], { placement: "aboveEditor" });
-      return { message: writerContextMessage(writerFailurePrompt(message)) };
+      return {
+        systemPrompt: safePiContext.systemPrompt,
+        message: writerContextMessage(writerFailurePrompt(message)),
+      };
     }
-    if (!state.activeSpec) return;
+    const piContext = applyPiContextPolicy(
+      ctx.cwd,
+      config.pi.context,
+      event.systemPrompt,
+      event.systemPromptOptions,
+    );
+    if (!state.activeSpec) {
+      return piContext.systemPrompt === event.systemPrompt
+        ? undefined
+        : { systemPrompt: piContext.systemPrompt };
+    }
     try {
-      const config = await loadConfig(ctx.cwd);
       await loadWorkspace(ctx.cwd, config);
       const spec = await loadSpec(
         path.resolve(ctx.cwd, state.activeSpec),
@@ -62,7 +82,11 @@ export function registerWriterHooks(
         config.spec.requireSealed,
       );
       const ledger = await loadLedger(ledgerPathFor(spec.path));
-      if (ledger.activeBeat === null) return;
+      if (ledger.activeBeat === null) {
+        return piContext.systemPrompt === event.systemPrompt
+          ? undefined
+          : { systemPrompt: piContext.systemPrompt };
+      }
       const operation = resolveOperation(
         state.mode ?? config.mode,
         ledger.states[ledger.activeBeat],
@@ -75,8 +99,8 @@ export function registerWriterHooks(
         spec,
         beatIndex: ledger.activeBeat,
         operation,
-        baseSystemPrompt: event.systemPrompt,
-        systemPromptOptions: event.systemPromptOptions,
+        baseSystemPrompt: piContext.systemPrompt,
+        systemPromptOptions: piContext.options,
       });
       assertWriterBriefAvailable(turn);
       return {
@@ -88,7 +112,10 @@ export function registerWriterHooks(
       ctx.ui.setWidget("writer-status", ["Writer · blocked by project error"], {
         placement: "aboveEditor",
       });
-      return { message: writerContextMessage(writerFailurePrompt(message)) };
+      return {
+        systemPrompt: piContext.systemPrompt,
+        message: writerContextMessage(writerFailurePrompt(message)),
+      };
     }
   });
 

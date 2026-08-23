@@ -53,9 +53,17 @@ cp /path/to/pi-creative-writing/examples/writer.yaml \
 Edit the project-local `.pi/writer.yaml`. Beat validation requires an external validator:
 
 ```yaml
+manuscript:
+  template: .pi/templates/chapter.md
+
 spec:
   validator: /path/to/silly-agents/skills/story-spec/scripts/validate_beat.py
 ```
+
+The default `pi.context: project` policy removes ancestor `AGENTS.md` and `CLAUDE.md` files outside
+the directory where Pi was launched before each model request. Pi may discover those files locally,
+but they do not consume provider context. Set `pi.context: inherited` only when Pi's native
+cwd-to-filesystem-root inheritance is intentional. See [Pi context and skills](docs/pi-context.md).
 
 The extension and the current `story-spec` validator use the same canonical Obsidian callout
 separator: `> [!tip] Beat N — Location, HH:MM`. The configured script may be absolute or relative
@@ -126,6 +134,10 @@ the package, run `/reload` inside Pi.
 `/writer init` creates the configured `Lore`, `Scenes`, and `Specs` directories. It
 does not create a story spec or overwrite existing files.
 
+For new targets, optional `manuscript.template` configuration copies a project-relative Markdown
+scaffold verbatim before the guarded writer appends the first canonical beat. Existing manuscripts
+are never replaced by the template.
+
 Existing manuscripts can be bootstrapped into a compact, derived continuity index with
 `/writer timeline init`. The command scans Markdown below `paths.scenes`, shows a chapter/word/token
 preflight, asks for confirmation, then analyzes each chapter in a fresh isolated model context. Long
@@ -177,7 +189,8 @@ The [documentation](docs/README.md) now covers:
 - [what the extension does and deliberately does not do](docs/features.md);
 - [the complete configuration schema and project overrides](docs/configuration.md);
 - [installation, commands, tools, transactions, and recovery](docs/workflow.md);
-- [state, context, prompts, markers, and filesystem authority](docs/architecture.md); and
+- [state, context, prompts, markers, and filesystem authority](docs/architecture.md);
+- [Pi ancestor instructions and selective writing-skill loading](docs/pi-context.md); and
 - [the boundaries with `story-spec`, prose contracts, and `spicy-writer`](docs/integrations.md).
 
 ## Development

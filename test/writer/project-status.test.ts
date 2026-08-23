@@ -19,6 +19,7 @@ test("reports readiness for configured project directories and assets", async ()
     mkdir(path.join(root, "Specs")),
     writeProjectFile(root, ".pi/styles/system.md"),
     writeProjectFile(root, ".pi/styles/append.md"),
+    writeProjectFile(root, ".pi/templates/chapter.md"),
     writeProjectFile(root, ".pi/presets/creative/prose.md"),
     writeProjectFile(root, ".pi/validator.py"),
   ]);
@@ -28,6 +29,8 @@ test("reports readiness for configured project directories and assets", async ()
     `style:
   system: .pi/styles/system.md
   append_system: .pi/styles/append.md
+manuscript:
+  template: .pi/templates/chapter.md
 presets:
   creative:
     assets:
@@ -42,6 +45,15 @@ spec:
   assert.equal(
     status.checks.some((check) => check.state === "fail"),
     false,
+  );
+  assert.deepEqual(
+    status.checks.find((check) => check.name === "manuscript.template"),
+    {
+      name: "manuscript.template",
+      state: "pass",
+      path: ".pi/templates/chapter.md",
+      message: "file is available",
+    },
   );
   assert.deepEqual(
     status.checks.find((check) => check.name === "presets.creative.assets.prose"),
@@ -67,6 +79,8 @@ test("reports each missing configured file without stopping the audit", async ()
     `style:
   system: .pi/missing-system.md
   append_system: .pi/missing-append.md
+manuscript:
+  template: .pi/missing-template.md
 presets:
   creative:
     assets:
@@ -83,6 +97,12 @@ spec:
       .filter((check) => check.state === "fail")
       .map((check) => check.name)
       .sort(),
-    ["presets.creative.assets.prose", "spec.validator", "style.append_system", "style.system"],
+    [
+      "manuscript.template",
+      "presets.creative.assets.prose",
+      "spec.validator",
+      "style.append_system",
+      "style.system",
+    ],
   );
 });

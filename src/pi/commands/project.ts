@@ -3,6 +3,7 @@ import path from "node:path";
 import { stringify } from "yaml";
 import { assembleContext } from "../../prompt/context.js";
 import { resolveOperation } from "../../prompt/operation.js";
+import { applyPiContextPolicy } from "../../prompt/pi-context.js";
 import { buildWriterSystemPrompt, buildWriterTurnPrompt } from "../../prompt/turn.js";
 import { inspectProject } from "../../project/audit.js";
 import { loadConfig, resolvePromptAssets } from "../../project/config.js";
@@ -117,6 +118,12 @@ export const projectCommands = [
       const transaction = await loadActiveTransaction(ctx.cwd);
       const mode = transaction.state.mode ?? transaction.config.mode;
       const operation = resolveOperation(mode, transaction.ledger.states[transaction.beatIndex]);
+      const piContext = applyPiContextPolicy(
+        ctx.cwd,
+        transaction.config.pi.context,
+        ctx.getSystemPrompt(),
+        ctx.getSystemPromptOptions(),
+      );
       const turn = await buildWriterTurnPrompt({
         root: ctx.cwd,
         config: transaction.config,
@@ -125,8 +132,8 @@ export const projectCommands = [
         spec: transaction.spec,
         beatIndex: transaction.beatIndex,
         operation,
-        baseSystemPrompt: ctx.getSystemPrompt(),
-        systemPromptOptions: ctx.getSystemPromptOptions(),
+        baseSystemPrompt: piContext.systemPrompt,
+        systemPromptOptions: piContext.options,
       });
       const result = turn.compilation;
       ctx.ui.notify(
@@ -159,6 +166,13 @@ export const projectCommands = [
         ? resolveOperation(mode, transaction.ledger.states[transaction.beatIndex])
         : resolveOperation(mode, "drafting");
       const assets = resolvePromptAssets(config, state.activePreset, operation);
+      const rawSystemPromptOptions = ctx.getSystemPromptOptions();
+      const piContext = applyPiContextPolicy(
+        ctx.cwd,
+        config.pi.context,
+        ctx.getSystemPrompt(),
+        rawSystemPromptOptions,
+      );
       const turn = transaction
         ? await buildWriterTurnPrompt({
             root: ctx.cwd,
@@ -168,8 +182,8 @@ export const projectCommands = [
             spec: transaction.spec,
             beatIndex: transaction.beatIndex,
             operation,
-            baseSystemPrompt: ctx.getSystemPrompt(),
-            systemPromptOptions: ctx.getSystemPromptOptions(),
+            baseSystemPrompt: piContext.systemPrompt,
+            systemPromptOptions: piContext.options,
           })
         : undefined;
       const systemPrompt =
@@ -177,8 +191,8 @@ export const projectCommands = [
         (await buildWriterSystemPrompt({
           root: ctx.cwd,
           assets,
-          baseSystemPrompt: ctx.getSystemPrompt(),
-          systemPromptOptions: ctx.getSystemPromptOptions(),
+          baseSystemPrompt: piContext.systemPrompt,
+          systemPromptOptions: piContext.options,
         }));
       const contextMessage = turn?.compilation.text ?? "";
       const writerAvailable =
@@ -232,13 +246,20 @@ export const projectCommands = [
               estimatedSystemTokens: Math.ceil(systemPrompt.length / 4),
             },
             piContext: {
-              contextFiles:
-                ctx.getSystemPromptOptions().contextFiles?.map((file) => ({
+              scope: config.pi.context,
+              discoveredContextFiles:
+                rawSystemPromptOptions.contextFiles?.map((file) => ({
                   path: file.path,
                   chars: file.content.length,
                 })) ?? [],
+              deliveredContextFiles:
+                piContext.options.contextFiles?.map((file) => ({
+                  path: file.path,
+                  chars: file.content.length,
+                })) ?? [],
+              excludedContextFiles: piContext.excludedContextPaths,
               skills:
-                ctx.getSystemPromptOptions().skills?.map((skill) => ({
+                rawSystemPromptOptions.skills?.map((skill) => ({
                   name: skill.name,
                   location: skill.filePath,
                 })) ?? [],

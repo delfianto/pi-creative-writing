@@ -20,6 +20,8 @@ an external validator, and refuses to commit work that has not passed validation
 - [Architecture](architecture.md) describes file authority, state transitions, context assembly,
   prompt composition, isolated timeline bootstrap contexts, continuity retrieval, and guarded
   filesystem writes.
+- [Pi context and selective skills](pi-context.md) explains ancestor `AGENTS.md` loading, why broad
+  coding-oriented context can hurt fiction sessions, and how to launch with only relevant skills.
 - [Skill integration](integrations.md) defines the boundary between this extension, the external
   `story-spec` orchestrator, prose contracts, and the `spicy-writer` reviewer.
 

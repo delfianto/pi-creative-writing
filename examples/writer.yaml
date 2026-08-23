@@ -1,9 +1,16 @@
 # pi-creative-writing defaults. All paths, except spec.validator, are relative to Pi's project directory.
 mode: draft
+pi:
+  # Keep only context files inside the directory where Pi was launched. Use inherited to retain
+  # Pi's default cwd-to-filesystem-root AGENTS.md/CLAUDE.md inheritance.
+  context: project
 paths:
   lore: Lore
   scenes: Scenes
   specs: Specs
+manuscript:
+  # Optional scaffold copied verbatim only when the active target does not exist yet.
+  template: null
 style:
   system: .pi/SYSTEM.md
   append_system: .pi/APPEND_SYSTEM.md
