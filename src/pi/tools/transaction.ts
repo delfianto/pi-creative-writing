@@ -2,6 +2,11 @@ import { StringEnum, Type } from "@earendil-works/pi-ai";
 import { defineTool, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { activateNextRevision } from "../../project/revision.js";
 import {
+  loadSessionState,
+  saveSessionState,
+  type WriterExecutionScope,
+} from "../../project/session.js";
+import {
   acceptActiveBeat,
   commitActiveBeat,
   openActiveBeat,
@@ -10,6 +15,23 @@ import {
 import { renderJson } from "../../workflow/transaction.js";
 import { refreshWriterStatus } from "../ui.js";
 import { toolError } from "./result.js";
+
+export function executionCommitDisposition(
+  scope: WriterExecutionScope | undefined,
+  result: { beat: number; complete: boolean; nextBeat: number | null },
+): { text: string; terminate: boolean } {
+  const continuing = scope === "all";
+  return {
+    text: result.complete
+      ? continuing
+        ? `Beat ${result.beat} committed. All beat transactions passed; continue the story-spec completion pipeline before reporting completion.`
+        : `Beat ${result.beat} committed. The selected spec has no remaining beats; stop at the requested execute-next boundary.`
+      : continuing
+        ? `Beat ${result.beat} committed. Continue full execution with Beat ${result.nextBeat}: open it, refresh writer_get_context, and execute its separate transaction.`
+        : `Beat ${result.beat} committed. Beat ${result.nextBeat} is pending; stop at the requested execute-next boundary.`,
+    terminate: !continuing,
+  };
+}
 
 export function registerWriterTransactionTool(pi: ExtensionAPI): void {
   pi.registerTool(
@@ -66,19 +88,17 @@ export function registerWriterTransactionTool(pi: ExtensionAPI): void {
               details: result,
             };
           }
+          const session = await loadSessionState(ctx.cwd);
+          const continueExecution = session.executionScope === "all";
           const result = await commitActiveBeat(ctx.cwd);
+          if (!continueExecution || result.complete)
+            await saveSessionState(ctx.cwd, { ...session, executionScope: undefined });
           await refreshWriterStatus(ctx);
+          const disposition = executionCommitDisposition(session.executionScope, result);
           return {
-            content: [
-              {
-                type: "text",
-                text: result.complete
-                  ? `Beat ${result.beat} committed. The selected spec is complete.`
-                  : `Beat ${result.beat} committed. Beat ${result.nextBeat} is now pending; stop this turn.`,
-              },
-            ],
+            content: [{ type: "text", text: disposition.text }],
             details: result,
-            terminate: true,
+            terminate: disposition.terminate,
           };
         } catch (error) {
           return toolError(error);

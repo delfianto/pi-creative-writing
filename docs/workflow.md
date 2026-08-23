@@ -142,7 +142,7 @@ Selection verifies the spec, its seal when required, and the adjacent run ledger
 state. `/writer spec clear` unselects it without modifying either file. Mode, spec, and preset
 selection are stored in project-local `.writer/session.json`.
 
-## Execute one beat
+## Execute the selected spec
 
 Once the footer shows `Writer ✓`, the normal transaction is:
 
@@ -155,10 +155,19 @@ operation-specific prompt assets are ready. `/writer config` remains the broader
 configured path, including inactive presets.
 
 `/writer execute` performs the preflight, opens a pending beat, and sends a model turn that requires
-the `story-spec` skill and writer-owned tools. The model drafts or repairs the active beat, validates
-it, records evidence for every criterion, records continuity when configured, and commits. It stops
-after one beat so the next invocation receives a fresh operation-specific prompt and bounded
-context.
+the `story-spec` skill's full `execute` workflow. The model drafts or repairs each active beat,
+validates it, records evidence for every criterion, records continuity when configured, and commits
+before opening the next transaction. It must call `writer_get_context` after every checkpoint so a
+later beat uses fresh bounded context rather than the initial beat brief. After the final beat, it
+continues through `story-spec`'s completion pipeline.
+
+To request the skill's explicit `execute-next` boundary instead, run:
+
+```text
+/writer execute next
+```
+
+That form terminates the model turn after one successful beat commit.
 
 ### Internal transaction
 
@@ -257,7 +266,7 @@ apply the correction revision.
 | `/writer context` | Show the raw bounded snapshot for the active beat. |
 | `/writer prompt` | Show the resolved operation, brief, manifest, and budget information. |
 | `/writer debug [USER_INPUT]` | Dry-run and display the stable system prompt, hidden writer context message, explicit channel-routing checks, optional simulated user input, resolved assets, manifest, and budgets as readable multiline YAML without invoking the model. |
-| `/writer execute` | Execute the active beat end-to-end through the model and guarded tools. |
+| `/writer execute [next]` | Execute every remaining beat and the story-spec completion pipeline; `next` explicitly stops after one beat. |
 | `/writer beat edit N INSTRUCTION` | Repair the active beat or initiate a controlled revision for a passed beat. |
 | `/writer timeline` | Show bootstrap state, indexed entry count, model, and output path. |
 | `/writer timeline audit` | Check timeline files, source hashes, coverage, and extraction warnings. |

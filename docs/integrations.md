@@ -40,11 +40,13 @@ Use `story-spec` to author, revise, and seal those artifacts. Then select the re
 `/writer spec`. The extension never edits the sealed spec; it mutates only the run ledger and the
 guarded manuscript span.
 
-`/writer execute` explicitly hands one active beat to the model with instructions to load and follow
-`story-spec`; it stops if the skill is unavailable. `/writer beat edit N <instruction>` uses the
-same skill for a focused repair or, when the beat has passed, for creation of the next versioned
-correction spec and ledger. The extension still does not copy the skill's artifact-generation or
-sealing logic.
+`/writer execute` explicitly invokes `story-spec`'s full `execute` workflow. The model processes all
+remaining beats, but each beat still passes through a separate writer-owned transaction and fresh
+`writer_get_context` call before the next begins. `/writer execute next` invokes the skill's
+single-transaction `execute-next` workflow instead. Both stop if the skill is unavailable.
+`/writer beat edit N <instruction>` uses the same skill for a focused repair or, when the beat has
+passed, for creation of the next versioned correction spec and ledger. The extension still does not
+copy the skill's artifact-generation or sealing logic.
 
 ## Beat callout standard
 
@@ -143,11 +145,11 @@ loadouts, not end-to-end review orchestration.
 
 ```text
 1. Author + story-spec  → create/revise spec, ledger, and target; seal the spec
-2. `/writer execute`     → ask story-spec to drive one guarded beat transaction through model tools
-3. story-spec validator → mechanically validate a compatible manuscript beat
-4. Author/extension     → record criterion evidence and commit beats
-5. spicy-writer         → review the complete target against its prose contract, spec, and canon
-6. story-spec           → decide and orchestrate any correction revision
+2. `/writer execute`     → ask story-spec to drive all remaining sequential beat transactions
+3. story-spec validator → mechanically validate each compatible manuscript beat
+4. Author/extension     → record criterion evidence and commit each checkpoint
+5. spicy-writer         → review the complete target during story-spec's completion pipeline
+6. story-spec           → correct findings, finalize, or orchestrate a later revision
 ```
 
 At every boundary, Markdown remains the handoff format. No model or extension session becomes a

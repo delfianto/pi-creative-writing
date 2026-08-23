@@ -42,6 +42,11 @@ export async function activateNextRevision(root: string, candidate: string): Pro
     throw new Error("A correction revision must retain the active spec's manuscript target.");
   await loadLedger(ledgerPathFor(spec.path));
   const relative = path.relative(root, spec.path);
-  await saveSessionState(root, { ...state, activeSpec: relative, mode: "rewrite" });
+  await saveSessionState(root, {
+    ...state,
+    activeSpec: relative,
+    mode: "rewrite",
+    executionScope: undefined,
+  });
   return relative;
 }

@@ -5,6 +5,8 @@ import path from "node:path";
 import test from "node:test";
 import { writerCommandRegistry } from "../../src/pi/commands/registry.js";
 import { type WriterCommandEnvironment } from "../../src/pi/commands/types.js";
+import { executionCommitDisposition } from "../../src/pi/tools/transaction.js";
+import { loadSessionState } from "../../src/project/session.js";
 
 async function project(status = "pending"): Promise<string> {
   const root = await mkdtemp(path.join(os.tmpdir(), "writer-execute-"));
@@ -54,7 +56,7 @@ function environment(root: string, messages: string[]): WriterCommandEnvironment
   } as unknown as WriterCommandEnvironment;
 }
 
-test("execute opens a pending beat and hands one guarded transaction to the model", async () => {
+test("execute opens the active beat and requests full story-spec execution by default", async () => {
   const root = await project();
   const messages: string[] = [];
   await writerCommandRegistry.dispatch("execute", environment(root, messages));
@@ -62,9 +64,38 @@ test("execute opens a pending beat and hands one guarded transaction to the mode
     await readFile(path.join(root, "Specs", "1.11-v1-Run.md"), "utf8"),
     /Status: drafting/,
   );
-  assert.match(messages[0], /Use the story-spec skill to execute Beat 1/);
+  assert.equal((await loadSessionState(root)).executionScope, "all");
+  assert.match(messages[0], /story-spec skill's full execute workflow/);
+  assert.match(messages[0], /all remaining beats/);
   assert.match(messages[0], /writer_manage_active_beat/);
-  assert.match(messages[0], /Do not begin the next beat/);
+  assert.match(messages[0], /open the newly active beat/);
+  assert.doesNotMatch(messages[0], /Stop after this beat commits/);
+});
+
+test("execute next requests the story-spec single-beat boundary explicitly", async () => {
+  const root = await project();
+  const messages: string[] = [];
+  await writerCommandRegistry.dispatch("execute next", environment(root, messages));
+  assert.equal((await loadSessionState(root)).executionScope, "next");
+  assert.match(messages[0], /story-spec skill's execute-next workflow/);
+  assert.match(messages[0], /Stop after this beat commits/);
+  assert.match(messages[0], /Do not open or draft the next beat/);
+});
+
+test("commit termination follows the explicit execution scope", () => {
+  const nextBeat = { beat: 1, complete: false, nextBeat: 2 };
+  assert.equal(executionCommitDisposition("all", nextBeat).terminate, false);
+  assert.match(executionCommitDisposition("all", nextBeat).text, /Continue full execution/);
+  assert.equal(executionCommitDisposition("next", nextBeat).terminate, true);
+  assert.match(executionCommitDisposition("next", nextBeat).text, /execute-next boundary/);
+  assert.equal(
+    executionCommitDisposition("all", { beat: 2, complete: true, nextBeat: null }).terminate,
+    false,
+  );
+  assert.match(
+    executionCommitDisposition("all", { beat: 2, complete: true, nextBeat: null }).text,
+    /completion pipeline/,
+  );
 });
 
 test("editing a passed beat requests a new story-spec revision without changing old files", async () => {

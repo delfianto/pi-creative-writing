@@ -81,7 +81,11 @@ export const selectionCommands = [
       const argument = args.join(" ");
       if (argument.trim() === "clear") {
         const state = await loadSessionState(ctx.cwd);
-        await saveSessionState(ctx.cwd, { ...state, activeSpec: undefined });
+        await saveSessionState(ctx.cwd, {
+          ...state,
+          activeSpec: undefined,
+          executionScope: undefined,
+        });
         await refreshWriterStatus(ctx);
         ctx.ui.notify("Active writer spec cleared.", "info");
         return;
@@ -102,7 +106,11 @@ export const selectionCommands = [
       const spec = await loadSpec(path.resolve(ctx.cwd, value), ctx.cwd, config.spec.requireSealed);
       await loadLedger(ledgerPathFor(spec.path));
       const state = await loadSessionState(ctx.cwd);
-      await saveSessionState(ctx.cwd, { ...state, activeSpec: path.relative(ctx.cwd, spec.path) });
+      await saveSessionState(ctx.cwd, {
+        ...state,
+        activeSpec: path.relative(ctx.cwd, spec.path),
+        executionScope: undefined,
+      });
       await refreshWriterStatus(ctx);
       ctx.ui.notify(`Active spec: ${path.relative(ctx.cwd, spec.path)}`, "info");
     },

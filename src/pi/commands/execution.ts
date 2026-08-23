@@ -1,6 +1,10 @@
 import path from "node:path";
 import { loadConfig } from "../../project/config.js";
-import { loadSessionState } from "../../project/session.js";
+import {
+  loadSessionState,
+  saveSessionState,
+  type WriterExecutionScope,
+} from "../../project/session.js";
 import { openActiveBeat } from "../../workflow/beat-transaction.js";
 import { inspectExecutionReadiness } from "../../workflow/readiness.js";
 import { loadLedger, loadSpec, ledgerPathFor } from "../../workflow/spec.js";
@@ -8,13 +12,23 @@ import { loadActiveTransaction } from "../../workflow/transaction.js";
 import { refreshWriterStatus } from "../ui.js";
 import { type WriterCommand } from "./types.js";
 
-function executionInstruction(spec: string, beat: number): string {
+function executionInstruction(spec: string, beat: number, scope: WriterExecutionScope): string {
+  if (scope === "next")
+    return [
+      `Use the story-spec skill's execute-next workflow for Beat ${beat} of the already selected sealed spec ${spec}.`,
+      "Complete exactly this active beat transaction end-to-end without asking me to operate the ledger commands.",
+      "Use writer_get_context before drafting, writer_replace_active_beat for prose, writer_manage_active_beat for validation and acceptance evidence, writer_record_continuity when required, and writer_manage_active_beat to commit.",
+      "Treat failed validation or unsupported acceptance evidence as a repair loop. Never edit the sealed spec, run ledger, or manuscript with generic filesystem tools.",
+      "Stop after this beat commits. Do not open or draft the next beat in this turn.",
+      "If the story-spec skill is unavailable, stop and warn me instead of improvising its workflow.",
+    ].join("\n");
   return [
-    `Use the story-spec skill to execute Beat ${beat} of the already selected sealed spec ${spec}.`,
-    "Complete this active beat end-to-end without asking me to operate the ledger commands.",
-    "Use writer_get_context before drafting, writer_replace_active_beat for prose, writer_manage_active_beat for validation and acceptance evidence, writer_record_continuity when required, and writer_manage_active_beat to commit.",
+    `Use the story-spec skill's full execute workflow for all remaining beats of the already selected sealed spec ${spec}, beginning with active Beat ${beat}.`,
+    "Complete every remaining beat as a distinct sequential transaction; do not ask me to invoke /writer execute again between successful beats.",
+    "For every beat, use writer_get_context before drafting, writer_replace_active_beat for prose, writer_manage_active_beat for validation and acceptance evidence, writer_record_continuity when required, and writer_manage_active_beat to commit.",
+    "After each non-final commit, open the newly active beat with writer_manage_active_beat, call writer_get_context again, and treat that fresh result as authoritative instead of reusing the initial beat brief.",
     "Treat failed validation or unsupported acceptance evidence as a repair loop. Never edit the sealed spec, run ledger, or manuscript with generic filesystem tools.",
-    "Do not begin the next beat in this turn. After committing, report the result and tell me that /writer execute advances the next beat.",
+    "After the final beat commits, continue through story-spec's completion pipeline, including its complete-target review and correction requirements. Do not claim completion if a required skill, evidence gate, or writer-owned mutation is unavailable.",
     "If the story-spec skill is unavailable, stop and warn me instead of improvising its workflow.",
   ].join("\n");
 }
@@ -41,10 +55,12 @@ function correctionInstruction(spec: string, beat: number, instruction: string):
 export const executionCommands = [
   {
     path: ["execute"],
-    usage: "/writer execute",
-    summary: "execute the active beat end-to-end through the model workflow",
+    usage: "/writer execute [next]",
+    summary: "execute all remaining beats, or explicitly stop after the next beat",
     async execute(args, { ctx, pi }) {
-      if (args.length) throw new Error("Usage: /writer execute");
+      if (args.length > 1 || (args.length === 1 && args[0] !== "next"))
+        throw new Error("Usage: /writer execute [next]");
+      const scope: WriterExecutionScope = args[0] === "next" ? "next" : "all";
       const readiness = await inspectExecutionReadiness(ctx.cwd);
       if (!readiness.ready)
         throw new Error(
@@ -53,11 +69,13 @@ export const executionCommands = [
       const transaction = await loadActiveTransaction(ctx.cwd);
       const state = transaction.ledger.states[transaction.beatIndex];
       if (state === "pending") await openActiveBeat(ctx.cwd);
+      await saveSessionState(ctx.cwd, { ...transaction.state, executionScope: scope });
       await refreshWriterStatus(ctx);
       pi.sendUserMessage(
         executionInstruction(
           path.relative(ctx.cwd, transaction.spec.path),
           transaction.beatIndex + 1,
+          scope,
         ),
       );
     },

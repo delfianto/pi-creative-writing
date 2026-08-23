@@ -48,10 +48,12 @@ before the first beat. Existing manuscripts are never templated or overwritten.
 
 ### Mechanical validation and human-readable evidence
 
-`/writer execute` asks the model to complete one active beat through guarded transaction tools.
-Validation first checks canonical beat callouts and then invokes the configured external validator.
-Acceptance records evidence against exact criteria copied from the spec, and commit requires both a
-passing validation record and evidence for every criterion.
+`/writer execute` asks the model to run `story-spec`'s full execution workflow across all remaining
+beats. The extension still exposes only one legal beat transaction at a time: validation first
+checks canonical beat callouts and then invokes the configured external validator. Acceptance
+records evidence against exact criteria copied from the spec, and commit requires both a passing
+validation record and evidence for every criterion. `/writer execute next` explicitly restores a
+hard stop after one committed beat.
 
 ### Controlled correction revisions
 

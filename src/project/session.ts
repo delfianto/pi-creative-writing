@@ -2,10 +2,13 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { type WriterMode } from "./config.js";
 
+export type WriterExecutionScope = "all" | "next";
+
 export interface WriterSessionState {
   mode?: WriterMode;
   activeSpec?: string;
   activePreset?: string;
+  executionScope?: WriterExecutionScope;
 }
 const statePath = (root: string) => path.join(root, ".writer", "session.json");
 

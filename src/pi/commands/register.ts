@@ -37,7 +37,7 @@ async function showWriterDashboard(
   const readiness = await inspectExecutionReadiness(ctx.cwd);
   const choices = status.activeSpec
     ? [
-        ...(status.beatState === "complete" ? [] : ["Execute active beat"]),
+        ...(status.beatState === "complete" ? [] : ["Execute remaining spec"]),
         "Select story spec",
         "Select preset",
         "Select mode",
@@ -52,7 +52,7 @@ async function showWriterDashboard(
     choices,
   );
   const routes: Record<string, string> = {
-    "Execute active beat": "execute",
+    "Execute remaining spec": "execute",
     "Select story spec": "spec",
     "Select preset": "preset",
     "Select mode": "mode",

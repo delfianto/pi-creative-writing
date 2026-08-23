@@ -157,11 +157,12 @@ The transaction remains explicit internally, but the normal user workflow is one
 /writer execute
 ```
 
-`execute` checks the active loadout, opens a pending beat, and asks the model to follow the
-`story-spec` execution workflow. Model-facing writer tools own prose replacement, validation,
-acceptance evidence, continuity, and commit. A failed validation stays in a bounded repair loop;
-repairing prose clears stale validation and evidence. Each invocation completes at most one beat so
-the following beat receives a fresh bounded prompt.
+`execute` checks the active loadout, opens a pending beat, and asks the model to follow the full
+`story-spec` execution workflow across every remaining beat and its completion pipeline.
+Model-facing writer tools still enforce a separate prose, validation, evidence, continuity, and
+commit transaction for each beat. After a checkpoint, the model reloads the newly active beat with
+`writer_get_context`; it does not bulk-draft from the initial prompt. Use `/writer execute next`
+only when you explicitly want to stop after one committed beat.
 
 For a focused correction, use `/writer beat edit N <instruction>`. An unfinished active beat is
 repaired in place. Editing a passed beat instead asks `story-spec` to create the next versioned spec
