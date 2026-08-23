@@ -164,6 +164,13 @@ commit transaction for each beat. After a checkpoint, the model reloads the newl
 `writer_get_context`; it does not bulk-draft from the initial prompt. Use `/writer execute next`
 only when you explicitly want to stop after one committed beat.
 
+To compare a new model against the same sealed contract, run `/writer reset`. After confirmation,
+it leaves the selected `-Spec.md` untouched, resets its `-Run.md` to Beat 1 pending, deletes the
+current manuscript and adjacent `-Review.md`, removes that manuscript's derived timeline entry, and
+clears stale execution state. The next `/writer execute` starts from zero and recreates the target
+through the configured manuscript template when present. Deleted tracked files remain recoverable
+through Git.
+
 For a focused correction, use `/writer beat edit N <instruction>`. An unfinished active beat is
 repaired in place. Editing a passed beat instead asks `story-spec` to create the next versioned spec
 and ledger; the sealed prior revision remains immutable and manuscript prose is not changed until

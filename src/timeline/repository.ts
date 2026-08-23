@@ -71,3 +71,15 @@ export async function upsertTimelineEntry(
     entries: [...index.entries.filter((item) => item.source !== entry.source), entry],
   });
 }
+
+export async function removeTimelineEntry(
+  root: string,
+  config: WriterConfig,
+  source: string,
+): Promise<boolean> {
+  const index = await loadTimelineIndex(root, config);
+  const entries = index.entries.filter((entry) => entry.source !== source);
+  if (entries.length === index.entries.length) return false;
+  await saveTimelineIndex(root, config, { ...index, entries });
+  return true;
+}

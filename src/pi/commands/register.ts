@@ -38,6 +38,7 @@ async function showWriterDashboard(
   const choices = status.activeSpec
     ? [
         ...(status.beatState === "complete" ? [] : ["Execute remaining spec"]),
+        "Reset selected spec",
         "Select story spec",
         "Select preset",
         "Select mode",
@@ -53,6 +54,7 @@ async function showWriterDashboard(
   );
   const routes: Record<string, string> = {
     "Execute remaining spec": "execute",
+    "Reset selected spec": "reset",
     "Select story spec": "spec",
     "Select preset": "preset",
     "Select mode": "mode",

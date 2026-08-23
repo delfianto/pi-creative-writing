@@ -62,6 +62,14 @@ never reopened: the command hands the correction intent to `story-spec`, which c
 versioned spec and ledger and determines affected downstream beats. The prior sealed revision stays
 immutable. Only a sealed immediate next revision with a matching ledger can be activated.
 
+### Repeatable model experiments
+
+`/writer reset` provides a confirmed destructive reset for the selected sealed spec. It preserves
+the immutable contract while deleting the current manuscript attempt and review, resetting every
+run-ledger beat and verification field, removing the target's derived timeline entry, and clearing
+in-progress execution scope. The active preset remains selected, so it can be changed before the
+next clean `/writer execute`. Git is the recovery mechanism for deleted tracked artifacts.
+
 Generic Pi `write` and `edit` calls are blocked for the active sealed spec, run ledger, and target
 manuscript. Normal prose changes must pass through the beat-aware writer tool. Shell commands are
 not a filesystem sandbox, so execution instructions also explicitly prohibit shell-based mutation

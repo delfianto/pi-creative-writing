@@ -7,8 +7,9 @@ import {
 } from "../../project/session.js";
 import { openActiveBeat } from "../../workflow/beat-transaction.js";
 import { inspectExecutionReadiness } from "../../workflow/readiness.js";
+import { previewActiveSpecReset, resetActiveSpec } from "../../workflow/reset.js";
 import { loadLedger, loadSpec, ledgerPathFor } from "../../workflow/spec.js";
-import { loadActiveTransaction } from "../../workflow/transaction.js";
+import { loadActiveTransaction, renderJson } from "../../workflow/transaction.js";
 import { refreshWriterStatus } from "../ui.js";
 import { type WriterCommand } from "./types.js";
 
@@ -77,6 +78,33 @@ export const executionCommands = [
           transaction.beatIndex + 1,
           scope,
         ),
+      );
+    },
+  },
+  {
+    path: ["reset"],
+    usage: "/writer reset",
+    summary: "delete the active manuscript attempt and reset its sealed spec execution",
+    async execute(args, { ctx }) {
+      if (args.length) throw new Error("Usage: /writer reset");
+      const preview = await previewActiveSpecReset(ctx.cwd);
+      const confirmed = await ctx.ui.confirm(
+        "Reset selected story spec?",
+        [
+          `Sealed spec remains unchanged: ${preview.spec}`,
+          `Run ledger returns every beat to pending: ${preview.ledger}`,
+          `Delete manuscript if present: ${preview.target}`,
+          `Delete review if present: ${preview.review}`,
+          "Remove this manuscript's derived timeline entry.",
+          "Deleted tracked files can be recovered from Git.",
+        ].join("\n"),
+      );
+      if (!confirmed) return;
+      const result = await resetActiveSpec(ctx.cwd);
+      await refreshWriterStatus(ctx);
+      ctx.ui.notify(
+        `Writer execution reset:\n${renderJson(result)}\nDeleted tracked files can be recovered from Git. Untracked files cannot.`,
+        "info",
       );
     },
   },

@@ -169,6 +169,30 @@ To request the skill's explicit `execute-next` boundary instead, run:
 
 That form terminates the model turn after one successful beat commit.
 
+## Reset and reimplement a spec
+
+For a clean model comparison against the same sealed contract:
+
+```text
+/writer reset
+```
+
+The command resolves the currently selected spec and shows the exact ledger, manuscript, review,
+and timeline effects before asking for confirmation. On approval it:
+
+1. leaves the sealed `-Spec.md` byte-for-byte unchanged;
+2. resets every beat in the adjacent `-Run.md` to `pending`;
+3. removes validation results, word counts, acceptance evidence, notes, and Final Verification
+   checks from the previous attempt;
+4. deletes the target manuscript and adjacent `-Review.md` when present;
+5. removes only that manuscript's entry from the derived timeline; and
+6. clears an unfinished full/next execution scope while preserving mode and preset selection.
+
+The operation does not create a backup because a Git-managed writing vault already provides
+recovery and comparison. Confirm the vault is committed when the previous attempt must remain
+recoverable. After resetting, optionally select another preset and run `/writer execute`; a
+configured `manuscript.template` is applied when the new target is first created.
+
 ### Internal transaction
 
 #### 1. Open
@@ -267,6 +291,7 @@ apply the correction revision.
 | `/writer prompt` | Show the resolved operation, brief, manifest, and budget information. |
 | `/writer debug [USER_INPUT]` | Dry-run and display the stable system prompt, hidden writer context message, explicit channel-routing checks, optional simulated user input, resolved assets, manifest, and budgets as readable multiline YAML without invoking the model. |
 | `/writer execute [next]` | Execute every remaining beat and the story-spec completion pipeline; `next` explicitly stops after one beat. |
+| `/writer reset` | Confirm deletion of the current attempt and reset the selected sealed spec to a clean Beat 1 execution. |
 | `/writer beat edit N INSTRUCTION` | Repair the active beat or initiate a controlled revision for a passed beat. |
 | `/writer timeline` | Show bootstrap state, indexed entry count, model, and output path. |
 | `/writer timeline audit` | Check timeline files, source hashes, coverage, and extraction warnings. |

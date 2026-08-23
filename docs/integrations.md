@@ -48,6 +48,10 @@ single-transaction `execute-next` workflow instead. Both stop if the skill is un
 passed, for creation of the next versioned correction spec and ledger. The extension still does not
 copy the skill's artifact-generation or sealing logic.
 
+`/writer reset` is intended for deliberate re-execution of the same sealed contract, commonly with
+a different active model preset. It resets the mutable artifacts rather than asking `story-spec` to
+create a new spec revision because the required plot contract has not changed.
+
 ## Beat callout standard
 
 The extension and the adjacent `story-spec` skill use the same canonical Obsidian callout as the

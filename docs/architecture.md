@@ -61,11 +61,16 @@ command remains a thin diagnostic adapter rather than owning prompt compilation.
 | `*-Run.md` | Beat execution workflow | Extension reads and mutates transitions, validation, and evidence. |
 | Target manuscript | Author plus guarded writer tool | Extension replaces only the active callout span. |
 | Lore Markdown | Author/canon workflow | Extension reads only explicitly linked notes. |
-| `*-Review.md` | External reviewer such as `spicy-writer` | Not created or mutated by current commands. |
-| `.writer/session.json` | Extension | Stores selected mode, spec, and preset for this project. |
+| `*-Review.md` | External reviewer such as `spicy-writer` | Not created by the extension; deleted only by a confirmed reset. |
+| `.writer/session.json` | Extension | Stores selected mode, spec, preset, and active execution scope for this project. |
 | `Timeline.md` (configurable) | Extension-derived, author-inspectable | Compact plot continuity; never overrides manuscript canon. |
 | `.writer/timeline.json` | Extension | Machine-readable mirror used for bounded retrieval and idempotent updates. |
 | `.writer/timeline-init.json` | Extension | Resumable chapter hashes, attempts, failures, and bootstrap progress. |
+
+`/writer reset` is the explicit destructive exception to ordinary artifact preservation. After
+interactive confirmation, the extension deletes the active target and adjacent review, resets the
+extension-owned run ledger, and removes the target's derived continuity entry. It never edits or
+replaces the sealed spec.
 
 The run ledger sits beside its spec. For `Specs/1.04-v2-Spec.md`, the expected ledger is
 `Specs/1.04-v2-Run.md`. The manuscript target comes from the spec's YAML frontmatter and resolves

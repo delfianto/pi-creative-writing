@@ -266,6 +266,40 @@ export async function invalidateBeatVerification(
   );
 }
 
+/** Return a run ledger to its pre-execution state without changing its copied contract text. */
+export async function resetRunLedger(ledgerPath: string, now = new Date()): Promise<RunLedger> {
+  const source = await readFile(ledgerPath, "utf8");
+  const states = ledgerStates(source, ledgerPath);
+  const timestamp = now.toISOString();
+  let updated = source
+    .replace(/^(status:\s*)(pending|executing|reviewing|complete|blocked)\s*$/im, "$1pending")
+    .replace(/^(active_beat:\s*).+$/im, (_match, prefix: string) => `${prefix}1`)
+    .replace(/^(started:\s*).+$/im, `$1${timestamp}`)
+    .replace(/^(updated:\s*).+$/im, `$1${timestamp}`)
+    .replace(
+      /^(\s*- Status:\s*)(pending|drafting|validating|passed|blocked)(\s*)$/gim,
+      "$1pending$3",
+    )
+    .replace(/^(\s*- Actual Words:\s*).+$/gim, (_match, prefix: string) => `${prefix}0`)
+    .replace(/^(\s*- )\[x\](\s+)/gim, "$1[ ]$2")
+    .replace(/^\s+- Evidence:.*(?:\r?\n|$)/gim, "")
+    .replace(new RegExp(validationSection.source, "gim"), "");
+  for (const heading of ["Evidence", "Notes"]) {
+    updated = updated.replace(
+      new RegExp(
+        `(^### ${heading}[ \\t]*\\r?\\n)(?:\\r?\\n)?[\\s\\S]*?(?=^#{2,3} |$(?![\\s\\S]))`,
+        "gim",
+      ),
+      `$1\n- —\n\n`,
+    );
+  }
+  await writeFile(ledgerPath, updated, "utf8");
+  const reset = await loadLedger(ledgerPath);
+  if (reset.states.length !== states.length || reset.states.some((state) => state !== "pending"))
+    throw new WriterError(`Failed to reset every beat in ${ledgerPath}.`);
+  return reset;
+}
+
 function locateBeatBlock(
   source: string,
   ledgerPath: string,
