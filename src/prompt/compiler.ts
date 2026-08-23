@@ -92,6 +92,7 @@ export async function compileWriterPrompt(options: {
     "Use explicit story state. Never alter a sealed spec. For drafting, use writer_replace_active_beat only after the active beat is opened; validate, record bounded continuity when required, and record criterion evidence before commit.",
     "If the active beat is validating or blocked, repair it in place with writer_replace_active_beat; do not try to reopen it. A repair clears stale validation and acceptance evidence, so validation and evidence must be recorded again.",
     "For a new manuscript, the configured target may not exist yet. This is normal: do not read, touch, or create it with generic filesystem tools. Call writer_replace_active_beat, which safely creates the in-project target and its parent directories on the first draft.",
+    "After the manuscript exists, generic edit may update or add valid YAML frontmatter only. The writer guard permits it only when the manuscript body after frontmatter remains byte-for-byte identical; all prose changes still require writer_replace_active_beat.",
     `Continuity recording before commit is ${options.config.continuity.requireOnCommit ? "required" : "optional"} for this project.`,
     "If a requested detail cannot be provided, state the boundary briefly and offer a safe high-level, non-graphic, or alternative scene treatment without changing canon.",
     "</writer-harness>",

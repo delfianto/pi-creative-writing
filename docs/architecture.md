@@ -59,7 +59,7 @@ command remains a thin diagnostic adapter rather than owning prompt compilation.
 |---|---|---|
 | `*-Spec.md` | `story-spec` workflow/author | Extension reads; never writes. |
 | `*-Run.md` | Beat execution workflow | Extension reads and mutates transitions, validation, and evidence. |
-| Target manuscript | Author plus guarded writer tool | Extension replaces only the active callout span. |
+| Target manuscript | Author plus guarded writer tool | Extension replaces only the active callout span; generic edit may change valid frontmatter only when the body is identical. |
 | Lore Markdown | Author/canon workflow | Extension reads only explicitly linked notes. |
 | `*-Review.md` | External reviewer such as `spicy-writer` | Not created by the extension; deleted only by a confirmed reset. |
 | `.writer/session.json` | Extension | Stores selected mode, spec, preset, and active execution scope for this project. |
@@ -213,6 +213,9 @@ Prompt construction happens in this order:
 The stable system prompt and dynamic context message remain separate. Before every provider call,
 the `context` hook removes older extension context messages and retains only the newest one. This
 prevents stale beat context from accumulating while preserving a cacheable system-prompt prefix.
+After the final beat passes, the selected spec and preset keep that same stable system composition;
+only the now-unneeded dynamic beat context is omitted, so post-completion turns do not invalidate
+the provider cache merely because the ledger became complete.
 
 An effective system prompt that leaves zero characters for the writer brief is a blocking project
 error. The extension never proceeds with the invariant harness and instruction assets silently

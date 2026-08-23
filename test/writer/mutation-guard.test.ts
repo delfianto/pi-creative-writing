@@ -56,3 +56,67 @@ test("allows creation and editing of a new unsealed revision", async () => {
     block: false,
   });
 });
+
+test("allows only manuscript edits whose resulting change is valid frontmatter", async () => {
+  const root = await project();
+  const manuscript = path.join(root, "Scenes", "1.11.md");
+  await writeFile(manuscript, "---\ntitle: Old Title\nstatus: draft\n---\nBody prose.\n");
+
+  assert.deepEqual(
+    await guardWriterMutation(root, "edit", {
+      path: "Scenes/1.11.md",
+      edits: [{ oldText: "title: Old Title", newText: "title: New Title" }],
+    }),
+    { block: false },
+  );
+  assert.deepEqual(
+    await guardWriterMutation(root, "edit", {
+      path: "Scenes/1.11.md",
+      edits: JSON.stringify([
+        { oldText: "title: Old Title", newText: "title: Another Title" },
+        { oldText: "status: draft", newText: "status: revised" },
+      ]),
+    }),
+    { block: false },
+  );
+
+  const proseEdit = await guardWriterMutation(root, "edit", {
+    path: "Scenes/1.11.md",
+    oldText: "Body prose.",
+    newText: "Changed body prose.",
+  });
+  assert.equal(proseEdit.block, true);
+  assert.match(proseEdit.reason ?? "", /frontmatter.*body remains identical/);
+
+  assert.equal(
+    (
+      await guardWriterMutation(root, "edit", {
+        path: "Scenes/1.11.md",
+        oldText: "title: Old Title",
+        newText: "title: [broken",
+      })
+    ).block,
+    true,
+  );
+  assert.equal(
+    (
+      await guardWriterMutation(root, "write", {
+        path: "Scenes/1.11.md",
+        content: "---\ntitle: Replacement\n---\nBody prose.\n",
+      })
+    ).block,
+    true,
+  );
+});
+
+test("allows adding valid frontmatter without changing a legacy manuscript body", async () => {
+  const root = await project();
+  assert.deepEqual(
+    await guardWriterMutation(root, "edit", {
+      path: "Scenes/1.11.md",
+      oldText: "prose",
+      newText: "---\ntitle: Chapter 1.11\nstatus: draft\n---\nprose",
+    }),
+    { block: false },
+  );
+});

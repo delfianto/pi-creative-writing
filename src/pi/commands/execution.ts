@@ -19,7 +19,7 @@ function executionInstruction(spec: string, beat: number, scope: WriterExecution
       `Use the story-spec skill's execute-next workflow for Beat ${beat} of the already selected sealed spec ${spec}.`,
       "Complete exactly this active beat transaction end-to-end without asking me to operate the ledger commands.",
       "Use writer_get_context before drafting, writer_replace_active_beat for prose, writer_manage_active_beat for validation and acceptance evidence, writer_record_continuity when required, and writer_manage_active_beat to commit.",
-      "Treat failed validation or unsupported acceptance evidence as a repair loop. Never edit the sealed spec, run ledger, or manuscript with generic filesystem tools.",
+      "Treat failed validation or unsupported acceptance evidence as a repair loop. Never edit the sealed spec or run ledger with generic filesystem tools. Generic manuscript edit is permitted only for YAML frontmatter; prose must use writer_replace_active_beat.",
       "Stop after this beat commits. Do not open or draft the next beat in this turn.",
       "If the story-spec skill is unavailable, stop and warn me instead of improvising its workflow.",
     ].join("\n");
@@ -28,7 +28,7 @@ function executionInstruction(spec: string, beat: number, scope: WriterExecution
     "Complete every remaining beat as a distinct sequential transaction; do not ask me to invoke /writer execute again between successful beats.",
     "For every beat, use writer_get_context before drafting, writer_replace_active_beat for prose, writer_manage_active_beat for validation and acceptance evidence, writer_record_continuity when required, and writer_manage_active_beat to commit.",
     "After each non-final commit, open the newly active beat with writer_manage_active_beat, call writer_get_context again, and treat that fresh result as authoritative instead of reusing the initial beat brief.",
-    "Treat failed validation or unsupported acceptance evidence as a repair loop. Never edit the sealed spec, run ledger, or manuscript with generic filesystem tools.",
+    "Treat failed validation or unsupported acceptance evidence as a repair loop. Never edit the sealed spec or run ledger with generic filesystem tools. Generic manuscript edit is permitted only for YAML frontmatter; prose must use writer_replace_active_beat.",
     "After the final beat commits, continue through story-spec's completion pipeline, including its complete-target review and correction requirements. Do not claim completion if a required skill, evidence gate, or writer-owned mutation is unavailable.",
     "If the story-spec skill is unavailable, stop and warn me instead of improvising its workflow.",
   ].join("\n");
@@ -39,7 +39,7 @@ function editInstruction(spec: string, beat: number, instruction: string): strin
     `Use the story-spec skill and the writer harness to revise only the active Beat ${beat} of ${spec}.`,
     `Revision request: ${instruction}`,
     "Use writer_get_context, replace the beat only through writer_replace_active_beat, then revalidate, record fresh evidence and continuity when required, and commit.",
-    "Never use generic filesystem tools on the manuscript, sealed spec, or run ledger.",
+    "Never use generic filesystem tools on manuscript prose, the sealed spec, or run ledger. A generic edit may change only valid YAML frontmatter while preserving the manuscript body exactly.",
   ].join("\n");
 }
 

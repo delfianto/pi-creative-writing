@@ -240,6 +240,30 @@ test("prompt hook replaces Pi's base prompt with the preset system asset", async
   assert.match(result.message.content, /GLOBAL_PROSE_MARKER/);
   assert.match(result.message.content, /<writer-harness>/);
 
+  await writeFile(
+    path.join(root, "Specs", "1-v1-Run.md"),
+    "---\nspec: 1-v1-Spec.md\n---\n\n## Beat 1: Arrival\n\n- Status: passed\n\n### Acceptance\n\n- [x] Arrival is shown.\n",
+  );
+  const completed = (await hook(
+    {
+      systemPrompt: "PI_BASE_SYSTEM",
+      systemPromptOptions: {
+        cwd: root,
+        selectedTools: ["read"],
+        appendSystemPrompt: "PI_APPEND_SYSTEM",
+        contextFiles: [{ path: "AGENTS.md", content: "PROJECT_AGENT_MARKER" }],
+        skills: [],
+      },
+    },
+    observed.ctx as unknown as ExtensionContext,
+  )) as { systemPrompt: string; message?: { content: string } };
+  assert.equal(completed.systemPrompt, result.systemPrompt);
+  assert.equal(completed.message, undefined);
+  await writeFile(
+    path.join(root, "Specs", "1-v1-Run.md"),
+    "---\nspec: 1-v1-Spec.md\n---\n\n## Beat 1: Arrival\n\n- Status: drafting\n\n### Acceptance\n\n- [ ] Arrival is shown.\n",
+  );
+
   const writer = registered.commands.get("writer");
   assert.ok(writer);
   await writer.handler("debug revise the arrival", observed.ctx);

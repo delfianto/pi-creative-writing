@@ -70,10 +70,11 @@ run-ledger beat and verification field, removing the target's derived timeline e
 in-progress execution scope. The active preset remains selected, so it can be changed before the
 next clean `/writer execute`. Git is the recovery mechanism for deleted tracked artifacts.
 
-Generic Pi `write` and `edit` calls are blocked for the active sealed spec, run ledger, and target
-manuscript. Normal prose changes must pass through the beat-aware writer tool. Shell commands are
-not a filesystem sandbox, so execution instructions also explicitly prohibit shell-based mutation
-of these files.
+Generic Pi `write` and `edit` calls are blocked for the active sealed spec and run ledger. The active
+manuscript permits one narrow generic-edit exception: adding or updating valid YAML frontmatter when
+the resulting manuscript body is byte-for-byte unchanged. Normal prose changes must pass through
+the beat-aware writer tool. Shell commands are not a filesystem sandbox, so execution instructions
+also explicitly prohibit shell-based mutation of these files.
 
 ### Operation-specific context
 

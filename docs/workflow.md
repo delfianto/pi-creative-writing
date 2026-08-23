@@ -224,6 +224,19 @@ boundary. A repair during `validating` or `blocked` clears the old validation re
 evidence because both describe the previous prose. Run validation and record evidence again before
 commit.
 
+#### Manuscript frontmatter
+
+The active manuscript's YAML metadata may be maintained with Pi's ordinary `edit` tool. Before
+allowing the call, the mutation guard applies every requested replacement in memory, parses the
+resulting frontmatter as YAML, and compares the complete body after frontmatter with the original.
+The edit proceeds only when the body is exactly identical. This supports both metadata changes and
+adding frontmatter to a legacy manuscript without opening a prose-mutation loophole.
+
+The exception applies only to `edit`, not `write`. Malformed YAML, ambiguous replacements,
+overlapping batched replacements, and any prose or body-whitespace change remain blocked. When the
+target does not exist yet, let `writer_replace_active_beat` create it from `manuscript.template`
+before attempting metadata maintenance.
+
 #### 3. Validate
 
 The transaction tool moves a drafting beat to `validating`, extracts `~X words` from its

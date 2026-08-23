@@ -2,8 +2,12 @@ import path from "node:path";
 import { type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { resolveOperation } from "../prompt/operation.js";
 import { applyPiContextPolicy } from "../prompt/pi-context.js";
-import { assertWriterBriefAvailable, buildWriterTurnPrompt } from "../prompt/turn.js";
-import { defaultConfig, loadConfig } from "../project/config.js";
+import {
+  assertWriterBriefAvailable,
+  buildWriterSystemPrompt,
+  buildWriterTurnPrompt,
+} from "../prompt/turn.js";
+import { defaultConfig, loadConfig, resolvePromptAssets } from "../project/config.js";
 import { loadSessionState } from "../project/session.js";
 import { loadWorkspace } from "../project/workspace.js";
 import { TimelineBootstrapController } from "../timeline/bootstrap/controller.js";
@@ -83,9 +87,14 @@ export function registerWriterHooks(
       );
       const ledger = await loadLedger(ledgerPathFor(spec.path));
       if (ledger.activeBeat === null) {
-        return piContext.systemPrompt === event.systemPrompt
-          ? undefined
-          : { systemPrompt: piContext.systemPrompt };
+        const assets = resolvePromptAssets(config, state.activePreset, "commit");
+        const systemPrompt = await buildWriterSystemPrompt({
+          root: ctx.cwd,
+          assets,
+          baseSystemPrompt: piContext.systemPrompt,
+          systemPromptOptions: piContext.options,
+        });
+        return systemPrompt === event.systemPrompt ? undefined : { systemPrompt };
       }
       const operation = resolveOperation(
         state.mode ?? config.mode,

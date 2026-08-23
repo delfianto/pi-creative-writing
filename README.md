@@ -164,6 +164,10 @@ commit transaction for each beat. After a checkpoint, the model reloads the newl
 `writer_get_context`; it does not bulk-draft from the initial prompt. Use `/writer execute next`
 only when you explicitly want to stop after one committed beat.
 
+Active-manuscript prose remains guarded, but Pi's ordinary `edit` tool may update or add YAML
+frontmatter. The extension simulates the complete edit first and allows it only when the YAML is
+valid and the manuscript body after frontmatter remains exactly unchanged.
+
 To compare a new model against the same sealed contract, run `/writer reset`. After confirmation,
 it leaves the selected `-Spec.md` untouched, resets its `-Run.md` to Beat 1 pending, deletes the
 current manuscript and adjacent `-Review.md`, removes that manuscript's derived timeline entry, and
