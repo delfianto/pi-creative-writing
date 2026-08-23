@@ -58,6 +58,7 @@ command remains a thin diagnostic adapter rather than owning prompt compilation.
 | Artifact | Owner | Read/write behavior |
 |---|---|---|
 | `*-Spec.md` | `story-spec` workflow/author | Extension reads; never writes. |
+| `*-Rev.md` | `story-spec` workflow/author | Sealed concise correction delta; extension validates activation metadata and never writes it. |
 | `*-Run.md` | Beat execution workflow | Extension reads and mutates transitions, validation, and evidence. |
 | Target manuscript | Author plus guarded writer tool | Extension replaces only the active callout span; generic edit may change valid frontmatter only when the body is identical. |
 | Lore Markdown | Author/canon workflow | Extension reads only explicitly linked notes. |
@@ -75,6 +76,14 @@ replaces the sealed spec.
 The run ledger sits beside its spec. For `Specs/1.04-v2-Spec.md`, the expected ledger is
 `Specs/1.04-v2-Run.md`. The manuscript target comes from the spec's YAML frontmatter and resolves
 from the Pi project directory.
+
+A correction revision also requires `Specs/1.04-v2-Rev.md`. Its sealed frontmatter names the
+adjacent base spec, lists one-based `affected_beats`, and declares `contract_changed`. Its body is
+the concise human-authored delta. The v2 spec remains a complete snapshot: unaffected beat
+contracts must match the base exactly, and every contract must match when `contract_changed` is
+false. The v2 ledger marks affected and previously unfinished beats `pending` and carries
+unaffected completed beats forward as verified `passed` checkpoints. This makes the authoring input
+incremental without introducing a runtime spec-inheritance resolver.
 
 ## Spec and ledger parsing
 
@@ -242,8 +251,9 @@ parent directories and file, first copying the configured `manuscript.template` 
 set. Templates must remain inside the project and never replace an existing target. Generic Pi
 `write` and `edit` calls are blocked for every sealed spec
 and for the active spec, adjacent run ledger, and target manuscript. Unsealed next-revision artifacts
-remain writable by `story-spec`; activation requires a sealed immediate next version, the same
-chapter and manuscript target, and a readable matching ledger. Shell access is not a filesystem
+remain writable by `story-spec`; sealed specs and revision deltas are immutable. Activation requires
+a sealed immediate next version, its sealed adjacent `-Rev.md`, the same chapter and manuscript
+target, exact inherited contracts, and a selective matching ledger. Shell access is not a filesystem
 sandbox, so generated execution instructions also prohibit shell-based mutation of protected story
 artifacts.
 

@@ -47,8 +47,11 @@ function correctionInstruction(spec: string, beat: number, instruction: string):
   return [
     `Use the story-spec skill to propose the next revision of ${spec}, originating at passed Beat ${beat}.`,
     `Correction request: ${instruction}`,
-    "Preserve the completed sealed spec and run ledger unchanged. Determine which downstream beats are affected, create the next versioned Spec and Run artifacts using story-spec semantics, and do not edit manuscript prose yet.",
-    "After the new spec is reviewed and sealed, call writer_activate_revision with its project-relative path. If sealing requires my decision, stop and ask for it.",
+    "Preserve the completed sealed spec and run ledger unchanged. Determine the exact affected-beat closure, then create three adjacent artifacts for the immediate next version: -Rev.md, -Spec.md, and -Run.md.",
+    "The sealed -Rev.md is the concise delta. Its frontmatter must contain status: sealed, a non-empty sealed value, base_spec naming the adjacent current spec, affected_beats as one-based integers, and contract_changed as a boolean. Its body must describe the requested change.",
+    "The sealed -Spec.md is the complete materialized contract, not a patch. Copy unaffected beat contracts exactly. When contract_changed is false, every beat contract must remain exact.",
+    "The -Run.md must contain every beat: affected and previously unfinished beats start pending with fresh verification, while unaffected passed beats inherit their passing validation and acceptance evidence exactly.",
+    "Do not edit manuscript prose yet. After all three artifacts are reviewed and sealed, call writer_activate_revision with the project-relative -Spec.md path. If sealing requires my decision, stop and ask for it.",
     "Do not invent a revision format or bypass the story-spec skill. If that skill is unavailable, stop and warn me.",
   ].join("\n");
 }

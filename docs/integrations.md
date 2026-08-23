@@ -23,6 +23,7 @@ The external `story-spec` skill is the upstream orchestrator. Its normal artifac
 
 ```text
 Specs/<Chapter>-v<Revision>-Spec.md
+Specs/<Chapter>-v<Revision>-Rev.md    # correction revisions only
 Specs/<Chapter>-v<Revision>-Run.md
 Specs/<Chapter>-v<Revision>-Review.md
 ```
@@ -45,8 +46,10 @@ remaining beats, but each beat still passes through a separate writer-owned tran
 `writer_get_context` call before the next begins. `/writer execute next` invokes the skill's
 single-transaction `execute-next` workflow instead. Both stop if the skill is unavailable.
 `/writer beat edit N <instruction>` uses the same skill for a focused repair or, when the beat has
-passed, for creation of the next versioned correction spec and ledger. The extension still does not
-copy the skill's artifact-generation or sealing logic.
+passed, for creation of the next versioned correction family. The `-Rev.md` stores only the sealed
+delta; `-Spec.md` is the complete materialized contract; and `-Run.md` leaves only affected beats
+pending. The extension validates their agreement but does not copy the skill's artifact-generation
+or sealing logic.
 
 `/writer reset` is intended for deliberate re-execution of the same sealed contract, commonly with
 a different active model preset. It resets the mutable artifacts rather than asking `story-spec` to

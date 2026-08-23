@@ -112,7 +112,7 @@ export function registerWriterTransactionTool(pi: ExtensionAPI): void {
       name: "writer_activate_revision",
       label: "Activate writer revision",
       description:
-        "Activate the sealed next-version story spec after the story-spec skill creates its matching run ledger. The revision must remain beside the active spec, retain its chapter name, and increment the version by exactly one.",
+        "Activate a sealed next-version materialized story spec after story-spec creates its adjacent sealed -Rev.md delta and selective -Run.md ledger. The revision must retain its chapter, target, and beat count and increment the version by exactly one.",
       parameters: Type.Object({
         path: Type.String({ description: "Project-relative path to the sealed revised -Spec.md." }),
       }),

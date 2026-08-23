@@ -109,6 +109,10 @@ test("editing a passed beat requests a new story-spec revision without changing 
   );
   assert.equal(await readFile(ledgerPath, "utf8"), before);
   assert.match(messages[0], /originating at passed Beat 1/);
+  assert.match(messages[0], /-Rev\.md, -Spec\.md, and -Run\.md/);
+  assert.match(messages[0], /affected_beats/);
+  assert.match(messages[0], /complete materialized contract/);
+  assert.match(messages[0], /affected and previously unfinished beats start pending/);
   assert.match(messages[0], /writer_activate_revision/);
   assert.match(messages[0], /make the reveal quieter/);
 });

@@ -45,6 +45,9 @@ test("blocks generic mutations of sealed specs, active ledgers, and active manus
 
 test("allows creation and editing of a new unsealed revision", async () => {
   const root = await project();
+  assert.deepEqual(await guardWriterMutation(root, "write", { path: "Specs/1.11-v2-Rev.md" }), {
+    block: false,
+  });
   assert.deepEqual(await guardWriterMutation(root, "write", { path: "Specs/1.11-v2-Spec.md" }), {
     block: false,
   });
@@ -55,6 +58,15 @@ test("allows creation and editing of a new unsealed revision", async () => {
   assert.deepEqual(await guardWriterMutation(root, "edit", { path: "Specs/1.11-v2-Spec.md" }), {
     block: false,
   });
+  await writeFile(
+    path.join(root, "Specs", "1.11-v2-Rev.md"),
+    "---\nstatus: sealed\nsealed: 2026-08-23\n---\n",
+  );
+  const sealedRevision = await guardWriterMutation(root, "edit", {
+    path: "Specs/1.11-v2-Rev.md",
+  });
+  assert.equal(sealedRevision.block, true);
+  assert.match(sealedRevision.reason ?? "", /revision requests are immutable/);
 });
 
 test("allows only manuscript edits whose resulting change is valid frontmatter", async () => {

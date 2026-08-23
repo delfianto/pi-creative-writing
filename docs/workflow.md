@@ -280,10 +280,33 @@ Committing does not edit or reseal the story spec.
 If Beat 2 is the unfinished active beat, the command asks the model to repair only that canonical
 span and repeat its verification transaction. If Beat 2 is already passed, the old sealed spec,
 completed ledger, and manuscript transaction are preserved. The command asks `story-spec` to create
-the immediate next revision, including any downstream beats affected by the correction. After that
-revision is sealed, `writer_activate_revision` verifies the same chapter name, exact `vN + 1`
-version, and matching run ledger before selecting it in `rewrite` mode. Run `/writer execute` to
-apply the correction revision.
+the immediate next revision, including any downstream beats affected by the correction:
+
+```text
+1.04-v2-Rev.md   concise sealed delta relative to v1
+1.04-v2-Spec.md  complete materialized contract
+1.04-v2-Run.md   affected beats pending; verified unaffected beats passed
+```
+
+The revision delta declares `base_spec`, one-based `affected_beats`, and `contract_changed` in its
+frontmatter. After all three artifacts are ready, `writer_activate_revision` verifies the same
+chapter and target, exact `vN + 1` version, unchanged contracts, selective ledger states, and
+inherited validation and evidence before selecting it in `rewrite` mode. Run `/writer execute` to
+apply only the non-passed correction beats.
+
+```yaml
+---
+status: sealed
+sealed: 2026-08-23
+base_spec: 1.04-v1-Spec.md
+affected_beats: [2, 4]
+contract_changed: false
+---
+```
+
+The Markdown body below that frontmatter describes only the requested change. Set
+`contract_changed: false` for prose-only refinement; activation then requires every materialized v2
+beat contract to remain exactly equal to v1.
 
 ## Command reference
 
@@ -346,7 +369,7 @@ execution—not every inactive preset—is ready. It refreshes on session start 
 | `writer_get_context` | None | Let the model inspect the source-cited raw context snapshot. |
 | `writer_get_timeline` | None | Retrieve recent and query-matching continuity under the configured hard budget. |
 | `writer_manage_active_beat` | Run ledger | Open, validate, accept, or commit only the legal active beat. |
-| `writer_activate_revision` | Session selection only | Select only a sealed immediate next revision with a matching ledger. |
+| `writer_activate_revision` | Session selection only | Select a sealed immediate revision whose adjacent `-Rev.md`, materialized spec, and selective ledger agree. |
 | `writer_replace_active_beat` | Target manuscript only | Construct the canonical callout and replace its active prose span. |
 | `writer_record_continuity` | Timeline Markdown and machine index | Upsert only the active validating beat's bounded capsule using extension-owned source metadata. |
 

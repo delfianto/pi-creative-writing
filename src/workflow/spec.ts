@@ -20,6 +20,13 @@ export interface RunLedger {
   activeBeat: number | null;
 }
 
+export interface LedgerBeatCheckpoint {
+  criteria: string[];
+  passingValidation: boolean;
+  completeEvidence: boolean;
+  source: string;
+}
+
 function frontmatter(markdown: string): Record<string, unknown> {
   const match = markdown.match(/^---\r?\n([\s\S]*?)\r?\n---/);
   if (!match) throw new WriterError("Expected YAML frontmatter.");
@@ -121,6 +128,42 @@ export async function loadSpecAcceptanceCriteria(
 ): Promise<string[]> {
   const source = await readFile(specPath, "utf8");
   return acceptanceCriteria(locateSpecBeatBlock(source, specPath, beatIndex), specPath, beatIndex);
+}
+
+/** Load complete materialized beat contracts for revision inheritance checks. */
+export async function loadSpecBeatContracts(specPath: string): Promise<string[]> {
+  const source = await readFile(specPath, "utf8");
+  const headings = [...source.matchAll(/^### Beat (\d+):.*$/gim)];
+  if (!headings.length) throw new WriterError(`${specPath} has no beat contracts.`);
+  return headings.map((heading, index) => {
+    const number = Number(heading[1]);
+    if (number !== index + 1)
+      throw new WriterError(`${specPath} must number beat contracts sequentially from Beat 1.`);
+    const start = heading.index ?? 0;
+    const end = headings[index + 1]?.index ?? source.length;
+    return source.slice(start, end).trim().replace(/\r\n?/g, "\n");
+  });
+}
+
+/** Inspect an inherited ledger checkpoint without making it the active transaction. */
+export async function loadLedgerBeatCheckpoint(
+  ledgerPath: string,
+  beatIndex: number,
+): Promise<LedgerBeatCheckpoint> {
+  const source = await readFile(ledgerPath, "utf8");
+  const states = ledgerStates(source, ledgerPath);
+  if (beatIndex < 0 || beatIndex >= states.length)
+    throw new WriterError(`Cannot find Beat ${beatIndex + 1} in ${ledgerPath}.`);
+  const { beatBlock } = locateBeatBlock(source, ledgerPath, beatIndex);
+  const criteria = acceptanceCriteria(beatBlock, ledgerPath, beatIndex);
+  const checked = [...beatBlock.matchAll(/^- \[x\] (.+?)\s*$/gim)];
+  const evidence = [...beatBlock.matchAll(/^\s+- Evidence:\s*(\S.*)\s*$/gim)];
+  return {
+    criteria,
+    passingValidation: /^### Validation\s*$[\s\S]*?^- Result: pass\s*$/im.test(beatBlock),
+    completeEvidence: checked.length === criteria.length && evidence.length >= criteria.length,
+    source: beatBlock.trim().replace(/\r\n?/g, "\n"),
+  };
 }
 
 export async function loadLedgerAcceptanceCriteria(

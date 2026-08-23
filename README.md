@@ -176,8 +176,9 @@ through the configured manuscript template when present. Deleted tracked files r
 through Git.
 
 For a focused correction, use `/writer beat edit N <instruction>`. An unfinished active beat is
-repaired in place. Editing a passed beat instead asks `story-spec` to create the next versioned spec
-and ledger; the sealed prior revision remains immutable and manuscript prose is not changed until
+repaired in place. Editing a passed beat instead asks `story-spec` to create an adjacent `-Rev.md`
+delta, a complete materialized next-version `-Spec.md`, and a selective `-Run.md`. The sealed prior
+revision remains immutable, inherited beats stay passed, and manuscript prose is not changed until
 the new revision is activated and executed.
 
 After bootstrap, the `writer_record_continuity` model tool updates only the active validating beat's

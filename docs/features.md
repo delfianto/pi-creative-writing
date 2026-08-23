@@ -59,8 +59,9 @@ hard stop after one committed beat.
 
 `/writer beat edit N <instruction>` repairs an unfinished active beat in place. A passed beat is
 never reopened: the command hands the correction intent to `story-spec`, which creates the next
-versioned spec and ledger and determines affected downstream beats. The prior sealed revision stays
-immutable. Only a sealed immediate next revision with a matching ledger can be activated.
+versioned `-Rev.md`, materialized spec, and selective ledger and determines affected downstream
+beats. The prior sealed revision stays immutable. Only a sealed immediate next revision whose delta,
+contracts, inherited verification, and ledger states agree can be activated.
 
 ### Repeatable model experiments
 
