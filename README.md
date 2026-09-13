@@ -181,6 +181,12 @@ delta, a complete materialized next-version `-Spec.md`, and a selective `-Run.md
 revision remains immutable, inherited beats stay passed, and manuscript prose is not changed until
 the new revision is activated and executed.
 
+For a localized prose-only refinement after every beat has passed but before the run is finalized,
+use `/writer polish N <instruction>`. The guarded polish tool validates the candidate, confines
+exact replacements to that beat, and appends an auditable before/after record to the existing run
+ledger without changing the sealed spec. Contract or continuity changes still use the versioned
+correction workflow.
+
 After bootstrap, the `writer_record_continuity` model tool updates only the active validating beat's
 capsule. Set `continuity.require_on_commit: true` to require that update before commit. Draft and
 review prompts receive only recent and entity-relevant entries under `continuity.max_context_chars`;

@@ -23,6 +23,8 @@ const completionValues = [
   "execute",
   "execute next",
   "reset",
+  "polish",
+  "polish cancel",
   "status",
   "config",
   "debug",

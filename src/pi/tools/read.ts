@@ -7,6 +7,7 @@ import { loadSessionState } from "../../project/session.js";
 import { loadTimelineIndex } from "../../timeline/repository.js";
 import { selectTimelineContext } from "../../timeline/retrieval.js";
 import { loadSpec } from "../../workflow/spec.js";
+import { loadPolishTransaction } from "../../workflow/polish.js";
 import { loadActiveTransaction, loadWriterStatus, renderJson } from "../../workflow/transaction.js";
 import { toolError } from "./result.js";
 
@@ -34,16 +35,20 @@ export function registerWriterReadTools(pi: ExtensionAPI): void {
       name: "writer_get_context",
       label: "Writer context",
       description:
-        "Read the active beat's bounded, source-cited drafting context without changing files.",
+        "Read the active beat's or open polish beat's bounded, source-cited context without changing files.",
       parameters: Type.Object({}),
       async execute(_id, _params, _signal, _update, ctx) {
         try {
-          const transaction = await loadActiveTransaction(ctx.cwd);
+          const state = await loadSessionState(ctx.cwd);
+          const transaction = state.polish
+            ? await loadPolishTransaction(ctx.cwd)
+            : await loadActiveTransaction(ctx.cwd);
           const result = await assembleContext({
             root: ctx.cwd,
             config: transaction.config,
             spec: transaction.spec,
-            beatIndex: transaction.beatIndex,
+            beatIndex:
+              "beatIndex" in transaction ? transaction.beatIndex : transaction.polish.beat - 1,
           });
           return { content: [{ type: "text", text: renderJson(result) }], details: result };
         } catch (error) {

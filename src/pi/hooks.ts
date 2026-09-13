@@ -12,6 +12,7 @@ import { loadSessionState } from "../project/session.js";
 import { loadWorkspace } from "../project/workspace.js";
 import { TimelineBootstrapController } from "../timeline/bootstrap/controller.js";
 import { loadLedger, loadSpec, ledgerPathFor } from "../workflow/spec.js";
+import { loadPolishTransaction } from "../workflow/polish.js";
 import { refreshWriterStatus } from "./ui.js";
 import { guardWriterMutation } from "./mutation-guard.js";
 
@@ -86,6 +87,25 @@ export function registerWriterHooks(
         config.spec.requireSealed,
       );
       const ledger = await loadLedger(ledgerPathFor(spec.path));
+      if (state.polish) {
+        const transaction = await loadPolishTransaction(ctx.cwd);
+        const turn = await buildWriterTurnPrompt({
+          root: ctx.cwd,
+          config: transaction.config,
+          mode: state.mode ?? config.mode,
+          presetName: state.activePreset,
+          spec: transaction.spec,
+          beatIndex: transaction.polish.beat - 1,
+          operation: "polish",
+          baseSystemPrompt: piContext.systemPrompt,
+          systemPromptOptions: piContext.options,
+        });
+        assertWriterBriefAvailable(turn);
+        return {
+          systemPrompt: turn.systemPrompt,
+          message: writerContextMessage(turn.compilation.text),
+        };
+      }
       if (ledger.activeBeat === null) {
         const assets = resolvePromptAssets(config, state.activePreset, "commit");
         const systemPrompt = await buildWriterSystemPrompt({

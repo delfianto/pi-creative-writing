@@ -21,6 +21,51 @@ export interface BeatContinuityInput {
   warnings: string[];
 }
 
+export type ContinuityDigestSync = "updated" | "not-indexed" | "stale";
+
+export async function refreshPolishedContinuityDigests(options: {
+  root: string;
+  config: WriterConfig;
+  target: string;
+  beat: number;
+  beforeSourceDigest: string;
+  beforeBeatDigest: string;
+  afterSourceDigest: string;
+  afterBeatDigest: string;
+}): Promise<ContinuityDigestSync> {
+  const index = await loadTimelineIndex(options.root, options.config);
+  const relative = path.relative(options.root, options.target);
+  const entry = index.entries.find((item) => item.source === relative);
+  if (!entry) return "not-indexed";
+  const segment = entry.segments.find((item) => item.label === `Beat ${options.beat}`);
+  if (entry.digest === options.afterSourceDigest && segment?.digest === options.afterBeatDigest) {
+    await saveTimelineIndex(options.root, options.config, index);
+    return "updated";
+  }
+  if (
+    entry.digest !== options.beforeSourceDigest ||
+    !segment?.digest ||
+    segment.digest !== options.beforeBeatDigest
+  )
+    return "stale";
+  await saveTimelineIndex(options.root, options.config, {
+    ...index,
+    entries: index.entries.map((item) =>
+      item !== entry
+        ? item
+        : {
+            ...item,
+            digest: options.afterSourceDigest,
+            updatedAt: new Date().toISOString(),
+            segments: item.segments.map((value) =>
+              value === segment ? { ...value, digest: options.afterBeatDigest } : value,
+            ),
+          },
+    ),
+  });
+  return "updated";
+}
+
 function unique(values: string[]): string[] {
   return [...new Set(values.map((item) => item.trim()).filter(Boolean))];
 }

@@ -59,7 +59,7 @@ command remains a thin diagnostic adapter rather than owning prompt compilation.
 |---|---|---|
 | `*-Spec.md` | `story-spec` workflow/author | Extension reads; never writes. |
 | `*-Rev.md` | `story-spec` workflow/author | Sealed concise correction delta; extension validates activation metadata and never writes it. |
-| `*-Run.md` | Beat execution workflow | Extension reads and mutates transitions, validation, and evidence. |
+| `*-Run.md` | Beat execution workflow | Extension reads and mutates transitions, validation, evidence, and append-only completed-beat polish records. |
 | Target manuscript | Author plus guarded writer tool | Extension replaces only the active callout span; generic edit may change valid frontmatter only when the body is identical. |
 | Lore Markdown | Author/canon workflow | Extension reads only explicitly linked notes. |
 | `*-Review.md` | External reviewer such as `spicy-writer` | Not created by the extension; deleted only by a confirmed reset. |

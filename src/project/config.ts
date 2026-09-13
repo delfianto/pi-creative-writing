@@ -4,7 +4,14 @@ import { parse } from "yaml";
 import { WriterConfigError } from "../shared/errors.js";
 
 export type WriterMode = "brainstorm" | "spec" | "draft" | "rewrite" | "critique" | "lore";
-export type ContextOperation = "spec" | "draft" | "validate" | "accept" | "commit" | "review";
+export type ContextOperation =
+  | "spec"
+  | "draft"
+  | "validate"
+  | "accept"
+  | "commit"
+  | "review"
+  | "polish";
 export type PiContextScope = "project" | "inherited";
 export interface PromptProfile {
   contract: boolean;
@@ -24,6 +31,7 @@ const instructionSlots: Record<ContextOperation, AssetSlot[]> = {
   accept: [],
   commit: [],
   review: ["prose", "review"],
+  polish: ["prose"],
 };
 
 export interface ResolvedPromptAssets {
@@ -47,7 +55,15 @@ export interface WriterConfig {
 }
 
 const modes = new Set<WriterMode>(["brainstorm", "spec", "draft", "rewrite", "critique", "lore"]);
-const operations: ContextOperation[] = ["spec", "draft", "validate", "accept", "commit", "review"];
+const operations: ContextOperation[] = [
+  "spec",
+  "draft",
+  "validate",
+  "accept",
+  "commit",
+  "review",
+  "polish",
+];
 const defaultProfiles: Record<ContextOperation, PromptProfile> = {
   spec: { contract: false, prose: false, lore: true, proseRules: false },
   draft: { contract: true, prose: true, lore: true, proseRules: true },
@@ -55,6 +71,7 @@ const defaultProfiles: Record<ContextOperation, PromptProfile> = {
   accept: { contract: true, prose: true, lore: false, proseRules: false },
   commit: { contract: true, prose: false, lore: false, proseRules: false },
   review: { contract: true, prose: true, lore: true, proseRules: true },
+  polish: { contract: true, prose: true, lore: true, proseRules: true },
 };
 
 export const defaultConfig: WriterConfig = {
@@ -304,7 +321,10 @@ export function resolvePromptAssets(
 ): ResolvedPromptAssets {
   const preset = presetName ? config.presets[presetName] : undefined;
   if (presetName && !preset) throw new WriterConfigError(`Unknown writer preset: ${presetName}.`);
-  const globalRules = operation === "draft" || operation === "review" ? config.style.rules : [];
+  const globalRules =
+    operation === "draft" || operation === "review" || operation === "polish"
+      ? config.style.rules
+      : [];
   if (!preset)
     return {
       system: config.style.system,

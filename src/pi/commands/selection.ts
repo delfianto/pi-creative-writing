@@ -85,6 +85,7 @@ export const selectionCommands = [
           ...state,
           activeSpec: undefined,
           executionScope: undefined,
+          polish: undefined,
         });
         await refreshWriterStatus(ctx);
         ctx.ui.notify("Active writer spec cleared.", "info");
@@ -110,6 +111,7 @@ export const selectionCommands = [
         ...state,
         activeSpec: path.relative(ctx.cwd, spec.path),
         executionScope: undefined,
+        polish: undefined,
       });
       await refreshWriterStatus(ctx);
       ctx.ui.notify(`Active spec: ${path.relative(ctx.cwd, spec.path)}`, "info");

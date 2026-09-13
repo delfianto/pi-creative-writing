@@ -37,6 +37,7 @@ async function showWriterDashboard(
   const readiness = await inspectExecutionReadiness(ctx.cwd);
   const choices = status.activeSpec
     ? [
+        ...(status.polish ? ["Cancel open polish"] : []),
         ...(status.beatState === "complete" ? [] : ["Execute remaining spec"]),
         "Reset selected spec",
         "Select story spec",
@@ -53,6 +54,7 @@ async function showWriterDashboard(
     choices,
   );
   const routes: Record<string, string> = {
+    "Cancel open polish": "polish cancel",
     "Execute remaining spec": "execute",
     "Reset selected spec": "reset",
     "Select story spec": "spec",

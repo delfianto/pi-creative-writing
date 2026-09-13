@@ -164,6 +164,7 @@ export async function activateNextRevision(root: string, candidate: string): Pro
     activeSpec: relative,
     mode: "rewrite",
     executionScope: undefined,
+    polish: undefined,
   });
   return relative;
 }

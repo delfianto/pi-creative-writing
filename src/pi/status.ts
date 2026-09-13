@@ -12,5 +12,6 @@ export function writerStatusLabel(
     `Mode: ${state.mode ?? defaultMode}`,
   ];
   if (state.activePreset) parts.push(`Preset: ${state.activePreset}`);
+  if (state.polish) parts.push(`Polish: Beat ${state.polish.beat}`);
   return parts.join(" · ");
 }

@@ -4,11 +4,43 @@ import { type WriterMode } from "./config.js";
 
 export type WriterExecutionScope = "all" | "next";
 
+export interface WriterPolishEdit {
+  oldText: string;
+  newText: string;
+}
+
+export interface WriterPolishCandidate {
+  id: string;
+  summary: string;
+  edits: WriterPolishEdit[];
+  afterDigest: string;
+  beforeBeatDigest: string;
+  afterBeatDigest: string;
+  validation: {
+    ok: boolean;
+    status: string;
+    word_count: number;
+    target_words: number;
+    warnings: string[];
+    errors: string[];
+  };
+}
+
+export interface WriterPolishState {
+  spec: string;
+  beat: number;
+  instruction: string;
+  sourceDigest: string;
+  openedAt: string;
+  candidate?: WriterPolishCandidate;
+}
+
 export interface WriterSessionState {
   mode?: WriterMode;
   activeSpec?: string;
   activePreset?: string;
   executionScope?: WriterExecutionScope;
+  polish?: WriterPolishState;
 }
 const statePath = (root: string) => path.join(root, ".writer", "session.json");
 

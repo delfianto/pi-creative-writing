@@ -55,6 +55,7 @@ profiles:
   accept:   { contract: true,  prose: true,  lore: false, proseRules: false }
   commit:   { contract: true,  prose: false, lore: false, proseRules: false }
   review:   { contract: true,  prose: true,  lore: true,  proseRules: true  }
+  polish:   { contract: true,  prose: true,  lore: true,  proseRules: true  }
 
 presets:
   primary-draft:
@@ -296,6 +297,7 @@ unauthenticated. A missing, `null`, or blank model leaves Pi's current model unc
 | `accept` | `system`, `append` | none |
 | `commit` | `system`, `append` | none |
 | `review` | `system`, `append` | global `style.rules`, then `prose`, `review` |
+| `polish` | `system`, `append` | global `style.rules`, then `prose` |
 
 When `system` is present, its contents replace Pi's existing base prompt for that turn. The
 extension then adds Pi's append-system text, the loadout's `append`, project context files such as

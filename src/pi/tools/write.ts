@@ -4,9 +4,57 @@ import { recordBeatContinuity } from "../../timeline/continuity.js";
 import { replaceActiveBeat } from "../../workflow/draft.js";
 import { invalidateBeatVerification } from "../../workflow/spec.js";
 import { loadActiveTransaction } from "../../workflow/transaction.js";
+import { applyPolish } from "../../workflow/polish.js";
 import { toolError } from "./result.js";
 
 export function registerWriterWriteTools(pi: ExtensionAPI): void {
+  pi.registerTool(
+    defineTool({
+      name: "writer_apply_polish",
+      label: "Apply completed-beat polish",
+      description:
+        "Apply exact localized replacements inside the completed beat selected by /writer polish. The tool preserves canonical markers, rejects stale or cross-beat edits, mechanically validates the candidate, records exact edits and hashes in the run ledger, and synchronizes continuity digests when the existing capsule is current.",
+      parameters: Type.Object({
+        edits: Type.Array(
+          Type.Object({
+            old_text: Type.String({
+              description: "Exact text occurring once inside the selected beat.",
+            }),
+            new_text: Type.String({ description: "Localized replacement text." }),
+          }),
+          { description: "One or more non-overlapping exact replacements." },
+        ),
+        summary: Type.String({
+          description: "Concise description of what was polished; recorded in the run ledger.",
+        }),
+      }),
+      async execute(_id, params, _signal, _update, ctx) {
+        try {
+          const result = await applyPolish(
+            ctx.cwd,
+            params.edits.map((edit) => ({
+              oldText: edit.old_text,
+              newText: edit.new_text,
+            })),
+            params.summary,
+          );
+          return {
+            content: [
+              {
+                type: "text",
+                text: `Applied ${result.id} to Beat ${result.beat}; mechanical validation ${result.validation.status}, continuity ${result.continuity}.`,
+              },
+            ],
+            details: result,
+            terminate: true,
+          };
+        } catch (error) {
+          return toolError(error);
+        }
+      },
+    }),
+  );
+
   pi.registerTool(
     defineTool({
       name: "writer_record_continuity",

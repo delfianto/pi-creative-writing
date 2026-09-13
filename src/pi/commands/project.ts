@@ -9,6 +9,7 @@ import { inspectProject } from "../../project/audit.js";
 import { loadConfig, resolvePromptAssets } from "../../project/config.js";
 import { loadSessionState } from "../../project/session.js";
 import { loadActiveTransaction, loadWriterStatus, renderJson } from "../../workflow/transaction.js";
+import { loadPolishTransaction } from "../../workflow/polish.js";
 import { assertNoArguments, type WriterCommand } from "./types.js";
 
 const usages = {
@@ -96,14 +97,18 @@ export const projectCommands = [
     usage: usages.context,
     async execute(args, { ctx }) {
       assertNoArguments(args, usages.context);
-      const transaction = await loadActiveTransaction(ctx.cwd);
+      const state = await loadSessionState(ctx.cwd);
+      const transaction = state.polish
+        ? await loadPolishTransaction(ctx.cwd)
+        : await loadActiveTransaction(ctx.cwd);
       ctx.ui.notify(
         renderJson(
           await assembleContext({
             root: ctx.cwd,
             config: transaction.config,
             spec: transaction.spec,
-            beatIndex: transaction.beatIndex,
+            beatIndex:
+              "beatIndex" in transaction ? transaction.beatIndex : transaction.polish.beat - 1,
           }),
         ),
         "info",
@@ -115,9 +120,17 @@ export const projectCommands = [
     usage: usages.prompt,
     async execute(args, { ctx }) {
       assertNoArguments(args, usages.prompt);
-      const transaction = await loadActiveTransaction(ctx.cwd);
+      const state = await loadSessionState(ctx.cwd);
+      const transaction = state.polish
+        ? await loadPolishTransaction(ctx.cwd)
+        : await loadActiveTransaction(ctx.cwd);
       const mode = transaction.state.mode ?? transaction.config.mode;
-      const operation = resolveOperation(mode, transaction.ledger.states[transaction.beatIndex]);
+      const beatIndex =
+        "beatIndex" in transaction ? transaction.beatIndex : transaction.polish.beat - 1;
+      const operation =
+        "beatIndex" in transaction
+          ? resolveOperation(mode, transaction.ledger.states[transaction.beatIndex])
+          : "polish";
       const piContext = applyPiContextPolicy(
         ctx.cwd,
         transaction.config.pi.context,
@@ -130,7 +143,7 @@ export const projectCommands = [
         mode,
         presetName: transaction.state.activePreset,
         spec: transaction.spec,
-        beatIndex: transaction.beatIndex,
+        beatIndex,
         operation,
         baseSystemPrompt: piContext.systemPrompt,
         systemPromptOptions: piContext.options,
@@ -160,10 +173,16 @@ export const projectCommands = [
     async execute(args, { ctx }) {
       const userPrompt = args.join(" ").trim();
       const [config, state] = await Promise.all([loadConfig(ctx.cwd), loadSessionState(ctx.cwd)]);
-      const transaction = state.activeSpec ? await loadActiveTransaction(ctx.cwd) : undefined;
+      const transaction = state.activeSpec
+        ? state.polish
+          ? await loadPolishTransaction(ctx.cwd)
+          : await loadActiveTransaction(ctx.cwd)
+        : undefined;
       const mode = transaction?.state.mode ?? state.mode ?? config.mode;
       const operation = transaction
-        ? resolveOperation(mode, transaction.ledger.states[transaction.beatIndex])
+        ? "beatIndex" in transaction
+          ? resolveOperation(mode, transaction.ledger.states[transaction.beatIndex])
+          : "polish"
         : resolveOperation(mode, "drafting");
       const assets = resolvePromptAssets(config, state.activePreset, operation);
       const rawSystemPromptOptions = ctx.getSystemPromptOptions();
@@ -180,7 +199,8 @@ export const projectCommands = [
             mode,
             presetName: transaction.state.activePreset,
             spec: transaction.spec,
-            beatIndex: transaction.beatIndex,
+            beatIndex:
+              "beatIndex" in transaction ? transaction.beatIndex : transaction.polish.beat - 1,
             operation,
             baseSystemPrompt: piContext.systemPrompt,
             systemPromptOptions: piContext.options,

@@ -7,6 +7,7 @@ import {
 } from "../../project/session.js";
 import { openActiveBeat } from "../../workflow/beat-transaction.js";
 import { inspectExecutionReadiness } from "../../workflow/readiness.js";
+import { cancelPolishTransaction, openPolishTransaction } from "../../workflow/polish.js";
 import { previewActiveSpecReset, resetActiveSpec } from "../../workflow/reset.js";
 import { loadLedger, loadSpec, ledgerPathFor } from "../../workflow/spec.js";
 import { loadActiveTransaction, renderJson } from "../../workflow/transaction.js";
@@ -56,6 +57,16 @@ function correctionInstruction(spec: string, beat: number, instruction: string):
   ].join("\n");
 }
 
+function polishInstruction(spec: string, beat: number, instruction: string): string {
+  return [
+    `Polish only completed Beat ${beat} of ${spec}.`,
+    `Polish request: ${instruction}`,
+    "Call writer_get_context, then use writer_apply_polish once with exact localized old_text/new_text replacements and a concise summary.",
+    "Preserve the sealed contract, acceptance outcomes, canon, chronology, location, time, and canonical beat callout. Do not rewrite the whole beat or touch another beat.",
+    "If the request requires any contract or continuity change, stop and recommend /writer beat edit instead of applying it as polish.",
+  ].join("\n");
+}
+
 export const executionCommands = [
   {
     path: ["execute"],
@@ -82,6 +93,30 @@ export const executionCommands = [
           scope,
         ),
       );
+    },
+  },
+  {
+    path: ["polish"],
+    usage: "/writer polish <number> <instruction>",
+    summary: "apply a recorded prose-only polish to a completed, unfinalized beat",
+    async execute(args, { ctx, pi }) {
+      const beat = Number(args[0]);
+      const instruction = args.slice(1).join(" ").trim();
+      if (!Number.isSafeInteger(beat) || beat < 1 || !instruction)
+        throw new Error("Usage: /writer polish <number> <instruction>");
+      const polish = await openPolishTransaction(ctx.cwd, beat, instruction);
+      await refreshWriterStatus(ctx);
+      pi.sendUserMessage(polishInstruction(polish.spec, beat, instruction));
+    },
+  },
+  {
+    path: ["polish", "cancel"],
+    usage: "/writer polish cancel",
+    async execute(args, { ctx }) {
+      if (args.length) throw new Error("Usage: /writer polish cancel");
+      const cancelled = await cancelPolishTransaction(ctx.cwd);
+      await refreshWriterStatus(ctx);
+      ctx.ui.notify(cancelled ? "Writer polish cancelled." : "No writer polish is open.", "info");
     },
   },
   {

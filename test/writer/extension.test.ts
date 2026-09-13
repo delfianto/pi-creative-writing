@@ -79,6 +79,7 @@ test("entry point registers one command, guarded tools, and lifecycle hooks", ()
       "writer_get_timeline",
       "writer_manage_active_beat",
       "writer_activate_revision",
+      "writer_apply_polish",
       "writer_record_continuity",
       "writer_replace_active_beat",
     ],

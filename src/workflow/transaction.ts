@@ -20,6 +20,9 @@ export interface WriterStatus {
   activeBeat: number | null;
   beatState?: string;
   message?: string;
+  runStatus?: string | null;
+  polish?: { beat: number; instruction: string } | null;
+  beatsComplete?: boolean;
 }
 
 export function renderJson(value: unknown): string {
@@ -49,6 +52,11 @@ export async function loadWriterStatus(root: string): Promise<WriterStatus> {
     target: path.relative(root, spec.target),
     activeBeat: ledger.activeBeat === null ? null : ledger.activeBeat + 1,
     beatState: ledger.activeBeat === null ? "complete" : ledger.states[ledger.activeBeat],
+    runStatus: ledger.runStatus,
+    polish: state.polish
+      ? { beat: state.polish.beat, instruction: state.polish.instruction }
+      : null,
+    beatsComplete: ledger.activeBeat === null,
   };
 }
 

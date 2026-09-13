@@ -2,6 +2,7 @@ import { MalformedBeatMarkersError } from "../shared/errors.js";
 
 export interface BeatSpan {
   start: number;
+  contentStart: number;
   end: number;
   prose: string;
   location: string;
@@ -44,6 +45,7 @@ export function findBeatSpans(manuscript: string): Map<number, BeatSpan> {
     const end = matches[index + 1]?.index ?? manuscript.length;
     spans.set(beat, {
       start,
+      contentStart,
       end,
       prose: manuscript.slice(contentStart, end).trim(),
       location: match[2].trim(),

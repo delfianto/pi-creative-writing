@@ -63,6 +63,15 @@ versioned `-Rev.md`, materialized spec, and selective ledger and determines affe
 beats. The prior sealed revision stays immutable. Only a sealed immediate next revision whose delta,
 contracts, inherited verification, and ledger states agree can be activated.
 
+### Recorded completed-beat polish
+
+`/writer polish N <instruction>` covers small prose-only edits after every beat has passed but before
+the run is finalized. It does not reopen a beat or create a new spec version. Exact replacements
+remain confined to one canonical span, pass the configured mechanical validator, and are recorded
+with before/after hashes in the mutable run ledger. Current continuity capsules retain their
+semantics and receive new digests; stale capsules remain visibly stale. Contract, canon, chronology,
+location, time, or acceptance changes still require a controlled correction revision.
+
 ### Repeatable model experiments
 
 `/writer reset` provides a confirmed destructive reset for the selected sealed spec. It preserves

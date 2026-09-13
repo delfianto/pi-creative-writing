@@ -68,7 +68,7 @@ export async function resetActiveSpec(root: string): Promise<ResetResult> {
     config,
     path.relative(root, spec.target),
   );
-  await saveSessionState(root, { ...state, executionScope: undefined });
+  await saveSessionState(root, { ...state, executionScope: undefined, polish: undefined });
   return {
     spec: path.relative(root, spec.path),
     ledger: path.relative(root, ledgerPath),

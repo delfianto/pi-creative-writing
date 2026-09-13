@@ -56,6 +56,24 @@ test("does not duplicate a prose rules file Pi already loaded", async () => {
   assert.ok(!result.sources.includes("prose.md"));
 });
 
+test("compiles active prose and prose rules for a polish operation", async () => {
+  const { root, spec, target } = await fixture();
+  await writeFile(target, "> [!tip] Beat 1 — Observatory, 09:00\n\nMara crosses the room.\n");
+  const result = await compileWriterPrompt({
+    root,
+    config: { ...defaultConfig, style: { ...defaultConfig.style, rules: ["prose.md"] } },
+    mode: "draft",
+    spec: { path: spec, target, sealed: true },
+    beatIndex: 0,
+    basePromptChars: 1_000,
+    operation: "polish",
+  });
+  assert.equal(result.operation, "polish");
+  assert.match(result.text, /completed-beat polish transaction/);
+  assert.match(result.text, /ACTIVE BEAT PROSE:\nMara crosses the room/);
+  assert.match(result.text, /Avoid purple prose/);
+});
+
 test("respects the remaining total prompt budget", async () => {
   const { root, spec, target } = await fixture();
   const result = await compileWriterPrompt({

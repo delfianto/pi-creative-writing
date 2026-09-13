@@ -18,7 +18,18 @@ export interface RunLedger {
   path: string;
   states: BeatState[];
   activeBeat: number | null;
+  runStatus: RunStatus | null;
 }
+
+export type RunStatus = "pending" | "executing" | "reviewing" | "complete" | "blocked";
+
+const runStatuses = new Set<RunStatus>([
+  "pending",
+  "executing",
+  "reviewing",
+  "complete",
+  "blocked",
+]);
 
 export interface LedgerBeatCheckpoint {
   criteria: string[];
@@ -85,8 +96,17 @@ export async function loadBeatTargetWords(specPath: string, beatIndex: number): 
 
 export async function loadLedger(ledgerPath: string): Promise<RunLedger> {
   const source = await readFile(ledgerPath, "utf8");
+  const data = frontmatter(source);
   const states = ledgerStates(source, ledgerPath);
-  return { path: ledgerPath, states, activeBeat: activeBeatIndex(states) };
+  const status = data.status;
+  if (status !== undefined && (typeof status !== "string" || !runStatuses.has(status as RunStatus)))
+    throw new WriterError(`${ledgerPath} has an invalid run status.`);
+  return {
+    path: ledgerPath,
+    states,
+    activeBeat: activeBeatIndex(states),
+    runStatus: (status as RunStatus | undefined) ?? null,
+  };
 }
 
 function ledgerStates(source: string, ledgerPath: string): BeatState[] {
@@ -119,7 +139,12 @@ export async function transitionLedgerBeat(
   await writeFile(ledgerPath, updated, "utf8");
   const updatedStates = [...states];
   updatedStates[beatIndex] = target;
-  return { path: ledgerPath, states: updatedStates, activeBeat: activeBeatIndex(updatedStates) };
+  return {
+    path: ledgerPath,
+    states: updatedStates,
+    activeBeat: activeBeatIndex(updatedStates),
+    runStatus: (frontmatter(updated).status as RunStatus | undefined) ?? null,
+  };
 }
 
 export async function loadSpecAcceptanceCriteria(
@@ -315,6 +340,7 @@ export async function resetRunLedger(ledgerPath: string, now = new Date()): Prom
   const states = ledgerStates(source, ledgerPath);
   const timestamp = now.toISOString();
   let updated = source
+    .replace(/^## Polish Log\s*$[\s\S]*$/im, "")
     .replace(/^(status:\s*)(pending|executing|reviewing|complete|blocked)\s*$/im, "$1pending")
     .replace(/^(active_beat:\s*).+$/im, (_match, prefix: string) => `${prefix}1`)
     .replace(/^(started:\s*).+$/im, `$1${timestamp}`)
@@ -353,9 +379,9 @@ function locateBeatBlock(
   if (!heading || heading.index === undefined)
     throw new WriterError(`Cannot find Beat ${number} in ${ledgerPath}.`);
   const afterHeading = heading.index + heading[0].length;
-  const followingBeat = /^## Beat \d+:/gim;
-  followingBeat.lastIndex = afterHeading;
-  const boundary = followingBeat.exec(source)?.index ?? source.length;
+  const followingSection = /^## (?:Beat \d+:|Final Verification|Polish Log)\s*.*$/gim;
+  followingSection.lastIndex = afterHeading;
+  const boundary = followingSection.exec(source)?.index ?? source.length;
   return { number, afterHeading, boundary, beatBlock: source.slice(afterHeading, boundary) };
 }
 

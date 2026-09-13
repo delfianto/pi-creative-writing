@@ -308,6 +308,29 @@ The Markdown body below that frontmatter describes only the requested change. Se
 `contract_changed: false` for prose-only refinement; activation then requires every materialized v2
 beat contract to remain exactly equal to v1.
 
+## Completed-beat polish
+
+When every beat has passed but the run has not been finalized, apply a small prose-only refinement
+without reopening the beat or creating a new spec version:
+
+```text
+/writer polish 2 remove the repeated sentence and tighten the reply
+```
+
+The command opens a short-lived polish transaction for exactly one canonical beat. The model reads
+that beat's bounded context and calls `writer_apply_polish` with exact `old_text`/`new_text`
+replacements. The tool refuses stale, ambiguous, overlapping, marker-changing, cross-beat, or broad
+changes; validates a temporary candidate with the configured `story-spec` validator; atomically
+writes the manuscript; and appends hashes, validator results, instruction, summary, and exact edits
+to `## Polish Log` in the current `-Run.md`. The sealed `-Spec.md` remains byte-for-byte unchanged.
+
+If the current continuity entry and selected beat capsule match the pre-polish hashes, the tool
+updates only their mechanical digests. It does not reinterpret the semantic capsule. Missing or
+already-stale continuity is recorded in the polish entry instead of silently blessed. Use a
+versioned `/writer beat edit` correction whenever plot, canon, chronology, location, time,
+acceptance outcomes, or continuity meaning changes. `/writer polish cancel` abandons an open
+transaction without changing the manuscript or ledger.
+
 ## Command reference
 
 | Command | Effect |
@@ -327,6 +350,8 @@ beat contract to remain exactly equal to v1.
 | `/writer prompt` | Show the resolved operation, brief, manifest, and budget information. |
 | `/writer debug [USER_INPUT]` | Dry-run and display the stable system prompt, hidden writer context message, explicit channel-routing checks, optional simulated user input, resolved assets, manifest, and budgets as readable multiline YAML without invoking the model. |
 | `/writer execute [next]` | Execute every remaining beat and the story-spec completion pipeline; `next` explicitly stops after one beat. |
+| `/writer polish N INSTRUCTION` | Apply one recorded, contract-neutral polish to a completed beat before finalization. |
+| `/writer polish cancel` | Abandon the open polish transaction without changing story artifacts. |
 | `/writer reset` | Confirm deletion of the current attempt and reset the selected sealed spec to a clean Beat 1 execution. |
 | `/writer beat edit N INSTRUCTION` | Repair the active beat or initiate a controlled revision for a passed beat. |
 | `/writer timeline` | Show bootstrap state, indexed entry count, model, and output path. |
@@ -370,6 +395,7 @@ execution—not every inactive preset—is ready. It refreshes on session start 
 | `writer_get_timeline` | None | Retrieve recent and query-matching continuity under the configured hard budget. |
 | `writer_manage_active_beat` | Run ledger | Open, validate, accept, or commit only the legal active beat. |
 | `writer_activate_revision` | Session selection only | Select a sealed immediate revision whose adjacent `-Rev.md`, materialized spec, and selective ledger agree. |
+| `writer_apply_polish` | Target manuscript, run ledger, continuity digests | Apply exact completed-beat replacements, validate them, and append an auditable polish record. |
 | `writer_replace_active_beat` | Target manuscript only | Construct the canonical callout and replace its active prose span. |
 | `writer_record_continuity` | Timeline Markdown and machine index | Upsert only the active validating beat's bounded capsule using extension-owned source metadata. |
 

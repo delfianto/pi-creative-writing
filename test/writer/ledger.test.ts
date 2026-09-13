@@ -58,9 +58,11 @@ async function fixture(): Promise<string> {
 
 test("opens only the first pending beat and preserves the rest of the ledger", async () => {
   const file = await fixture();
+  assert.equal((await loadLedger(file)).runStatus, "pending");
   const updated = await transitionLedgerBeat(file, 0, "drafting");
   assert.deepEqual(updated.states, ["drafting", "pending"]);
   assert.equal(updated.activeBeat, 0);
+  assert.equal(updated.runStatus, "pending");
   const source = await readFile(file, "utf8");
   assert.match(source, /## Beat 1: Arrival[\s\S]*?- Status: drafting/);
   assert.match(source, /## Beat 2: Argument[\s\S]*?- Status: pending/);

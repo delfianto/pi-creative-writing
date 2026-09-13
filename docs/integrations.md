@@ -41,6 +41,12 @@ Use `story-spec` to author, revise, and seal those artifacts. Then select the re
 `/writer spec`. The extension never edits the sealed spec; it mutates only the run ledger and the
 guarded manuscript span.
 
+After all beats pass but before the run is finalized, `/writer polish N <instruction>` may apply a
+small contract- and continuity-neutral refinement without creating a new story-spec version. The
+extension records its exact patch and validator result in the mutable run ledger. Any change to a
+sealed requirement or semantic continuity still belongs to `story-spec`'s versioned correction
+workflow.
+
 `/writer execute` explicitly invokes `story-spec`'s full `execute` workflow. The model processes all
 remaining beats, but each beat still passes through a separate writer-owned transaction and fresh
 `writer_get_context` call before the next begins. `/writer execute next` invokes the skill's
