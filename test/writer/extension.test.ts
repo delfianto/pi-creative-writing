@@ -25,6 +25,7 @@ function harness() {
   const commands = new Map<string, CapturedCommand>();
   const tools: CapturedTool[] = [];
   const hooks = new Map<string, Hook>();
+  const selectedModels: unknown[] = [];
   const api = {
     registerCommand(name: string, command: CapturedCommand) {
       commands.set(name, command);
@@ -35,12 +36,13 @@ function harness() {
     on(name: string, hook: Hook) {
       hooks.set(name, hook);
     },
-    async setModel() {
+    async setModel(model: unknown) {
+      selectedModels.push(model);
       return true;
     },
   } as unknown as ExtensionAPI;
   writerExtension(api);
-  return { commands, tools, hooks };
+  return { commands, tools, hooks, selectedModels };
 }
 
 function context(root: string) {
@@ -91,6 +93,74 @@ test("entry point registers one command, guarded tools, and lifecycle hooks", ()
     [...registered.hooks.keys()],
     ["tool_call", "before_agent_start", "context", "session_start", "session_shutdown"],
   );
+});
+
+test("session start restores the active preset model when Pi starts with another model", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "writer-extension-model-"));
+  await Promise.all([
+    mkdir(path.join(root, ".pi"), { recursive: true }),
+    mkdir(path.join(root, ".writer")),
+  ]);
+  await Promise.all([
+    writeFile(
+      path.join(root, ".pi", "writer.yaml"),
+      "presets:\n  literary:\n    model: provider/prose-model\n    assets: {}\n",
+    ),
+    writeFile(path.join(root, ".writer", "session.json"), '{"activePreset":"literary"}\n'),
+  ]);
+  const registered = harness();
+  const hook = registered.hooks.get("session_start");
+  assert.ok(hook);
+  const observed = context(root);
+  const presetModel = { provider: "provider", id: "prose-model" };
+  Object.assign(observed.ctx, {
+    model: { provider: "provider", id: "default-model" },
+    modelRegistry: {
+      find(provider: string, modelId: string) {
+        return provider === presetModel.provider && modelId === presetModel.id
+          ? presetModel
+          : undefined;
+      },
+    },
+  });
+
+  await hook(
+    { type: "session_start", reason: "startup" },
+    observed.ctx as unknown as ExtensionContext,
+  );
+
+  assert.deepEqual(registered.selectedModels, [presetModel]);
+});
+
+test("session start does not reselect an already restored preset model", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "writer-extension-model-"));
+  await Promise.all([
+    mkdir(path.join(root, ".pi"), { recursive: true }),
+    mkdir(path.join(root, ".writer")),
+  ]);
+  await Promise.all([
+    writeFile(
+      path.join(root, ".pi", "writer.yaml"),
+      "presets:\n  literary:\n    model: provider/prose-model\n    assets: {}\n",
+    ),
+    writeFile(path.join(root, ".writer", "session.json"), '{"activePreset":"literary"}\n'),
+  ]);
+  const registered = harness();
+  const hook = registered.hooks.get("session_start");
+  assert.ok(hook);
+  const observed = context(root);
+  const presetModel = { provider: "provider", id: "prose-model" };
+  Object.assign(observed.ctx, {
+    model: presetModel,
+    modelRegistry: { find: () => presetModel },
+  });
+
+  await hook(
+    { type: "session_start", reason: "resume" },
+    observed.ctx as unknown as ExtensionContext,
+  );
+
+  assert.deepEqual(registered.selectedModels, []);
 });
 
 test("writer command routes help and reports unknown commands through one error boundary", async () => {

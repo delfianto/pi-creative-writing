@@ -285,7 +285,9 @@ presets:
 
 `/writer preset literary-draft` activates the loadout. If `model` is present, activation
 also asks Pi to switch models; activation fails atomically if that provider/model is unavailable or
-unauthenticated. A missing, `null`, or blank model leaves Pi's current model unchanged.
+unauthenticated. On session start, the extension also restores the configured model for the active
+preset when Pi has started with a different model. A missing, `null`, or blank model leaves Pi's
+current model unchanged.
 
 ### Asset slots by operation
 

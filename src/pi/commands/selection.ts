@@ -4,6 +4,7 @@ import { loadSessionState, saveSessionState } from "../../project/session.js";
 import { listStorySpecs } from "../../project/spec-discovery.js";
 import { loadWorkspace } from "../../project/workspace.js";
 import { loadLedger, loadSpec, ledgerPathFor } from "../../workflow/spec.js";
+import { applyPresetModel } from "../preset.js";
 import { refreshWriterStatus } from "../ui.js";
 import { commandPath } from "./path.js";
 import { assertNoArguments, type WriterCommand, type WriterCommandEnvironment } from "./types.js";
@@ -33,18 +34,7 @@ async function activatePreset(
   }
   const preset = config.presets[name];
   if (!preset) throw new Error(`Unknown writer preset: ${name}`);
-  if (preset.model) {
-    const separator = preset.model.indexOf("/");
-    if (separator < 1 || separator === preset.model.length - 1)
-      throw new Error(`Preset ${name} model must use provider/model format.`);
-    const model = ctx.modelRegistry.find(
-      preset.model.slice(0, separator),
-      preset.model.slice(separator + 1),
-    );
-    if (!model) throw new Error(`Preset ${name} model is unavailable: ${preset.model}`);
-    if (!(await pi.setModel(model)))
-      throw new Error(`Pi could not activate ${preset.model}; check provider authentication.`);
-  }
+  await applyPresetModel(pi, ctx, name, preset.model);
   const state = await loadSessionState(ctx.cwd);
   await saveSessionState(ctx.cwd, { ...state, activePreset: name });
   await refreshWriterStatus(ctx);

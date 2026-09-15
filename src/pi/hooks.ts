@@ -15,6 +15,7 @@ import { loadLedger, loadSpec, ledgerPathFor } from "../workflow/spec.js";
 import { loadPolishTransaction } from "../workflow/polish.js";
 import { refreshWriterStatus } from "./ui.js";
 import { guardWriterMutation } from "./mutation-guard.js";
+import { applyPresetModel } from "./preset.js";
 
 const writerContextType = "pi-creative-writing-context";
 
@@ -167,6 +168,19 @@ export function registerWriterHooks(
   });
 
   pi.on("session_start", async (_event, ctx) => {
+    try {
+      const [state, config] = await Promise.all([loadSessionState(ctx.cwd), loadConfig(ctx.cwd)]);
+      if (state.activePreset) {
+        await applyPresetModel(
+          pi,
+          ctx,
+          state.activePreset,
+          config.presets[state.activePreset]?.model,
+        );
+      }
+    } catch (error) {
+      ctx.ui.notify(`Writer preset model was not restored: ${(error as Error).message}`, "warning");
+    }
     await refreshWriterStatus(ctx);
   });
 
