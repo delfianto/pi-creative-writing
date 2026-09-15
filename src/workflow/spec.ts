@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parse } from "yaml";
-import { artifactPath } from "../project/artifacts.js";
+import { artifactPath, storyIdentity } from "../project/artifacts.js";
 import { NoActiveSpecError, UnsealedSpecError, WriterError } from "../shared/errors.js";
 import {
   assertActiveBeat,
@@ -166,6 +166,18 @@ export async function loadSpecAcceptanceCriteria(
 ): Promise<string[]> {
   const source = await readFile(specPath, "utf8");
   return acceptanceCriteria(locateSpecBeatBlock(source, specPath, beatIndex), specPath, beatIndex);
+}
+
+/**
+ * The sealed criteria remain the contract and must lead the execution checklist unchanged.
+ * A ledger may append stricter, run-local checks, which become evidence-gated like every other
+ * acceptance item without changing the sealed spec.
+ */
+export function ledgerAcceptanceCoversSpec(sealed: string[], ledger: string[]): boolean {
+  return (
+    ledger.length >= sealed.length &&
+    sealed.every((criterion, index) => criterion === ledger[index])
+  );
 }
 
 /** Load complete materialized beat contracts for revision inheritance checks. */
@@ -448,7 +460,9 @@ function locateSpecBeatBlock(source: string, specPath: string, beatIndex: number
 }
 
 export function ledgerPathFor(specPath: string): string {
-  if (!specPath.endsWith("-Spec.md"))
-    throw new NoActiveSpecError(`Expected a story-spec filename ending in -Spec.md: ${specPath}`);
+  if (!storyIdentity(specPath))
+    throw new NoActiveSpecError(
+      `Expected a numbered story-spec filename ending in -10-Spec.md: ${specPath}`,
+    );
   return artifactPath(specPath, "exec");
 }

@@ -5,27 +5,35 @@ import { writerStatusLabel } from "../../src/pi/status.js";
 test("renders active writer state for Pi's status widget", () => {
   assert.equal(
     writerStatusLabel(
-      { activeSpec: "Specs/1.04-v2-Spec.md", activePreset: "indonesian", mode: "draft" },
+      {
+        activeSpec: "Specs/1.04.1/1.04.1-10-Spec.md",
+        activePreset: "indonesian",
+        mode: "draft",
+      },
       "spec",
     ),
-    "Writer · Spec: Specs/1.04-v2-Spec.md · Mode: draft · Preset: indonesian",
+    "Writer · Spec: 1.04.1 · Mode: draft · Preset: indonesian",
   );
   assert.equal(writerStatusLabel({}, "draft"), "Writer · Spec: none · Mode: draft");
   assert.equal(
     writerStatusLabel(
-      { activeSpec: "Specs/1.04-v2-Spec.md", activePreset: "literary", mode: "rewrite" },
+      {
+        activeSpec: "Specs/1.04.2/1.04.2-10-Spec.md",
+        activePreset: "literary",
+        mode: "rewrite",
+      },
       "draft",
       true,
     ),
-    "Writer ✓ · Spec: Specs/1.04-v2-Spec.md · Mode: rewrite · Preset: literary",
+    "Writer ✓ · Spec: 1.04.2 · Mode: rewrite · Preset: literary",
   );
   assert.equal(
     writerStatusLabel(
       {
-        activeSpec: "Specs/1.04-v2-Spec.md",
+        activeSpec: "Specs/1.04.2/1.04.2-10-Spec.md",
         mode: "draft",
         polish: {
-          spec: "Specs/1.04-v2-Spec.md",
+          spec: "Specs/1.04.2/1.04.2-10-Spec.md",
           beat: 2,
           instruction: "Tighten the reply.",
           sourceDigest: "abc",
@@ -35,6 +43,6 @@ test("renders active writer state for Pi's status widget", () => {
       "draft",
       true,
     ),
-    "Writer ✓ · Spec: Specs/1.04-v2-Spec.md · Mode: draft · Polish: Beat 2",
+    "Writer ✓ · Spec: 1.04.2 · Mode: draft · Polish: Beat 2",
   );
 });

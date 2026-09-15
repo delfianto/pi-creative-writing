@@ -15,15 +15,15 @@ test("reset command makes no changes when confirmation is declined", async () =>
   const root = await mkdtemp(path.join(os.tmpdir(), "writer-reset-cancel-"));
   await Promise.all([mkdir(path.join(root, "Scenes")), mkdir(path.join(root, "Specs"))]);
   const target = path.join(root, "Scenes", "1.md");
-  const ledger = path.join(root, "Specs", "1-v1-Run.md");
+  const ledger = path.join(root, "Specs", "1.1-20-Exec.md");
   await Promise.all([
     writeFile(
-      path.join(root, "Specs", "1-v1-Spec.md"),
+      path.join(root, "Specs", "1.1-10-Spec.md"),
       "---\nstatus: sealed\nsealed: 2026-08-23\ntarget: Scenes/1.md\n---\n\n### Beat 1: Test (~10 words)\n",
     ),
-    writeFile(ledger, "---\nspec: 1-v1-Spec.md\n---\n\n## Beat 1: Test\n\n- Status: passed\n"),
+    writeFile(ledger, "---\nspec: 1.1-10-Spec.md\n---\n\n## Beat 1: Test\n\n- Status: passed\n"),
     writeFile(target, "keep this attempt"),
-    saveSessionState(root, { activeSpec: "Specs/1-v1-Spec.md" }),
+    saveSessionState(root, { activeSpec: "Specs/1.1-10-Spec.md" }),
   ]);
   const environment = {
     ctx: {
@@ -51,9 +51,9 @@ test("resets an active spec without modifying its sealed contract", async () => 
     mkdir(path.join(root, "Scenes")),
     mkdir(path.join(root, "Specs")),
   ]);
-  const specPath = path.join(root, "Specs", "2-v1-Spec.md");
-  const ledgerPath = path.join(root, "Specs", "2-v1-Run.md");
-  const reviewPath = path.join(root, "Specs", "2-v1-Review.md");
+  const specPath = path.join(root, "Specs", "2.1-10-Spec.md");
+  const ledgerPath = path.join(root, "Specs", "2.1-20-Exec.md");
+  const reviewPath = path.join(root, "Specs", "2.1-30-Gate.md");
   const targetPath = path.join(root, "Scenes", "2.md");
   const spec = `---
 status: sealed
@@ -74,7 +74,7 @@ target: Scenes/2.md
 - A choice is made.
 `;
   const ledger = `---
-spec: 2-v1-Spec.md
+spec: 2.1-10-Spec.md
 target: Scenes/2.md
 started: 2026-08-20T00:00:00.000Z
 updated: 2026-08-21T00:00:00.000Z
@@ -130,10 +130,10 @@ active_beat: null
   await Promise.all([
     writeFile(specPath, spec),
     writeFile(ledgerPath, ledger),
-    writeFile(reviewPath, "old review"),
+    writeFile(reviewPath, "---\nstatus: resolved\n---\n\nold review\n"),
     writeFile(targetPath, "old model attempt"),
     saveSessionState(root, {
-      activeSpec: "Specs/2-v1-Spec.md",
+      activeSpec: "Specs/2.1-10-Spec.md",
       activePreset: "experimental-model",
       mode: "draft",
       executionScope: "all",
@@ -183,16 +183,16 @@ active_beat: null
   });
 
   assert.deepEqual(await previewActiveSpecReset(root), {
-    spec: "Specs/2-v1-Spec.md",
-    ledger: "Specs/2-v1-Run.md",
+    spec: "Specs/2.1-10-Spec.md",
+    ledger: "Specs/2.1-20-Exec.md",
     target: "Scenes/2.md",
-    review: "Specs/2-v1-Review.md",
+    review: "Specs/2.1-30-Gate.md",
   });
   const result = await resetActiveSpec(root);
 
   assert.equal(await readFile(specPath, "utf8"), spec);
   await assert.rejects(() => readFile(targetPath, "utf8"), { code: "ENOENT" });
-  await assert.rejects(() => readFile(reviewPath, "utf8"), { code: "ENOENT" });
+  assert.match(await readFile(reviewPath, "utf8"), /^status: stale$/m);
   assert.deepEqual((await loadLedger(ledgerPath)).states, ["pending", "pending"]);
   const resetLedger = await readFile(ledgerPath, "utf8");
   assert.match(resetLedger, /^status: pending$/m);
@@ -202,17 +202,16 @@ active_beat: null
   assert.equal((await loadTimelineIndex(root, defaultConfig)).entries[0]?.source, "Scenes/1.md");
   assert.equal((await loadTimelineIndex(root, defaultConfig)).entries.length, 1);
   assert.deepEqual(await loadSessionState(root), {
-    activeSpec: "Specs/2-v1-Spec.md",
+    activeSpec: "Specs/2.1-10-Spec.md",
     activePreset: "experimental-model",
     mode: "draft",
   });
   assert.deepEqual(result, {
-    spec: "Specs/2-v1-Spec.md",
-    ledger: "Specs/2-v1-Run.md",
+    spec: "Specs/2.1-10-Spec.md",
+    ledger: "Specs/2.1-20-Exec.md",
     target: "Scenes/2.md",
-    review: "Specs/2-v1-Review.md",
+    review: "Specs/2.1-30-Gate.md",
     removedTarget: true,
-    removedReview: true,
     removedTimelineEntry: true,
     beatsReset: 2,
   });

@@ -57,12 +57,11 @@ command remains a thin diagnostic adapter rather than owning prompt compilation.
 
 | Artifact | Owner | Read/write behavior |
 |---|---|---|
-| `*-Spec.md` | `story-spec` workflow/author | Extension reads; never writes. |
-| `*-Rev.md` (legacy only) | `story-spec` workflow/author | Sealed correction delta; new families put revision metadata in the next spec. |
-| `*-20-Exec.md` | Beat execution workflow | Extension reads and mutates transitions, validation, and evidence. Legacy families use `-Run.md`. |
+| `*-10-Spec.md` | `story-spec` workflow/author | Extension reads; never writes. Revision metadata lives in the next spec. |
+| `*-20-Exec.md` | Beat execution workflow | Extension reads and mutates transitions, validation, and evidence. |
 | Target manuscript | Author plus guarded writer tool | Extension replaces only the active callout span; generic edit may change valid frontmatter only when the body is identical. |
 | Lore Markdown | Author/canon workflow | Extension reads only explicitly linked notes. |
-| `*-30-Gate.md` | External reviewer plus writer recorder | Actual reviewer findings and snapshot hashes; writer tools append attempts. Legacy families use `-Review.md`. |
+| `*-30-Gate.md` | External reviewer plus writer recorder | Actual reviewer findings and snapshot hashes; writer tools append attempts. |
 | `*-40-Changes.md` | Extension | Append-only correction checkpoints, exact prose changes, and reset snapshots. |
 | `.writer/session.json` | Extension | Stores selected mode, spec, preset, and active execution scope for this project. |
 | `Timeline.md` (configurable) | Extension-derived, author-inspectable | Compact plot continuity; never overrides manuscript canon. |
@@ -71,8 +70,8 @@ command remains a thin diagnostic adapter rather than owning prompt compilation.
 
 `/writer reset` is the explicit destructive exception to ordinary artifact preservation. After
 interactive confirmation, the extension archives execution/manuscript/review snapshots in Changes,
-deletes the active target, resets the execution ledger, and removes derived continuity. Numbered
-Gate history remains stale; legacy Review is deleted after archival. The sealed spec stays intact.
+deletes the active target, resets the execution ledger, and removes derived continuity. Gate history
+remains stale, and the sealed spec stays intact.
 
 The execution ledger sits beside its spec. For `Specs/1.04.2/1.04.2-10-Spec.md`, the ledger is
 `Specs/1.04.2/1.04.2-20-Exec.md`. The manuscript target comes from the spec's YAML frontmatter and resolves
@@ -81,8 +80,8 @@ from the Pi project directory.
 A contract revision creates a sibling identity folder. Its complete sealed spec names the
 project-relative `base_spec`, lists one-based `affected_beats`, and declares `contract_changed: true`.
 Unaffected contracts and passed checkpoints are inherited exactly; affected and unfinished beats
-start pending. Legacy `-vN` families retain the adjacent sealed Rev protocol. Prose repairs against
-an unchanged contract use an explicit same-version correction attempt. See [artifacts](artifacts.md).
+start pending. Prose repairs against an unchanged contract use an explicit same-version correction
+attempt. See [artifacts](artifacts.md).
 
 ## Spec and ledger parsing
 
@@ -91,8 +90,10 @@ The selected spec must contain YAML frontmatter with a non-empty `target` string
 
 Beat contracts are sections headed `### Beat N:`. The extension expects each contract's acceptance
 criteria beneath `**Acceptance Criteria:**`. The run ledger must have matching `## Beat N` sections,
-a `- Status: <state>` line, and a `### Acceptance` section containing the exact criterion text.
-Evidence is attached to that copied criterion, so paraphrasing it in the ledger breaks the mapping.
+a `- Status: <state>` line, and a `### Acceptance` section beginning with the exact sealed criteria
+in order. Evidence is attached to each checklist item, so paraphrasing or reordering a sealed
+criterion breaks the mapping. Stricter run-local checks may be appended and become mandatory for
+that execution checkpoint.
 
 The external `story-spec` skill remains canonical for the full artifact format. The extension
 parses only the fields required to guard its workflow.
@@ -256,9 +257,9 @@ parent directories and file, first copying the configured `manuscript.template` 
 set. Templates must remain inside the project and never replace an existing target. Generic Pi
 `write` and `edit` calls are blocked for every sealed spec
 and for the active spec, adjacent run ledger, and target manuscript. Unsealed next-revision artifacts
-remain writable by `story-spec`; sealed specs and revision deltas are immutable. Activation requires
-a sealed immediate next version with correction metadata (an adjacent `-Rev.md` only for legacy families), the same chapter and manuscript
-target, exact inherited contracts, and a selective matching ledger. Shell access is not a filesystem
+remain writable by `story-spec`; sealed specs are immutable. Activation requires a sealed immediate
+next version with correction metadata, the same chapter and manuscript target, exact inherited
+contracts, and a selective matching ledger. Shell access is not a filesystem
 sandbox, so generated execution instructions also prohibit shell-based mutation of protected story
 artifacts.
 

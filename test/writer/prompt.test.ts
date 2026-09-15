@@ -13,7 +13,7 @@ async function fixture() {
   await mkdir(path.join(root, "Lore"), { recursive: true });
   await mkdir(path.join(root, "Scenes"), { recursive: true });
   await mkdir(path.join(root, "Specs"), { recursive: true });
-  const spec = path.join(root, "Specs", "Chapter-01-v1-Spec.md");
+  const spec = path.join(root, "Specs", "1.1-10-Spec.md");
   const target = path.join(root, "Scenes", "Chapter-01.md");
   await writeFile(
     spec,

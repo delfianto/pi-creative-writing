@@ -132,7 +132,8 @@ export function registerWriterWriteTools(pi: ExtensionAPI): void {
         "Write or repair prose only in the legal active story-spec beat while it is drafting, validating, or blocked. If the target manuscript does not exist, the tool initializes it from the configured project template when present, then creates missing in-project parent directories. Repair writes clear stale validation and acceptance evidence. The tool creates and verifies its canonical Obsidian callout; it cannot edit another beat or a sealed spec.",
       parameters: Type.Object({
         location: Type.String({
-          description: "Location displayed in the beat callout. It must be non-empty and contain no newline.",
+          description:
+            "Location displayed in the beat callout. It must be non-empty and contain no newline.",
         }),
         time: Type.String({
           description: "Scene time displayed in the beat callout, using 24-hour HH:MM format.",

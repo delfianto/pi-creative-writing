@@ -195,7 +195,7 @@ test("prompt hook ignores inactive workspaces but blocks turns for a broken acti
   await mkdir(path.join(root, ".writer"));
   await writeFile(
     path.join(root, ".writer", "session.json"),
-    '{"activeSpec":"Specs/1-v1-Spec.md"}\n',
+    '{"activeSpec":"Specs/1.1-10-Spec.md"}\n',
   );
   const active = context(root);
   const result = (await hook(
@@ -271,17 +271,17 @@ test("prompt hook replaces Pi's base prompt with the preset system asset", async
     writeFile(path.join(root, ".pi", "preset-append.md"), "PRESET_APPEND_MARKER\n"),
     writeFile(path.join(root, ".pi", "global-prose.md"), "GLOBAL_PROSE_MARKER\n"),
     writeFile(
-      path.join(root, "Specs", "1-v1-Spec.md"),
+      path.join(root, "Specs", "1.1-10-Spec.md"),
       "---\nstatus: sealed\nsealed: now\ntarget: Scenes/1.md\n---\n\n### Beat 1: Arrival (~10 words)\n\n### Acceptance\n\n- Arrival is shown.\n",
     ),
     writeFile(
-      path.join(root, "Specs", "1-v1-Run.md"),
-      "---\nspec: 1-v1-Spec.md\n---\n\n## Beat 1: Arrival\n\n- Status: drafting\n\n### Acceptance\n\n- [ ] Arrival is shown.\n",
+      path.join(root, "Specs", "1.1-20-Exec.md"),
+      "---\nspec: 1.1-10-Spec.md\n---\n\n## Beat 1: Arrival\n\n- Status: drafting\n\n### Acceptance\n\n- [ ] Arrival is shown.\n",
     ),
     writeFile(path.join(root, "Scenes", "1.md"), ""),
     writeFile(
       path.join(root, ".writer", "session.json"),
-      '{"activeSpec":"Specs/1-v1-Spec.md","activePreset":"precise","mode":"draft"}\n',
+      '{"activeSpec":"Specs/1.1-10-Spec.md","activePreset":"precise","mode":"draft"}\n',
     ),
   ]);
   const registered = harness();
@@ -315,8 +315,8 @@ test("prompt hook replaces Pi's base prompt with the preset system asset", async
   assert.match(result.message.content, /<writer-harness>/);
 
   await writeFile(
-    path.join(root, "Specs", "1-v1-Run.md"),
-    "---\nspec: 1-v1-Spec.md\n---\n\n## Beat 1: Arrival\n\n- Status: passed\n\n### Acceptance\n\n- [x] Arrival is shown.\n",
+    path.join(root, "Specs", "1.1-20-Exec.md"),
+    "---\nspec: 1.1-10-Spec.md\n---\n\n## Beat 1: Arrival\n\n- Status: passed\n\n### Acceptance\n\n- [x] Arrival is shown.\n",
   );
   const completed = (await hook(
     {
@@ -334,8 +334,8 @@ test("prompt hook replaces Pi's base prompt with the preset system asset", async
   assert.equal(completed.systemPrompt, result.systemPrompt);
   assert.equal(completed.message, undefined);
   await writeFile(
-    path.join(root, "Specs", "1-v1-Run.md"),
-    "---\nspec: 1-v1-Spec.md\n---\n\n## Beat 1: Arrival\n\n- Status: drafting\n\n### Acceptance\n\n- [ ] Arrival is shown.\n",
+    path.join(root, "Specs", "1.1-20-Exec.md"),
+    "---\nspec: 1.1-10-Spec.md\n---\n\n## Beat 1: Arrival\n\n- Status: drafting\n\n### Acceptance\n\n- [ ] Arrival is shown.\n",
   );
 
   const writer = registered.commands.get("writer");

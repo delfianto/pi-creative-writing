@@ -1,4 +1,5 @@
 import { type ExtensionAPI, type ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
+import { storySpecLabel } from "../../project/artifacts.js";
 import { TimelineBootstrapController } from "../../timeline/bootstrap/controller.js";
 import { loadWriterStatus } from "../../workflow/transaction.js";
 import { inspectExecutionReadiness } from "../../workflow/readiness.js";
@@ -50,7 +51,7 @@ async function showWriterDashboard(
       ]
     : ["Select story spec", "Select preset", "Select mode", "Configuration audit", "Help"];
   const selected = await ctx.ui.select(
-    `Writer ${readiness.ready ? "✓" : "— not ready"} · ${status.activeSpec ?? "no spec"}${status.activeBeat ? ` · Beat ${status.activeBeat} ${status.beatState}` : ""}`,
+    `Writer ${readiness.ready ? "✓" : "— not ready"} · ${status.activeSpec ? storySpecLabel(status.activeSpec) : "no spec"}${status.activeBeat ? ` · Beat ${status.activeBeat} ${status.beatState}` : ""}`,
     choices,
   );
   const routes: Record<string, string> = {

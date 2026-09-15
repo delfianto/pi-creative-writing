@@ -7,6 +7,7 @@ import {
   allAcceptanceCriteriaMet,
   hasPassingValidation,
   invalidateBeatVerification,
+  ledgerAcceptanceCoversSpec,
   loadBeatTargetWords,
   loadLedger,
   loadSpec,
@@ -15,8 +16,24 @@ import {
   transitionLedgerBeat,
 } from "../../src/workflow/spec.js";
 
+test("allows execution checklists to append conditions after the sealed criteria", () => {
+  const sealed = ["Mara enters the observatory.", "Mara names the storm."];
+  assert.equal(ledgerAcceptanceCoversSpec(sealed, sealed), true);
+  assert.equal(ledgerAcceptanceCoversSpec(sealed, [...sealed, "The storm remains visible."]), true);
+  assert.equal(ledgerAcceptanceCoversSpec(sealed, [sealed[0]]), false);
+  assert.equal(ledgerAcceptanceCoversSpec(sealed, [sealed[1], sealed[0]]), false);
+  assert.equal(
+    ledgerAcceptanceCoversSpec(sealed, [
+      sealed[0],
+      "An extra check interrupts the contract.",
+      sealed[1],
+    ]),
+    false,
+  );
+});
+
 const ledger = `---
-spec: Chapter-01-v1-Spec.md
+spec: 1.1-10-Spec.md
 target: Scenes/Chapter-01.md
 status: pending
 ---
@@ -51,7 +68,7 @@ status: pending
 
 async function fixture(): Promise<string> {
   const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
-  const file = path.join(root, "Chapter-01-v1-Run.md");
+  const file = path.join(root, "1.1-20-Exec.md");
   await writeFile(file, ledger);
   return file;
 }
@@ -153,7 +170,7 @@ test("invalidates validation and acceptance evidence after a repair write", asyn
 
 test("reads the sealed target word count for the active beat", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
-  const file = path.join(root, "Chapter-01-v1-Spec.md");
+  const file = path.join(root, "1.1-10-Spec.md");
   await writeFile(
     file,
     "---\nstatus: sealed\nsealed: 2026-08-22\ntarget: Scenes/Chapter-01.md\n---\n\n### Beat 1: Arrival (~350 words)\n",
@@ -163,7 +180,7 @@ test("reads the sealed target word count for the active beat", async () => {
 
 test("reads the word target regardless of the label language or number grouping", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
-  const file = path.join(root, "Chapter-01-v1-Spec.md");
+  const file = path.join(root, "1.1-10-Spec.md");
   const spec = (heading: string) =>
     writeFile(
       file,
@@ -218,7 +235,7 @@ test("reads the word target regardless of the label language or number grouping"
 
 test("allows a missing in-project manuscript target but rejects escaping targets", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
-  const file = path.join(root, "Chapter-01-v1-Spec.md");
+  const file = path.join(root, "1.1-10-Spec.md");
   const frontmatter = (target: string) =>
     `---\nstatus: sealed\nsealed: 2026-08-22\ntarget: ${target}\n---\n\n### Beat 1: Arrival (~350 words)\n`;
 

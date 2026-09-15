@@ -6,6 +6,7 @@ import { loadSessionState, saveSessionState } from "../project/session.js";
 import {
   allAcceptanceCriteriaMet,
   hasPassingValidation,
+  ledgerAcceptanceCoversSpec,
   loadBeatTargetWords,
   loadLedgerAcceptanceCriteria,
   loadSpecAcceptanceCriteria,
@@ -66,16 +67,13 @@ export async function acceptActiveBeat(
   if (!Number.isSafeInteger(criterionNumber) || criterionNumber < 1 || !evidence.trim())
     throw new Error("Acceptance requires a positive criterion number and specific evidence.");
   const transaction = await loadActiveTransaction(root);
-  const [sealed, ledger] = await Promise.all([
+  const [sealedCriteria, ledgerCriteria] = await Promise.all([
     loadSpecAcceptanceCriteria(transaction.spec.path, transaction.beatIndex),
     loadLedgerAcceptanceCriteria(transaction.ledger.path, transaction.beatIndex),
   ]);
-  if (
-    sealed.length !== ledger.length ||
-    sealed.some((criterion, index) => criterion !== ledger[index])
-  )
+  if (!ledgerAcceptanceCoversSpec(sealedCriteria, ledgerCriteria))
     throw new Error(
-      `Beat ${transaction.beatIndex + 1} acceptance criteria do not match its sealed spec.`,
+      `Beat ${transaction.beatIndex + 1} acceptance criteria do not preserve its sealed spec prefix.`,
     );
   await recordCriterionEvidence(
     transaction.ledger.path,

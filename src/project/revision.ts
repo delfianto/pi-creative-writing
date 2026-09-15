@@ -4,6 +4,7 @@ import { parse } from "yaml";
 import { storyIdentity } from "./artifacts.js";
 import { loadSessionState, saveSessionState } from "./session.js";
 import {
+  ledgerAcceptanceCoversSpec,
   loadLedger,
   loadLedgerBeatCheckpoint,
   loadSpec,
@@ -27,10 +28,9 @@ export interface RevisionRequest {
 
 function revisionName(pathname: string): RevisionName {
   const identity = storyIdentity(pathname);
-  if (identity) return { stem: identity.chapter, version: identity.version };
-  const match = path.basename(pathname).match(/^(.+)-v(\d+)-Spec\.md$/);
-  if (!match) throw new Error(`Expected a versioned story spec name: ${path.basename(pathname)}.`);
-  return { stem: match[1], version: Number(match[2]) };
+  if (!identity)
+    throw new Error(`Expected a numbered story spec name: ${path.basename(pathname)}.`);
+  return { stem: identity.chapter, version: identity.version };
 }
 
 function containedPath(root: string, value: string): string {
@@ -43,13 +43,6 @@ function containedPath(root: string, value: string): string {
   return resolved;
 }
 
-export function revisionPathFor(specPath: string): string {
-  if (storyIdentity(specPath)) return specPath;
-  if (!specPath.endsWith("-Spec.md"))
-    throw new Error(`Expected a story spec ending in -Spec.md: ${specPath}`);
-  return specPath.replace(/-Spec\.md$/, "-Rev.md");
-}
-
 export async function loadRevisionRequest(
   root: string,
   revisionPath: string,
@@ -59,9 +52,8 @@ export async function loadRevisionRequest(
       ? path.relative(root, revisionPath)
       : revisionPath;
   const resolved = containedPath(root, relative);
-  const numbered = storyIdentity(resolved);
-  if (!numbered && !resolved.endsWith("-Rev.md"))
-    throw new Error(`Expected a revision request ending in -Rev.md: ${revisionPath}`);
+  if (!storyIdentity(resolved))
+    throw new Error(`Expected revision metadata in a numbered -10-Spec.md: ${revisionPath}`);
   const source = await readFile(resolved, "utf8");
   const match = source.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
   if (!match) throw new Error(`${path.relative(root, resolved)} needs YAML frontmatter.`);
@@ -71,11 +63,8 @@ export async function loadRevisionRequest(
   const fields = data as Record<string, unknown>;
   if (fields.status !== "sealed" || typeof fields.sealed !== "string" || !fields.sealed.trim())
     throw new Error(`${path.relative(root, resolved)} must be sealed before activation.`);
-  if (
-    typeof fields.base_spec !== "string" ||
-    (!numbered && path.basename(fields.base_spec) !== fields.base_spec)
-  )
-    throw new Error(`${path.relative(root, resolved)} base_spec must name an adjacent -Spec.md.`);
+  if (typeof fields.base_spec !== "string")
+    throw new Error(`${path.relative(root, resolved)} base_spec must name a numbered story spec.`);
   const affected = fields.affected_beats;
   if (
     !Array.isArray(affected) ||
@@ -93,9 +82,7 @@ export async function loadRevisionRequest(
     throw new Error(`${path.relative(root, resolved)} must describe the requested revision.`);
   return {
     path: resolved,
-    baseSpec: numbered
-      ? containedPath(root, fields.base_spec)
-      : path.resolve(path.dirname(resolved), fields.base_spec),
+    baseSpec: containedPath(root, fields.base_spec),
     affectedBeats: [...affectedBeats].sort((left, right) => left - right),
     contractChanged: fields.contract_changed,
     instruction,
@@ -111,32 +98,28 @@ export async function activateNextRevision(root: string, candidate: string): Pro
   const candidatePath = containedPath(root, candidate);
   const current = revisionName(currentPath);
   const next = revisionName(candidatePath);
-  const currentIdentity = storyIdentity(currentPath);
-  const nextIdentity = storyIdentity(candidatePath);
+  const currentIdentity = storyIdentity(currentPath)!;
+  const nextIdentity = storyIdentity(candidatePath)!;
   const sameFamily =
-    currentIdentity && nextIdentity
-      ? path.dirname(path.dirname(candidatePath)) === path.dirname(path.dirname(currentPath)) &&
-        path.basename(path.dirname(candidatePath)) === nextIdentity.identity &&
-        path.basename(path.dirname(currentPath)) === currentIdentity.identity
-      : !currentIdentity &&
-        !nextIdentity &&
-        path.dirname(candidatePath) === path.dirname(currentPath);
+    path.dirname(path.dirname(candidatePath)) === path.dirname(path.dirname(currentPath)) &&
+    path.basename(path.dirname(candidatePath)) === nextIdentity.identity &&
+    path.basename(path.dirname(currentPath)) === currentIdentity.identity;
   if (!sameFamily || next.stem !== current.stem)
     throw new Error("A revision must remain beside the active spec and use the same chapter name.");
   if (next.version !== current.version + 1)
-    throw new Error(`Expected revision v${current.version + 1}, received v${next.version}.`);
+    throw new Error(`Expected revision ${current.version + 1}, received ${next.version}.`);
   const [currentSpec, spec, revision, currentContracts, candidateContracts, currentLedger] =
     await Promise.all([
       loadSpec(currentPath, root, true),
       loadSpec(candidatePath, root, true),
-      loadRevisionRequest(root, revisionPathFor(candidatePath)),
+      loadRevisionRequest(root, candidatePath),
       loadSpecBeatContracts(currentPath),
       loadSpecBeatContracts(candidatePath),
       loadLedger(ledgerPathFor(currentPath)),
     ]);
   if (spec.target !== currentSpec.target)
     throw new Error("A correction revision must retain the active spec's manuscript target.");
-  if (nextIdentity && !revision.contractChanged)
+  if (!revision.contractChanged)
     throw new Error("Unchanged contracts use a same-version correction, not a new revision.");
   if (revision.baseSpec !== currentPath)
     throw new Error("The revision request must name the currently active spec as base_spec.");
@@ -168,13 +151,10 @@ export async function activateNextRevision(root: string, candidate: string): Pro
       loadLedgerBeatCheckpoint(ledger.path, index),
       inherited ? loadLedgerBeatCheckpoint(currentLedger.path, index) : undefined,
     ]);
-    if (
-      sealedCriteria.length !== checkpoint.criteria.length ||
-      sealedCriteria.some(
-        (criterion, criterionIndex) => criterion !== checkpoint.criteria[criterionIndex],
-      )
-    )
-      throw new Error(`Beat ${index + 1} acceptance criteria must match the materialized spec.`);
+    if (!ledgerAcceptanceCoversSpec(sealedCriteria, checkpoint.criteria))
+      throw new Error(
+        `Beat ${index + 1} acceptance criteria must preserve the materialized spec prefix.`,
+      );
     if (inherited && (!checkpoint.passingValidation || !checkpoint.completeEvidence))
       throw new Error(
         `Inherited Beat ${index + 1} needs passing validation and complete acceptance evidence.`,

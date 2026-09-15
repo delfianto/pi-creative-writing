@@ -16,14 +16,14 @@ async function project(): Promise<string> {
   ]);
   await Promise.all([
     writeFile(
-      path.join(root, "Specs", "1.11-v1-Spec.md"),
+      path.join(root, "Specs", "1.11.1-10-Spec.md"),
       "---\nstatus: sealed\nsealed: 2026-08-23\ntarget: Scenes/1.11.md\n---\n",
     ),
-    writeFile(path.join(root, "Specs", "1.11-v1-Run.md"), "ledger"),
+    writeFile(path.join(root, "Specs", "1.11.1-20-Exec.md"), "ledger"),
     writeFile(path.join(root, "Scenes", "1.11.md"), "prose"),
     writeFile(
       path.join(root, ".writer", "session.json"),
-      '{"activeSpec":"Specs/1.11-v1-Spec.md"}\n',
+      '{"activeSpec":"Specs/1.11.1-10-Spec.md"}\n',
     ),
   ]);
   return root;
@@ -31,7 +31,7 @@ async function project(): Promise<string> {
 
 test("blocks generic mutations of sealed specs, active ledgers, and active manuscripts", async () => {
   const root = await project();
-  for (const pathname of ["Specs/1.11-v1-Spec.md", "Specs/1.11-v1-Run.md", "Scenes/1.11.md"]) {
+  for (const pathname of ["Specs/1.11.1-10-Spec.md", "Specs/1.11.1-20-Exec.md", "Scenes/1.11.md"]) {
     const decision = await guardWriterMutation(root, "edit", { path: pathname });
     assert.equal(decision.block, true, pathname);
   }
@@ -45,28 +45,17 @@ test("blocks generic mutations of sealed specs, active ledgers, and active manus
 
 test("allows creation and editing of a new unsealed revision", async () => {
   const root = await project();
-  assert.deepEqual(await guardWriterMutation(root, "write", { path: "Specs/1.11-v2-Rev.md" }), {
+  const candidate = "Specs/1.11.2/1.11.2-10-Spec.md";
+  assert.deepEqual(await guardWriterMutation(root, "write", { path: candidate }), { block: false });
+  await mkdir(path.join(root, "Specs", "1.11.2"));
+  await writeFile(path.join(root, candidate), "---\nstatus: draft\ntarget: Scenes/1.11.md\n---\n");
+  assert.deepEqual(await guardWriterMutation(root, "edit", { path: candidate }), {
     block: false,
   });
-  assert.deepEqual(await guardWriterMutation(root, "write", { path: "Specs/1.11-v2-Spec.md" }), {
-    block: false,
-  });
-  await writeFile(
-    path.join(root, "Specs", "1.11-v2-Spec.md"),
-    "---\nstatus: draft\ntarget: Scenes/1.11.md\n---\n",
-  );
-  assert.deepEqual(await guardWriterMutation(root, "edit", { path: "Specs/1.11-v2-Spec.md" }), {
-    block: false,
-  });
-  await writeFile(
-    path.join(root, "Specs", "1.11-v2-Rev.md"),
-    "---\nstatus: sealed\nsealed: 2026-08-23\n---\n",
-  );
-  const sealedRevision = await guardWriterMutation(root, "edit", {
-    path: "Specs/1.11-v2-Rev.md",
-  });
+  await writeFile(path.join(root, candidate), "---\nstatus: sealed\nsealed: 2026-08-23\n---\n");
+  const sealedRevision = await guardWriterMutation(root, "edit", { path: candidate });
   assert.equal(sealedRevision.block, true);
-  assert.match(sealedRevision.reason ?? "", /revision requests are immutable/);
+  assert.match(sealedRevision.reason ?? "", /story specs.*immutable/);
 });
 
 test("allows only manuscript edits whose resulting change is valid frontmatter", async () => {
@@ -121,7 +110,7 @@ test("allows only manuscript edits whose resulting change is valid frontmatter",
   );
 });
 
-test("allows adding valid frontmatter without changing a legacy manuscript body", async () => {
+test("allows adding valid frontmatter without changing a plain manuscript body", async () => {
   const root = await project();
   assert.deepEqual(
     await guardWriterMutation(root, "edit", {

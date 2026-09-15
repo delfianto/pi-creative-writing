@@ -122,10 +122,8 @@ filenames must match one of these shapes:
 10.1-10-Spec.md
 ```
 
-The new basename is `<numeric-chapter>.<revision>-10-Spec.md`; legacy
-`<digits>[.<digits>]-v<digits>-Spec.md` is also recognized. A direct project-
-relative path may select a file with another name, although following the `story-spec` convention is
-recommended.
+The basename must be `<numeric-chapter>.<revision>-10-Spec.md`. Interactive discovery and direct
+selection both require that `story-spec` convention.
 
 The command also strips a leading `@` from a Pi file-reference token and accepts one matching pair
 of surrounding quotes:
@@ -133,7 +131,7 @@ of surrounding quotes:
 ```text
 /writer spec Specs/1.04.2/1.04.2-10-Spec.md
 /writer spec @Specs/1.04.2/1.04.2-10-Spec.md
-/writer spec "Specs/Volume 1/1.04-v2-Spec.md"
+/writer spec "Specs/1.04.2/1.04.2-10-Spec.md"
 ```
 
 Pi's generic `@` completion behavior belongs to Pi itself; the extension receives the completed
@@ -185,7 +183,7 @@ and timeline effects before asking for confirmation. On approval it:
 2. archives execution, manuscript, and gate snapshots in Changes and resets Exec beats to `pending`;
 3. removes validation results, word counts, acceptance evidence, notes, and Final Verification
    checks from the previous attempt;
-4. deletes the target manuscript, retaining numbered Gate history as stale (legacy Review is deleted after archival);
+4. deletes the target manuscript while retaining Gate history as stale;
 5. removes only that manuscript's entry from the derived timeline; and
 6. clears an unfinished full/next execution scope while preserving mode and preset selection.
 
@@ -233,7 +231,7 @@ The active manuscript's YAML metadata may be maintained with Pi's ordinary `edit
 allowing the call, the mutation guard applies every requested replacement in memory, parses the
 resulting frontmatter as YAML, and compares the complete body after frontmatter with the original.
 The edit proceeds only when the body is exactly identical. This supports both metadata changes and
-adding frontmatter to a legacy manuscript without opening a prose-mutation loophole.
+adding frontmatter to a plain manuscript without opening a prose-mutation loophole.
 
 The exception applies only to `edit`, not `write`. Malformed YAML, ambiguous replacements,
 overlapping batched replacements, and any prose or body-whitespace change remain blocked. When the
@@ -264,9 +262,11 @@ reported failure.
 For every acceptance criterion, record a concise location or observation proving the manuscript
 satisfies it:
 
-Acceptance is allowed only while validating. Before writing evidence, the extension compares every
-ledger criterion with the sealed spec's criterion at the same position. They must match exactly.
-Evidence cannot be empty and an already accepted criterion cannot be accepted twice.
+Acceptance is allowed only while validating. Before writing evidence, the extension verifies that
+the ledger begins with every sealed spec criterion in the same order and with exact text. The
+execution checklist may append stricter run-local conditions; these do not change the sealed
+contract, but they also require evidence before commit. Evidence cannot be empty and an already
+accepted criterion cannot be accepted twice.
 
 #### 5. Commit
 
@@ -293,7 +293,7 @@ Create a sibling identity folder with a complete Spec and selective Exec. Put pr
 `base_spec`, one-based `affected_beats`, `contract_changed: true`, and the rationale in the new spec
 before sealing. `writer_activate_revision` checks the immediate next version, same chapter/target
 and beat count, exact inherited contracts/checkpoints, and affected beats pending.
-See [artifact lifecycle](artifacts.md) for the schema and legacy compatibility.
+See [artifact lifecycle](artifacts.md) for the schema.
 
 ## Completed-beat polish
 

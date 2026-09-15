@@ -23,6 +23,7 @@ import {
   type BeatSpan,
 } from "./markers.js";
 import {
+  ledgerAcceptanceCoversSpec,
   loadBeatTargetWords,
   loadLedger,
   loadLedgerBeatCheckpoint,
@@ -234,8 +235,7 @@ export async function openPolishTransaction(
   if (
     !checkpoint.passingValidation ||
     !checkpoint.completeEvidence ||
-    criteria.length !== checkpoint.criteria.length ||
-    criteria.some((criterion, index) => criterion !== checkpoint.criteria[index])
+    !ledgerAcceptanceCoversSpec(criteria, checkpoint.criteria)
   )
     throw new Error(`Beat ${beat} does not have a complete verified checkpoint to polish.`);
   const source = await readFile(spec.target, "utf8");
@@ -295,7 +295,12 @@ export async function applyPolish(
   const grammar = beatCalloutGrammar(transaction.config);
   if (!candidate) {
     const normalized = normalizedEdits(edits);
-    const updated = polishedSource(transaction.source, transaction.polish.beat, normalized, grammar);
+    const updated = polishedSource(
+      transaction.source,
+      transaction.polish.beat,
+      normalized,
+      grammar,
+    );
     const validation = await validateCandidate(transaction, updated);
     if (!validation.ok)
       throw new Error(`Polish failed mechanical validation: ${validation.errors.join(" | ")}`);

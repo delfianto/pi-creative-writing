@@ -15,8 +15,7 @@ Specs/
 Identity is `<chapter>.<revision>`; the final segment is the revision. Repeat it in each filename
 for Obsidian/Notebook Navigator. The picker sorts numerically. Keep one identity folder directly
 under `Specs/`. New versions are sibling folders. Spec/Exec are prepared by `story-spec`; Gate and
-Changes appear when review or correction happens. Existing `-vN` families continue using adjacent
-`-Run.md`, `-Review.md`, and `-Changes.md`; no automatic migration edits sealed vault artifacts.
+Changes appear when review or correction happens.
 
 ## Same-version repair
 
@@ -64,8 +63,7 @@ contract_changed: true
 
 `writer_activate_revision` requires the immediate next revision, same chapter and target, and the
 same beat count for a focused correction. Unaffected contracts/checkpoints must match exactly;
-affected or unfinished beats start pending. The previous spec/ledger stay unchanged. Existing
-legacy families retain their sealed adjacent Rev metadata protocol.
+affected or unfinished beats start pending. The previous spec/ledger stay unchanged.
 
 ## Quality gate and finalization
 
@@ -97,5 +95,5 @@ only when Exec contains no final checks. `/writer execute` with all beats passed
 this completion pipeline. Status reports a stale finalized gate as requiring review.
 
 Reset archives execution, manuscript, and review snapshots in Changes before deleting prose and
-resetting the execution ledger. Numbered Gate history stays on disk marked stale; legacy Review
-files retain their old deletion behavior after archival. Changes history is never cleared by reset.
+resetting the execution ledger. Gate history stays on disk marked stale. Changes history is never
+cleared by reset.

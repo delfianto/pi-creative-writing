@@ -1,7 +1,7 @@
 import { readFile, unlink } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import { artifactPath, storyIdentity } from "../project/artifacts.js";
+import { artifactPath } from "../project/artifacts.js";
 import { appendChange, readOptional, staleGate } from "./history.js";
 import { loadConfig } from "../project/config.js";
 import { loadSessionState, saveSessionState } from "../project/session.js";
@@ -17,7 +17,6 @@ export interface ResetPreview {
 
 export interface ResetResult extends ResetPreview {
   removedTarget: boolean;
-  removedReview: boolean;
   removedTimelineEntry: boolean;
   beatsReset: number;
 }
@@ -69,10 +68,7 @@ export async function resetActiveSpec(root: string): Promise<ResetResult> {
     review: await readOptional(reviewPath),
   });
   await staleGate(spec.path);
-  const [removedTarget, removedReview] = await Promise.all([
-    removeFile(spec.target),
-    storyIdentity(spec.path) ? Promise.resolve(false) : removeFile(reviewPath),
-  ]);
+  const removedTarget = await removeFile(spec.target);
   const ledger = await resetRunLedger(ledgerPath);
   const removedTimelineEntry = await removeTimelineEntry(
     root,
@@ -91,7 +87,6 @@ export async function resetActiveSpec(root: string): Promise<ResetResult> {
     target: path.relative(root, spec.target),
     review: path.relative(root, reviewPath),
     removedTarget,
-    removedReview,
     removedTimelineEntry,
     beatsReset: ledger.states.length,
   };

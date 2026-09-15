@@ -23,16 +23,16 @@ test("checks only the selected operation loadout while requiring execution gates
       "manuscript:\n  template: .pi/chapter.md\npresets:\n  active:\n    assets:\n      prose: .pi/active.md\n  unused:\n    assets:\n      prose: .pi/missing.md\nspec:\n  validator: .pi/validator.py\n",
     ),
     writeFile(
-      path.join(root, "Specs", "1-v1-Spec.md"),
+      path.join(root, "Specs", "1.1-10-Spec.md"),
       "---\nstatus: sealed\nsealed: now\ntarget: Scenes/1.md\n---\n\n### Beat 1: Test (~10 words)\n",
     ),
     writeFile(
-      path.join(root, "Specs", "1-v1-Run.md"),
-      "---\nspec: 1-v1-Spec.md\n---\n\n## Beat 1: Test\n\n- Status: pending\n",
+      path.join(root, "Specs", "1.1-20-Exec.md"),
+      "---\nspec: 1.1-10-Spec.md\n---\n\n## Beat 1: Test\n\n- Status: pending\n",
     ),
     writeFile(
       path.join(root, ".writer", "session.json"),
-      '{"activeSpec":"Specs/1-v1-Spec.md","activePreset":"active","mode":"draft"}\n',
+      '{"activeSpec":"Specs/1.1-10-Spec.md","activePreset":"active","mode":"draft"}\n',
     ),
   ]);
   assert.deepEqual(await inspectExecutionReadiness(root), { ready: true, issues: [] });
@@ -45,7 +45,7 @@ test("checks only the selected operation loadout while requiring execution gates
 
   await writeFile(
     path.join(root, ".writer", "session.json"),
-    '{"activeSpec":"Specs/1-v1-Spec.md","activePreset":"missing","mode":"critique"}\n',
+    '{"activeSpec":"Specs/1.1-10-Spec.md","activePreset":"missing","mode":"critique"}\n',
   );
   const result = await inspectExecutionReadiness(root);
   assert.equal(result.ready, false);

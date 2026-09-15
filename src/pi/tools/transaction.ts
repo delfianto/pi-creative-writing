@@ -72,12 +72,13 @@ export function registerWriterTransactionTool(pi: ExtensionAPI): void {
       name: "writer_manage_active_beat",
       label: "Advance active writer beat",
       description:
-        "Perform one guarded ledger action for the active beat. Use open before drafting, validate after prose, accept once per criterion with manuscript evidence, and commit only after passing validation, all evidence, and required continuity.",
+        "Perform one guarded ledger action for the active beat. Use open before drafting, validate after prose, accept once per ledger criterion (including appended run-local checks) with manuscript evidence, and commit only after passing validation, all evidence, and required continuity.",
       parameters: Type.Object({
         action: StringEnum(["open", "validate", "accept", "commit"] as const),
         criterion_number: Type.Optional(
           Type.Number({
-            description: "One-based acceptance criterion number; required for accept.",
+            description:
+              "One-based ledger acceptance item number, including appended run-local checks; required for accept.",
           }),
         ),
         evidence: Type.Optional(
@@ -152,7 +153,7 @@ export function registerWriterTransactionTool(pi: ExtensionAPI): void {
       name: "writer_activate_revision",
       label: "Activate writer revision",
       description:
-        "Activate a sealed contract revision with its selective execution ledger. Numbered families use sibling identity folders, -10-Spec.md with base_spec/affected_beats/contract_changed metadata, and -20-Exec.md; legacy families retain -Rev.md and -Run.md. Retain chapter, target, and beat count and increment the version exactly once. Prose-only repairs use writer_begin_correction.",
+        "Activate a sealed contract revision with its selective execution ledger. Use sibling identity folders, -10-Spec.md with base_spec/affected_beats/contract_changed metadata, and -20-Exec.md. Retain chapter, target, and beat count and increment the version exactly once. Prose-only repairs use writer_begin_correction.",
       parameters: Type.Object({
         path: Type.String({ description: "Project-relative path to the sealed revised -Spec.md." }),
       }),

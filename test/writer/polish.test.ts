@@ -37,7 +37,7 @@ target: Scenes/1.md
 
 function ledger(status = "reviewing") {
   return `---
-spec: 1-v1-Spec.md
+spec: 1.1-10-Spec.md
 target: Scenes/1.md
 status: ${status}
 ---
@@ -96,12 +96,12 @@ async function project(runStatus = "reviewing"): Promise<string> {
       path.join(root, ".pi", "validator.py"),
       'import json\nprint(json.dumps({"ok": True, "status": "pass", "word_count": 6, "target_words": 10, "warnings": [], "errors": []}))\n',
     ),
-    writeFile(path.join(root, "Specs", "1-v1-Spec.md"), spec),
-    writeFile(path.join(root, "Specs", "1-v1-Run.md"), ledger(runStatus)),
+    writeFile(path.join(root, "Specs", "1.1-10-Spec.md"), spec),
+    writeFile(path.join(root, "Specs", "1.1-20-Exec.md"), ledger(runStatus)),
     writeFile(path.join(root, "Scenes", "1.md"), manuscript),
     writeFile(
       path.join(root, ".writer", "session.json"),
-      '{"activeSpec":"Specs/1-v1-Spec.md","mode":"draft"}\n',
+      '{"activeSpec":"Specs/1.1-10-Spec.md","mode":"draft"}\n',
     ),
   ]);
   return root;
@@ -135,7 +135,7 @@ test("writer polish command opens and cancels a completed-beat transaction", asy
 
 test("applies and records a mechanically validated completed-beat polish", async () => {
   const root = await project();
-  const specBefore = await readFile(path.join(root, "Specs", "1-v1-Spec.md"), "utf8");
+  const specBefore = await readFile(path.join(root, "Specs", "1.1-10-Spec.md"), "utf8");
   await openPolishTransaction(root, 1, "remove the weak intensifier");
   const result = await applyPolish(
     root,
@@ -148,16 +148,16 @@ test("applies and records a mechanically validated completed-beat polish", async
   const updated = await readFile(path.join(root, "Scenes", "1.md"), "utf8");
   assert.match(updated, /Mara arrives quietly at the gate/);
   assert.match(updated, /Mara chooses the left door without hesitation/);
-  assert.equal(await readFile(path.join(root, "Specs", "1-v1-Spec.md"), "utf8"), specBefore);
-  const run = await readFile(path.join(root, "Specs", "1-v1-Run.md"), "utf8");
+  assert.equal(await readFile(path.join(root, "Specs", "1.1-10-Spec.md"), "utf8"), specBefore);
+  const run = await readFile(path.join(root, "Specs", "1.1-20-Exec.md"), "utf8");
   assert.match(run, /## Polish Log/);
   assert.match(run, /Removed an unnecessary intensifier/);
   assert.match(run, /"old_text": "arrives very quietly"/);
   assert.match(run, /Mechanical Validation: pass/);
   assert.equal((await loadSessionState(root)).polish, undefined);
-  await resetRunLedger(path.join(root, "Specs", "1-v1-Run.md"));
+  await resetRunLedger(path.join(root, "Specs", "1.1-20-Exec.md"));
   assert.doesNotMatch(
-    await readFile(path.join(root, "Specs", "1-v1-Run.md"), "utf8"),
+    await readFile(path.join(root, "Specs", "1.1-20-Exec.md"), "utf8"),
     /Polish Log/,
   );
 });
@@ -198,10 +198,10 @@ test("permits finalized polish but rejects stale, cross-beat, and marker-changin
   await applyPolish(finalized, [{ oldText: "very quietly", newText: "quietly" }], "Tighten.");
   assert.equal((await loadSessionState(finalized)).correction?.beat, 1);
   assert.match(
-    await readFile(path.join(finalized, "Specs/1-v1-Run.md"), "utf8"),
+    await readFile(path.join(finalized, "Specs/1.1-20-Exec.md"), "utf8"),
     /Status: validating/,
   );
-  assert.match(await readFile(path.join(finalized, "Specs/1-v1-Changes.md"), "utf8"), /"before"/);
+  assert.match(await readFile(path.join(finalized, "Specs/1.1-40-Changes.md"), "utf8"), /"before"/);
 
   const stale = await project();
   await openPolishTransaction(stale, 1, "change a word");

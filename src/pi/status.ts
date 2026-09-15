@@ -1,5 +1,6 @@
 import { type WriterMode } from "../project/config.js";
 import { type WriterSessionState } from "../project/session.js";
+import { storySpecLabel } from "../project/artifacts.js";
 
 export function writerStatusLabel(
   state: WriterSessionState,
@@ -8,7 +9,7 @@ export function writerStatusLabel(
 ): string {
   const parts = [
     ready ? "Writer ✓" : "Writer",
-    `Spec: ${state.activeSpec ?? "none"}`,
+    `Spec: ${state.activeSpec ? storySpecLabel(state.activeSpec) : "none"}`,
     `Mode: ${state.mode ?? defaultMode}`,
   ];
   if (state.activePreset) parts.push(`Preset: ${state.activePreset}`);

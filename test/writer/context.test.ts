@@ -13,7 +13,7 @@ test("assembles only beat-linked lore and bounded local context", async () => {
   await mkdir(path.join(root, "Lore", "Characters"), { recursive: true });
   await mkdir(path.join(root, "Scenes"), { recursive: true });
   await mkdir(path.join(root, "Specs"), { recursive: true });
-  const specPath = path.join(root, "Specs", "Chapter-01-v1-Spec.md");
+  const specPath = path.join(root, "Specs", "1.1-10-Spec.md");
   const target = path.join(root, "Scenes", "Chapter-01.md");
   await writeFile(
     specPath,
@@ -45,7 +45,7 @@ test("adds only recent and contract-relevant timeline capsules", async () => {
     mkdir(path.join(root, "Scenes")),
     mkdir(path.join(root, "Specs")),
   ]);
-  const specPath = path.join(root, "Specs", "Chapter-03-v1-Spec.md");
+  const specPath = path.join(root, "Specs", "3.1-10-Spec.md");
   const target = path.join(root, "Scenes", "3.md");
   await writeFile(
     specPath,

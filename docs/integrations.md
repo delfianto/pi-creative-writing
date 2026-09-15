@@ -28,8 +28,8 @@ Specs/1.04.1/1.04.1-30-Gate.md
 Specs/1.04.1/1.04.1-40-Changes.md
 ```
 
-The final identity segment is the revision. Legacy `-vN` families retain their existing names.
-The extension consumes the sealed Spec and mutable Exec. It relies on these conventions:
+The final identity segment is the revision. The extension consumes the sealed Spec and mutable Exec.
+It relies on these conventions:
 
 - YAML frontmatter supplies `status`, a seal value, and a project-relative manuscript `target`;
 - beat headings end with an approximate word target, `### Beat N: … (~X words)`; only the `~`
@@ -37,7 +37,7 @@ The extension consumes the sealed Spec and mutable Exec. It relies on these conv
   (`(~600)`, `(~500 kata)`, `(~600字)`), and `X` may use 3-digit group separators (`1,200`,
   `1.200`, `1 200`);
 - the spec contains acceptance criteria for each beat;
-- the ledger has the same ordered beats and exact copied criteria;
+- the ledger has the same ordered beats and begins each checklist with the exact copied criteria;
 - ledger states use `pending`, `drafting`, `validating`, `passed`, or `blocked`;
 - an external validator accepts target, beat number, and word target and returns JSON.
 
@@ -60,7 +60,7 @@ single-transaction `execute-next` workflow instead. Both stop if the skill is un
 a contract revision. Passed beats can be repaired through `writer_begin_correction`; only contract
 or established continuity changes need a new sibling version folder. The new spec contains sealed
 base/affected-beat metadata and the selective Exec starts affected beats pending. See
-[artifact lifecycle](artifacts.md) for the full protocol and legacy compatibility.
+[artifact lifecycle](artifacts.md) for the full protocol.
 
 `/writer reset` is intended for deliberate re-execution of the same sealed contract, commonly with
 a different active model preset. It resets the mutable artifacts rather than asking `story-spec` to

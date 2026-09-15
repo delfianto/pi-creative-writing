@@ -6,6 +6,7 @@ import { artifactPath } from "../project/artifacts.js";
 import { loadConfig } from "../project/config.js";
 import { loadSessionState } from "../project/session.js";
 import {
+  ledgerAcceptanceCoversSpec,
   ledgerPathFor,
   loadLedger,
   loadLedgerBeatCheckpoint,
@@ -157,10 +158,10 @@ export async function finalizeExecution(root: string, evidence: FinalEvidence[])
     if (
       !checkpoint.passingValidation ||
       !checkpoint.completeEvidence ||
-      JSON.stringify(criteria) !== JSON.stringify(checkpoint.criteria)
+      !ledgerAcceptanceCoversSpec(criteria, checkpoint.criteria)
     )
       throw new Error(
-        `Beat ${beat + 1} lacks verified acceptance evidence matching the sealed spec.`,
+        `Beat ${beat + 1} lacks verified acceptance evidence preserving the sealed spec criteria.`,
       );
   }
   const source = await readFile(ledger.path, "utf8");

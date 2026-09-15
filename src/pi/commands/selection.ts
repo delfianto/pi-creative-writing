@@ -1,4 +1,5 @@
 import path from "node:path";
+import { storySpecLabel } from "../../project/artifacts.js";
 import { loadConfig, type WriterMode } from "../../project/config.js";
 import { loadSessionState, saveSessionState } from "../../project/session.js";
 import { listStorySpecs } from "../../project/spec-discovery.js";
@@ -92,9 +93,12 @@ export const selectionCommands = [
           throw new Error(
             `No story specs found in ${config.paths.specs}. Expected names like 1.04.1/1.04.1-10-Spec.md.`,
           );
-        const selected = await ctx.ui.select("Select story spec:", options);
+        const labels = options.map(storySpecLabel);
+        if (new Set(labels).size !== labels.length)
+          throw new Error("Story spec chapter/revision identities must be unique.");
+        const selected = await ctx.ui.select("Select story spec:", labels);
         if (!selected) return;
-        value = selected;
+        value = options[labels.indexOf(selected)];
       }
       const spec = await loadSpec(path.resolve(ctx.cwd, value), ctx.cwd, config.spec.requireSealed);
       await loadLedger(ledgerPathFor(spec.path));
@@ -106,7 +110,7 @@ export const selectionCommands = [
         polish: undefined,
       });
       await refreshWriterStatus(ctx);
-      ctx.ui.notify(`Active spec: ${path.relative(ctx.cwd, spec.path)}`, "info");
+      ctx.ui.notify(`Active spec: ${storySpecLabel(spec.path)}`, "info");
     },
   },
   {

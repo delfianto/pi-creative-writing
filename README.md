@@ -149,8 +149,8 @@ is checkpointed after every chapter, so `/writer timeline resume` skips complete
 sources. The generated `Timeline.md` distinguishes manuscript order from story time and records
 unknown chronology as unknown instead of inventing it.
 
-The active spec must be sealed and have a matching `-20-Exec.md` ledger (`-Run.md` for legacy names). `/writer status` then reports
-the one legal active beat, or why the project is blocked.
+The active numbered spec must be sealed and have a matching `-20-Exec.md` ledger. `/writer status`
+then reports the one legal active beat, or why the project is blocked.
 
 The transaction remains explicit internally, but the normal user workflow is one command:
 
@@ -173,9 +173,9 @@ valid and the manuscript body after frontmatter remains exactly unchanged.
 
 To compare a new model against the same sealed contract, run `/writer reset`. After confirmation,
 it leaves the selected Spec untouched, archives execution/manuscript/review snapshots in Changes,
-resets Exec to Beat 1 pending, deletes the manuscript, marks numbered Gate history stale
-(legacy Review is deleted after archival), removes the manuscript's derived timeline entry, and
-clears stale execution state. The next `/writer execute` starts from zero and recreates the target
+resets Exec to Beat 1 pending, deletes the manuscript, marks Gate history stale, removes the
+manuscript's derived timeline entry, and clears stale execution state. The next `/writer execute`
+starts from zero and recreates the target
 through the configured manuscript template when present. Deleted tracked files remain recoverable
 through Git.
 
@@ -190,7 +190,7 @@ exact replacements to that beat, and appends an auditable before/after record to
 ledger and Changes history without changing the sealed spec. Fresh evidence and commit are required
 after polish, followed by renewed quality review. Contract or continuity changes use a new version.
 
-New artifact families use one Obsidian folder per chapter/revision:
+Artifact families use one Obsidian folder per chapter/revision:
 
 ```text
 Specs/1.04.1/
@@ -200,10 +200,9 @@ Specs/1.04.1/
   1.04.1-40-Changes.md
 ```
 
-The last identity segment is the revision. Legacy `-vN-Spec.md` families remain readable with their
-existing `-Run.md`/`-Review.md` pairing. No files are automatically migrated. `writer_record_gate`
-records an actual independent reviewer report with manuscript/ruleset hashes; `writer_finalize`
-checks freshness and Final Verification evidence. See [artifact lifecycle](docs/artifacts.md).
+The last identity segment is the revision. `writer_record_gate` records an actual independent
+reviewer report with manuscript/ruleset hashes; `writer_finalize` checks freshness and Final
+Verification evidence. See [artifact lifecycle](docs/artifacts.md).
 
 After bootstrap, the `writer_record_continuity` model tool updates only the active validating beat's
 capsule. Set `continuity.require_on_commit: true` to require that update before commit. Draft and

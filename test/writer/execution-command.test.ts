@@ -25,18 +25,18 @@ async function project(status = "pending"): Promise<string> {
       "presets:\n  unused-broken:\n    assets:\n      prose: .pi/missing-unused.md\nspec:\n  validator: .pi/validator.py\n",
     ),
     writeFile(
-      path.join(root, "Specs", "1.11-v1-Spec.md"),
+      path.join(root, "Specs", "1.11.1-10-Spec.md"),
       "---\nstatus: sealed\nsealed: 2026-08-23\ntarget: Scenes/1.11.md\n---\n\n### Beat 1: Arrival (~100 words)\n\n### Acceptance\n\n- The arrival is shown.\n",
     ),
     writeFile(
-      path.join(root, "Specs", "1.11-v1-Run.md"),
-      `---\nspec: 1.11-v1-Spec.md\ntarget: Scenes/1.11.md\n---\n\n## Beat 1: Arrival\n\n- Status: ${status}\n\n### Acceptance\n\n- [ ] The arrival is shown.\n`,
+      path.join(root, "Specs", "1.11.1-20-Exec.md"),
+      `---\nspec: 1.11.1-10-Spec.md\ntarget: Scenes/1.11.md\n---\n\n## Beat 1: Arrival\n\n- Status: ${status}\n\n### Acceptance\n\n- [ ] The arrival is shown.\n`,
     ),
   ]);
   await mkdir(path.join(root, ".writer"));
   await writeFile(
     path.join(root, ".writer", "session.json"),
-    '{"activeSpec":"Specs/1.11-v1-Spec.md","mode":"draft"}\n',
+    '{"activeSpec":"Specs/1.11.1-10-Spec.md","mode":"draft"}\n',
   );
   return root;
 }
@@ -61,7 +61,7 @@ test("execute opens the active beat and requests full story-spec execution by de
   const messages: string[] = [];
   await writerCommandRegistry.dispatch("execute", environment(root, messages));
   assert.match(
-    await readFile(path.join(root, "Specs", "1.11-v1-Run.md"), "utf8"),
+    await readFile(path.join(root, "Specs", "1.11.1-20-Exec.md"), "utf8"),
     /Status: drafting/,
   );
   assert.equal((await loadSessionState(root)).executionScope, "all");
@@ -100,7 +100,7 @@ test("commit termination follows the explicit execution scope", () => {
 
 test("editing a passed beat asks the skill to classify same-version repair versus contract revision", async () => {
   const root = await project("passed");
-  const ledgerPath = path.join(root, "Specs", "1.11-v1-Run.md");
+  const ledgerPath = path.join(root, "Specs", "1.11.1-20-Exec.md");
   const before = await readFile(ledgerPath, "utf8");
   const messages: string[] = [];
   await writerCommandRegistry.dispatch(
@@ -111,7 +111,7 @@ test("editing a passed beat asks the skill to classify same-version repair versu
   assert.match(messages[0], /originating at passed Beat 1/);
   assert.match(messages[0], /writer_begin_correction/);
   assert.match(messages[0], /keep this version/);
-  assert.match(messages[0], /-Rev\.md, -Spec\.md, and -Run\.md/);
+  assert.match(messages[0], /-10-Spec\.md and -20-Exec\.md/);
   assert.match(messages[0], /affected_beats/);
   assert.match(messages[0], /complete materialized contract/);
   assert.match(messages[0], /affected and previously unfinished beats start pending/);

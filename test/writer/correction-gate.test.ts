@@ -97,11 +97,12 @@ async function gate(root: string, target: string, verdict: "pass" | "fail" = "pa
   });
 }
 
-test("numbered identities pair artifacts and sort revisions naturally alongside legacy specs", async () => {
+test("numbered identities pair artifacts and sort revisions naturally", async () => {
   const { root, spec, exec } = await fixture();
   assert.deepEqual(storyIdentity(spec), { chapter: "1.04", version: 1, identity: "1.04.1" });
   assert.equal(exec, path.join(root, "Specs/1.04.1/1.04.1-20-Exec.md"));
-  assert.equal(artifactPath("1-v1-Spec.md", "exec"), "1-v1-Run.md");
+  assert.equal(artifactPath(spec, "exec"), exec);
+  assert.throws(() => artifactPath("1.04-v1-Spec.md", "exec"), /numbered story spec/);
   for (const version of [10, 2]) {
     await mkdir(path.join(root, `Specs/1.04.${version}`));
     await writeFile(
@@ -163,6 +164,35 @@ test("same-version repair archives checkpoints, preserves later prose, and needs
   await resetActiveSpec(root);
   assert.ok((await readFile(artifactPath(spec, "changes"), "utf8")).startsWith(history.trimEnd()));
   assert.match(await readFile(artifactPath(spec, "gate"), "utf8"), /status: stale/);
+});
+
+test("appended execution checks are evidence-gated without changing the sealed beat contract", async () => {
+  const { root, exec, target } = await fixture();
+  const source = await readFile(exec, "utf8");
+  await writeFile(
+    exec,
+    source.replace(
+      "- [x] Mara arrives.\n  - Evidence: Mara arrives.",
+      "- [x] Mara arrives.\n  - Evidence: Mara arrives.\n- [x] The arrival is unambiguous.\n  - Evidence: Mara arrives quietly.",
+    ),
+  );
+
+  await openCorrection(root, 1, "Make the arrival direct.");
+  await replaceActiveBeat(root, target, 0, "Mara arrives decisively.", {
+    location: "Gate",
+    time: "08:00",
+  });
+  await validateActiveBeat(root);
+  await acceptActiveBeat(root, 1, "Mara arrives decisively.");
+  await assert.rejects(() => commitActiveBeat(root), /needs evidence/);
+  await acceptActiveBeat(root, 2, "The direct statement makes the arrival unambiguous.");
+  await commitActiveBeat(root);
+  await gate(root, target);
+  await finalizeExecution(root, finalEvidence);
+
+  const checkpoint = await loadLedgerBeatCheckpoint(exec, 0);
+  assert.deepEqual(checkpoint.criteria, ["Mara arrives.", "The arrival is unambiguous."]);
+  assert.equal(checkpoint.completeEvidence, true);
 });
 
 test("quality gate rejects stale manuscript, changed rules, failure, and missing final evidence", async () => {

@@ -18,7 +18,7 @@ function resolveToolPath(root: string, input: Record<string, unknown>): string |
 }
 
 async function isSealedStoryArtifact(pathname: string): Promise<boolean> {
-  if (!pathname.endsWith("-Spec.md") && !pathname.endsWith("-Rev.md")) return false;
+  if (!pathname.endsWith("-10-Spec.md")) return false;
   try {
     const source = await readFile(pathname, "utf8");
     const frontmatter = source.match(/^---\r?\n([\s\S]*?)\r?\n---/i)?.[1] ?? "";
@@ -120,8 +120,7 @@ export async function guardWriterMutation(
   if (await isSealedStoryArtifact(target))
     return {
       block: true,
-      reason:
-        "Sealed story specs and revision requests are immutable. Create the next revision through story-spec.",
+      reason: "Sealed story specs are immutable. Create the next revision through story-spec.",
     };
   let state;
   try {

@@ -27,7 +27,7 @@ uses a symlinked `.pi/` directory.
 
 An active spec must have `status: sealed` and a string `sealed` value in YAML frontmatter when
 `spec.require_sealed` is true. The extension reads the spec but never edits it. Runtime progress
-goes into the adjacent Exec ledger (`-Run.md` for legacy families).
+goes into the adjacent `-20-Exec.md` ledger.
 
 ### Single-active-beat state machine
 
@@ -51,9 +51,9 @@ before the first beat. Existing manuscripts are never templated or overwritten.
 `/writer execute` asks the model to run `story-spec`'s full execution workflow across all remaining
 beats. The extension still exposes only one legal beat transaction at a time: validation first
 checks canonical beat callouts and then invokes the configured external validator. Acceptance
-records evidence against exact criteria copied from the spec, and commit requires both a passing
-validation record and evidence for every criterion. `/writer execute next` explicitly restores a
-hard stop after one committed beat.
+records evidence against the exact criteria copied from the spec plus any stricter checks appended
+to the execution ledger. Commit requires both a passing validation record and evidence for every
+checklist item. `/writer execute next` explicitly restores a hard stop after one committed beat.
 
 ### Controlled corrections
 
