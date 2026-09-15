@@ -240,8 +240,10 @@ before attempting metadata maintenance.
 
 #### 3. Validate
 
-The transaction tool moves a drafting beat to `validating`, extracts `~X words` from its
-`### Beat N: … (~X words)` spec heading, verifies the ordered canonical callouts, and executes:
+The transaction tool moves a drafting beat to `validating`, extracts the `~X` word target from
+its `### Beat N: … (~X words)` spec heading (the label after the number is optional and may be
+in any language, e.g. `(~600)` or `(~500 kata)`), verifies the ordered canonical callouts, and
+executes:
 
 ```text
 python3 <spec.validator> \

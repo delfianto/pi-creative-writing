@@ -161,6 +161,61 @@ test("reads the sealed target word count for the active beat", async () => {
   assert.equal(await loadBeatTargetWords(file, 0), 350);
 });
 
+test("reads the word target regardless of the label language or number grouping", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
+  const file = path.join(root, "Chapter-01-v1-Spec.md");
+  const spec = (heading: string) =>
+    writeFile(
+      file,
+      `---\nstatus: sealed\nsealed: 2026-08-22\ntarget: Scenes/Chapter-01.md\n---\n\n### Beat 1: ${heading}\n\n### Beat 2: Choice (~700 kata)\n`,
+    );
+
+  const accepted: Array<[string, number]> = [
+    ["Arrival (~600)", 600],
+    ["Arrival (~600 words)", 600],
+    ["Kedatangan (~500 kata)", 500],
+    ["Arrivée (~600 mots)", 600],
+    ["到着 (~600字)", 600],
+    ["到着 (～600 語)", 600],
+    ["到着 (〜600語)", 600],
+    ["Arrival (≈600 words)", 600],
+    ["Arrival (~ 600 words )", 600],
+    ["Arrival (~1200 words)", 1200],
+    ["Arrival (~1,200 words)", 1200],
+    ["Kedatangan (~1.200 kata)", 1200],
+    ["Arrivée (~1 200 mots)", 1200],
+    ["Arrivée (~1\u202f200 mots)", 1200],
+    ["Ankunft (~1'200 Wörter)", 1200],
+    ["The Letter (1943) (~600 words)", 600],
+    ["Arrival (~600 words, two scenes)", 600],
+    ["Arrival (~600 words)   ", 600],
+  ];
+  for (const [heading, expected] of accepted) {
+    await spec(heading);
+    assert.equal(await loadBeatTargetWords(file, 0), expected, heading);
+    assert.equal(await loadBeatTargetWords(file, 1), 700, heading);
+  }
+
+  const rejected = [
+    "The Letter (1943)",
+    "Arrival (600 words)",
+    "Arrival (~words)",
+    "Arrival (~1.5 words)",
+    "Arrival (~1 2 words)",
+    "Arrival (~1200 5 words)",
+    "Arrival (~1,200,5 words)",
+    "Arrival (~600 words) (draft)",
+  ];
+  for (const heading of rejected) {
+    await spec(heading);
+    await assert.rejects(
+      () => loadBeatTargetWords(file, 0),
+      /Cannot find a "### Beat 1: … \(~X words\)" heading/,
+      heading,
+    );
+  }
+});
+
 test("allows a missing in-project manuscript target but rejects escaping targets", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
   const file = path.join(root, "Chapter-01-v1-Spec.md");

@@ -84,15 +84,27 @@ export async function loadSpec(
   return { path: specPath, target: resolvedTarget, sealed };
 }
 
+/**
+ * Approximate word target closing a beat heading, e.g. `(~600 words)`. Only the `~` and the whole
+ * number are the contract: the label after the number may be in any language or omitted
+ * (`(~600)`, `(~500 kata)`, `(~600字)`), and the number may use 3-digit group separators
+ * (`1,200`, `1.200`, `1 200`, `1'200`). Decimals or stray digits after the number are rejected
+ * rather than silently truncated.
+ */
+const beatWordTarget =
+  /\(\s*[~～〜≈]\s*(\d{1,3}(?:[ .,'\u00A0\u202F\u2009]\d{3})+|\d+)(?!\d)(?![ .,'\u00A0\u202F\u2009]\d)[^)\r\n]*\)\s*$/;
+
 export async function loadBeatTargetWords(specPath: string, beatIndex: number): Promise<number> {
   const source = await readFile(specPath, "utf8");
   const number = beatIndex + 1;
-  const match = source.match(new RegExp(`^### Beat ${number}:.*?\\(~(\\d+) words\\)\\s*$`, "mi"));
+  const match = source.match(new RegExp(`^### Beat ${number}:.*?${beatWordTarget.source}`, "mi"));
   if (!match)
     throw new WriterError(
-      `Cannot find a "### Beat ${number}: … (~X words)" heading in ${specPath}.`,
+      `Cannot find a "### Beat ${number}: … (~X words)" heading in ${specPath}. ` +
+        `The heading must end with an approximate whole-number word target such as ` +
+        `"(~600 words)", "(~600)", or "(~500 kata)"; the label after the number is optional.`,
     );
-  return Number(match[1]);
+  return Number(match[1].replace(/\D/g, ""));
 }
 
 export async function loadLedger(ledgerPath: string): Promise<RunLedger> {

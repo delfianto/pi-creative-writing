@@ -32,7 +32,10 @@ The final identity segment is the revision. Legacy `-vN` families retain their e
 The extension consumes the sealed Spec and mutable Exec. It relies on these conventions:
 
 - YAML frontmatter supplies `status`, a seal value, and a project-relative manuscript `target`;
-- beat headings use `### Beat N: … (~X words)`;
+- beat headings end with an approximate word target, `### Beat N: … (~X words)`; only the `~`
+  and the whole number are required, so the label may be omitted or written in any language
+  (`(~600)`, `(~500 kata)`, `(~600字)`), and `X` may use 3-digit group separators (`1,200`,
+  `1.200`, `1 200`);
 - the spec contains acceptance criteria for each beat;
 - the ledger has the same ordered beats and exact copied criteria;
 - ledger states use `pending`, `drafting`, `validating`, `passed`, or `blocked`;
