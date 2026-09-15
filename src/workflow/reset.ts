@@ -1,5 +1,8 @@
-import { unlink } from "node:fs/promises";
+import { readFile, unlink } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import path from "node:path";
+import { artifactPath, storyIdentity } from "../project/artifacts.js";
+import { appendChange, readOptional, staleGate } from "./history.js";
 import { loadConfig } from "../project/config.js";
 import { loadSessionState, saveSessionState } from "../project/session.js";
 import { removeTimelineEntry } from "../timeline/repository.js";
@@ -43,7 +46,7 @@ export async function previewActiveSpecReset(root: string): Promise<ResetPreview
     spec: path.relative(root, spec.path),
     ledger: path.relative(root, ledger),
     target: path.relative(root, spec.target),
-    review: path.relative(root, spec.path.replace(/-Spec\.md$/, "-Review.md")),
+    review: path.relative(root, artifactPath(spec.path, "gate")),
   };
 }
 
@@ -56,11 +59,19 @@ export async function resetActiveSpec(root: string): Promise<ResetResult> {
     config.spec.requireSealed,
   );
   const ledgerPath = ledgerPathFor(spec.path);
-  const reviewPath = spec.path.replace(/-Spec\.md$/, "-Review.md");
+  const reviewPath = artifactPath(spec.path, "gate");
   await loadLedger(ledgerPath);
+  await appendChange(spec.path, `Reset-${randomUUID()}`, {
+    status: "reset",
+    at: new Date().toISOString(),
+    execution: await readFile(ledgerPath, "utf8"),
+    manuscript: await readOptional(spec.target),
+    review: await readOptional(reviewPath),
+  });
+  await staleGate(spec.path);
   const [removedTarget, removedReview] = await Promise.all([
     removeFile(spec.target),
-    removeFile(reviewPath),
+    storyIdentity(spec.path) ? Promise.resolve(false) : removeFile(reviewPath),
   ]);
   const ledger = await resetRunLedger(ledgerPath);
   const removedTimelineEntry = await removeTimelineEntry(
@@ -68,7 +79,12 @@ export async function resetActiveSpec(root: string): Promise<ResetResult> {
     config,
     path.relative(root, spec.target),
   );
-  await saveSessionState(root, { ...state, executionScope: undefined, polish: undefined });
+  await saveSessionState(root, {
+    ...state,
+    executionScope: undefined,
+    polish: undefined,
+    correction: undefined,
+  });
   return {
     spec: path.relative(root, spec.path),
     ledger: path.relative(root, ledgerPath),

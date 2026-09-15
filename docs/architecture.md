@@ -58,37 +58,36 @@ command remains a thin diagnostic adapter rather than owning prompt compilation.
 | Artifact | Owner | Read/write behavior |
 |---|---|---|
 | `*-Spec.md` | `story-spec` workflow/author | Extension reads; never writes. |
-| `*-Rev.md` | `story-spec` workflow/author | Sealed concise correction delta; extension validates activation metadata and never writes it. |
-| `*-Run.md` | Beat execution workflow | Extension reads and mutates transitions, validation, evidence, and append-only completed-beat polish records. |
+| `*-Rev.md` (legacy only) | `story-spec` workflow/author | Sealed correction delta; new families put revision metadata in the next spec. |
+| `*-20-Exec.md` | Beat execution workflow | Extension reads and mutates transitions, validation, and evidence. Legacy families use `-Run.md`. |
 | Target manuscript | Author plus guarded writer tool | Extension replaces only the active callout span; generic edit may change valid frontmatter only when the body is identical. |
 | Lore Markdown | Author/canon workflow | Extension reads only explicitly linked notes. |
-| `*-Review.md` | External reviewer such as `spicy-writer` | Not created by the extension; deleted only by a confirmed reset. |
+| `*-30-Gate.md` | External reviewer plus writer recorder | Actual reviewer findings and snapshot hashes; writer tools append attempts. Legacy families use `-Review.md`. |
+| `*-40-Changes.md` | Extension | Append-only correction checkpoints, exact prose changes, and reset snapshots. |
 | `.writer/session.json` | Extension | Stores selected mode, spec, preset, and active execution scope for this project. |
 | `Timeline.md` (configurable) | Extension-derived, author-inspectable | Compact plot continuity; never overrides manuscript canon. |
 | `.writer/timeline.json` | Extension | Machine-readable mirror used for bounded retrieval and idempotent updates. |
 | `.writer/timeline-init.json` | Extension | Resumable chapter hashes, attempts, failures, and bootstrap progress. |
 
 `/writer reset` is the explicit destructive exception to ordinary artifact preservation. After
-interactive confirmation, the extension deletes the active target and adjacent review, resets the
-extension-owned run ledger, and removes the target's derived continuity entry. It never edits or
-replaces the sealed spec.
+interactive confirmation, the extension archives execution/manuscript/review snapshots in Changes,
+deletes the active target, resets the execution ledger, and removes derived continuity. Numbered
+Gate history remains stale; legacy Review is deleted after archival. The sealed spec stays intact.
 
-The run ledger sits beside its spec. For `Specs/1.04-v2-Spec.md`, the expected ledger is
-`Specs/1.04-v2-Run.md`. The manuscript target comes from the spec's YAML frontmatter and resolves
+The execution ledger sits beside its spec. For `Specs/1.04.2/1.04.2-10-Spec.md`, the ledger is
+`Specs/1.04.2/1.04.2-20-Exec.md`. The manuscript target comes from the spec's YAML frontmatter and resolves
 from the Pi project directory.
 
-A correction revision also requires `Specs/1.04-v2-Rev.md`. Its sealed frontmatter names the
-adjacent base spec, lists one-based `affected_beats`, and declares `contract_changed`. Its body is
-the concise human-authored delta. The v2 spec remains a complete snapshot: unaffected beat
-contracts must match the base exactly, and every contract must match when `contract_changed` is
-false. The v2 ledger marks affected and previously unfinished beats `pending` and carries
-unaffected completed beats forward as verified `passed` checkpoints. This makes the authoring input
-incremental without introducing a runtime spec-inheritance resolver.
+A contract revision creates a sibling identity folder. Its complete sealed spec names the
+project-relative `base_spec`, lists one-based `affected_beats`, and declares `contract_changed: true`.
+Unaffected contracts and passed checkpoints are inherited exactly; affected and unfinished beats
+start pending. Legacy `-vN` families retain the adjacent sealed Rev protocol. Prose repairs against
+an unchanged contract use an explicit same-version correction attempt. See [artifacts](artifacts.md).
 
 ## Spec and ledger parsing
 
 The selected spec must contain YAML frontmatter with a non-empty `target` string. With the default
-`require_sealed: true`, its frontmatter must also contain `status: sealed`.
+`require_sealed: true`, its frontmatter must contain `status: sealed` and a string `sealed` value.
 
 Beat contracts are sections headed `### Beat N:`. The extension expects each contract's acceptance
 criteria beneath `**Acceptance Criteria:**`. The run ledger must have matching `## Beat N` sections,
@@ -102,7 +101,9 @@ parses only the fields required to guard its workflow.
 
 ![Guarded beat transaction from pending to passed](assets/beat.svg)
 
-`passed` is terminal. The active beat is always the first ledger beat not in `passed`; any attempt
+`passed` is terminal for ordinary transitions. Explicit correction opening archives the prior
+checkpoint and begins a new verification attempt at `validating`. The active beat is always the
+first ledger beat not in `passed`; any attempt
 to operate on a later beat is rejected. In particular:
 
 - opening changes only `pending → drafting`;
@@ -252,7 +253,7 @@ set. Templates must remain inside the project and never replace an existing targ
 `write` and `edit` calls are blocked for every sealed spec
 and for the active spec, adjacent run ledger, and target manuscript. Unsealed next-revision artifacts
 remain writable by `story-spec`; sealed specs and revision deltas are immutable. Activation requires
-a sealed immediate next version, its sealed adjacent `-Rev.md`, the same chapter and manuscript
+a sealed immediate next version with correction metadata (an adjacent `-Rev.md` only for legacy families), the same chapter and manuscript
 target, exact inherited contracts, and a selective matching ledger. Shell access is not a filesystem
 sandbox, so generated execution instructions also prohibit shell-based mutation of protected story
 artifacts.
@@ -260,5 +261,5 @@ artifacts.
 The extension performs no whole-vault mutation and no autonomous canon write. Timeline bootstrap is
 an explicit, confirmed, cancellable project operation restricted to `paths.scenes`. Its material
 writes are limited to `.writer` state/index files, the configured derived timeline, timestamped
-timeline backups during an explicit rebuild, the selected run ledger, and the active manuscript
-target through the guarded prose tool.
+timeline backups during an explicit rebuild, the selected execution ledger, Gate/Changes history,
+and the active manuscript target through guarded prose tools.

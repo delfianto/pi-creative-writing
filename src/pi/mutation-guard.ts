@@ -4,6 +4,7 @@ import { parse } from "yaml";
 import { loadConfig } from "../project/config.js";
 import { loadSessionState } from "../project/session.js";
 import { ledgerPathFor, loadSpec } from "../workflow/spec.js";
+import { artifactPath } from "../project/artifacts.js";
 
 export interface MutationDecision {
   block: boolean;
@@ -138,6 +139,12 @@ export async function guardWriterMutation(
       reason: "The active run ledger is extension-owned. Use writer_manage_active_beat.",
     };
   let spec;
+  if (target === artifactPath(activeSpec, "changes") || target === artifactPath(activeSpec, "gate"))
+    return {
+      block: true,
+      reason:
+        "Changes and quality-gate history are writer-owned. Use correction tools or writer_record_gate.",
+    };
   try {
     const config = await loadConfig(root);
     spec = await loadSpec(activeSpec, root, config.spec.requireSealed);

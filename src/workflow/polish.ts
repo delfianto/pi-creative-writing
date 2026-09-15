@@ -27,6 +27,8 @@ import {
   type StorySpec,
 } from "./spec.js";
 import { validateBeat, type BeatValidationResult } from "./validation.js";
+import { openCorrection, recordCorrectionWrite } from "./correction.js";
+import { recordBeatValidation } from "./spec.js";
 
 export interface PolishTransaction {
   root: string;
@@ -81,7 +83,7 @@ function polishedSource(source: string, beat: number, edits: WriterPolishEdit[])
   const replacementLimit = Math.max(120, Math.floor(span.prose.length * 0.35));
   if (changedChars > replacementLimit)
     throw new Error(
-      "The requested changes are too broad for polish; use /writer beat edit for a versioned revision.",
+      "The requested changes are too broad for polish; use /writer beat edit for a same-version repair or contract revision.",
     );
   const replacements = edits.map((edit, index) => {
     const found = source.indexOf(edit.oldText, span.contentStart);
@@ -135,6 +137,7 @@ async function validateCandidate(
       target: temporary,
       beatIndex: transaction.polish.beat - 1,
       targetWords,
+      existingBeats: findBeatSpans(candidate).size,
     });
   } finally {
     await unlink(temporary).catch(() => undefined);
@@ -198,6 +201,7 @@ export async function openPolishTransaction(
   const [config, state] = await Promise.all([loadConfig(root), loadSessionState(root)]);
   await loadWorkspace(root, config);
   if (!state.activeSpec) throw new Error("No active spec. Use /writer spec first.");
+  if (state.correction) throw new Error("Finish the open correction before opening polish.");
   if (state.polish)
     throw new Error("A polish is already open. Apply it or use /writer polish cancel.");
   const spec = await loadSpec(
@@ -208,8 +212,6 @@ export async function openPolishTransaction(
   const ledger = await loadLedger(ledgerPathFor(spec.path));
   if (ledger.activeBeat !== null)
     throw new Error("Polish is available only after every beat has passed.");
-  if (ledger.runStatus === "complete")
-    throw new Error("The run is finalized. Use /writer beat edit to create a versioned revision.");
   if (!Number.isSafeInteger(beat) || beat < 1 || beat > ledger.states.length)
     throw new Error(`Spec has no Beat ${beat}.`);
   const [criteria, checkpoint] = await Promise.all([
@@ -256,10 +258,8 @@ export async function loadPolishTransaction(root: string): Promise<PolishTransac
     config.spec.requireSealed,
   );
   const ledger = await loadLedger(ledgerPathFor(spec.path));
-  if (ledger.activeBeat !== null)
+  if (ledger.activeBeat !== null && state.correction?.beat !== state.polish.beat)
     throw new Error("A polish cannot run while a beat transaction is active.");
-  if (ledger.runStatus === "complete")
-    throw new Error("The run was finalized after the polish transaction opened.");
   const source = await readFile(spec.target, "utf8");
   const digest = digestText(source);
   if (digest !== state.polish.sourceDigest && digest !== state.polish.candidate?.afterDigest)
@@ -306,7 +306,22 @@ export async function applyPolish(
     const updated = polishedSource(transaction.source, transaction.polish.beat, candidate.edits);
     if (digestText(updated) !== candidate.afterDigest)
       throw new Error("The journaled polish no longer produces its validated manuscript digest.");
+    await openCorrection(root, transaction.polish.beat, transaction.polish.instruction);
+    await recordCorrectionWrite(
+      root,
+      transaction.spec.target,
+      transaction.source,
+      updated,
+      "prepared",
+    );
     await atomicWrite(transaction.spec.target, updated);
+    await recordCorrectionWrite(
+      root,
+      transaction.spec.target,
+      transaction.source,
+      updated,
+      "applied",
+    );
     transaction = await loadPolishTransaction(root);
   }
   const continuity = await refreshPolishedContinuityDigests({
@@ -323,6 +338,11 @@ export async function applyPolish(
   await atomicWrite(
     transaction.ledger.path,
     appendPolishRecord(ledgerSource, transaction.polish, candidate, continuity),
+  );
+  await recordBeatValidation(
+    transaction.ledger.path,
+    transaction.polish.beat - 1,
+    candidate.validation,
   );
   await saveSessionState(root, { ...transaction.state, polish: undefined });
   return {

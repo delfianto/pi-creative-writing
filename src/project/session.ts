@@ -41,6 +41,17 @@ export interface WriterSessionState {
   activePreset?: string;
   executionScope?: WriterExecutionScope;
   polish?: WriterPolishState;
+  correction?: {
+    id: string;
+    spec: string;
+    beat: number;
+    instruction: string;
+    openedAt: string;
+    beforeDigest: string;
+    checkpoint: string;
+    executionBefore: string;
+    pendingWrite?: { id: string; beforeDigest: string; afterDigest: string };
+  };
 }
 const statePath = (root: string) => path.join(root, ".writer", "session.json");
 

@@ -13,7 +13,7 @@ export function registerWriterWriteTools(pi: ExtensionAPI): void {
       name: "writer_apply_polish",
       label: "Apply completed-beat polish",
       description:
-        "Apply exact localized replacements inside the completed beat selected by /writer polish. The tool preserves canonical markers, rejects stale or cross-beat edits, mechanically validates the candidate, records exact edits and hashes in the run ledger, and synchronizes continuity digests when the existing capsule is current.",
+        "Apply exact localized replacements inside the completed beat selected by /writer polish. Preserves markers, validates the candidate, records Changes history, and opens same-version revalidation. After applying, record fresh acceptance evidence and continuity when required, then commit and renew the quality gate.",
       parameters: Type.Object({
         edits: Type.Array(
           Type.Object({
@@ -42,11 +42,11 @@ export function registerWriterWriteTools(pi: ExtensionAPI): void {
             content: [
               {
                 type: "text",
-                text: `Applied ${result.id} to Beat ${result.beat}; mechanical validation ${result.validation.status}, continuity ${result.continuity}.`,
+                text: `Applied ${result.id} to Beat ${result.beat}; mechanical validation ${result.validation.status}, continuity ${result.continuity}. Record fresh acceptance evidence and required continuity, then commit. Renew the quality gate before completion.`,
               },
             ],
             details: result,
-            terminate: true,
+            terminate: false,
           };
         } catch (error) {
           return toolError(error);

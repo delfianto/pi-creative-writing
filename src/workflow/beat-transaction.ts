@@ -1,4 +1,8 @@
 import { hasCurrentContinuity } from "../timeline/retrieval.js";
+import { readFile } from "node:fs/promises";
+import { findBeatSpans } from "./markers.js";
+import { finishCorrection } from "./correction.js";
+import { loadSessionState, saveSessionState } from "../project/session.js";
 import {
   allAcceptanceCriteriaMet,
   hasPassingValidation,
@@ -30,6 +34,12 @@ export async function validateActiveBeat(
   const transaction = await loadActiveTransaction(root);
   const state = transaction.ledger.states[transaction.beatIndex];
   const words = await loadBeatTargetWords(transaction.spec.path, transaction.beatIndex);
+  const spans = findBeatSpans(await readFile(transaction.spec.target, "utf8"));
+  const inheritedLater =
+    [...spans.keys()].some((beat) => beat > transaction.beatIndex + 1) &&
+    [...spans.keys()]
+      .filter((beat) => beat > transaction.beatIndex + 1)
+      .every((beat) => transaction.ledger.states[beat - 1] === "passed");
   if (state === "drafting" || state === "blocked")
     await transitionLedgerBeat(transaction.ledger.path, transaction.beatIndex, "validating");
   else if (state !== "validating")
@@ -40,6 +50,7 @@ export async function validateActiveBeat(
     target: transaction.spec.target,
     beatIndex: transaction.beatIndex,
     targetWords: words,
+    existingBeats: transaction.state.correction || inheritedLater ? spans.size : undefined,
   });
   await recordBeatValidation(transaction.ledger.path, transaction.beatIndex, validation);
   return { beat: transaction.beatIndex + 1, validation };
@@ -97,11 +108,20 @@ export async function commitActiveBeat(
     throw new Error(
       `Beat ${transaction.beatIndex + 1} needs a current continuity capsule before commit. Use writer_record_continuity.`,
     );
+  await finishCorrection(
+    root,
+    transaction.spec.path,
+    transaction.ledger.path,
+    transaction.beatIndex + 1,
+  );
   const ledger = await transitionLedgerBeat(
     transaction.ledger.path,
     transaction.beatIndex,
     "passed",
   );
+  const session = await loadSessionState(root);
+  if (session.correction?.beat === transaction.beatIndex + 1)
+    await saveSessionState(root, { ...session, correction: undefined });
   return {
     beat: transaction.beatIndex + 1,
     complete: ledger.activeBeat === null,

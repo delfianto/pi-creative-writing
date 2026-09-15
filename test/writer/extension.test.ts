@@ -77,11 +77,14 @@ test("entry point registers one command, guarded tools, and lifecycle hooks", ()
       "writer_get_status",
       "writer_get_context",
       "writer_get_timeline",
+      "writer_begin_correction",
       "writer_manage_active_beat",
       "writer_activate_revision",
       "writer_apply_polish",
       "writer_record_continuity",
       "writer_replace_active_beat",
+      "writer_record_gate",
+      "writer_finalize",
     ],
   );
   assert.deepEqual(

@@ -3,6 +3,7 @@ import { loadConfig, type WriterConfig } from "../project/config.js";
 import { loadSessionState, type WriterSessionState } from "../project/session.js";
 import { loadWorkspace } from "../project/workspace.js";
 import { loadLedger, loadSpec, ledgerPathFor, type RunLedger, type StorySpec } from "./spec.js";
+import { assertCurrentGate } from "./gate.js";
 
 export interface ActiveWriterTransaction {
   config: WriterConfig;
@@ -23,6 +24,7 @@ export interface WriterStatus {
   runStatus?: string | null;
   polish?: { beat: number; instruction: string } | null;
   beatsComplete?: boolean;
+  gateCurrent?: boolean;
 }
 
 export function renderJson(value: unknown): string {
@@ -45,6 +47,13 @@ export async function loadWriterStatus(root: string): Promise<WriterStatus> {
   const specPath = path.resolve(root, state.activeSpec);
   const spec = await loadSpec(specPath, root, config.spec.requireSealed);
   const ledger = await loadLedger(ledgerPathFor(spec.path));
+  let gateCurrent = false;
+  try {
+    await assertCurrentGate(root, spec.path, spec.target);
+    gateCurrent = true;
+  } catch {
+    /* Missing or stale gate is reported without blocking status. */
+  }
   return {
     mode,
     activePreset: state.activePreset ?? null,
@@ -52,7 +61,8 @@ export async function loadWriterStatus(root: string): Promise<WriterStatus> {
     target: path.relative(root, spec.target),
     activeBeat: ledger.activeBeat === null ? null : ledger.activeBeat + 1,
     beatState: ledger.activeBeat === null ? "complete" : ledger.states[ledger.activeBeat],
-    runStatus: ledger.runStatus,
+    runStatus: ledger.runStatus === "complete" && !gateCurrent ? "reviewing" : ledger.runStatus,
+    gateCurrent,
     polish: state.polish
       ? { beat: state.polish.beat, instruction: state.polish.instruction }
       : null,

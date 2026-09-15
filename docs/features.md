@@ -27,7 +27,7 @@ uses a symlinked `.pi/` directory.
 
 An active spec must have `status: sealed` and a string `sealed` value in YAML frontmatter when
 `spec.require_sealed` is true. The extension reads the spec but never edits it. Runtime progress
-goes into the adjacent `-Run.md` ledger.
+goes into the adjacent Exec ledger (`-Run.md` for legacy families).
 
 ### Single-active-beat state machine
 
@@ -55,20 +55,21 @@ records evidence against exact criteria copied from the spec, and commit require
 validation record and evidence for every criterion. `/writer execute next` explicitly restores a
 hard stop after one committed beat.
 
-### Controlled correction revisions
+### Controlled corrections
 
-`/writer beat edit N <instruction>` repairs an unfinished active beat in place. A passed beat is
-never reopened: the command hands the correction intent to `story-spec`, which creates the next
-versioned `-Rev.md`, materialized spec, and selective ledger and determines affected downstream
-beats. The prior sealed revision stays immutable. Only a sealed immediate next revision whose delta,
-contracts, inherited verification, and ledger states agree can be activated.
+`/writer beat edit N <instruction>` uses same-version correction for prose repairs against the
+unchanged contract, including passed beats. Prior evidence and prose changes are archived, and
+fresh validation, acceptance, continuity, and quality review are required. Only contract or
+established semantic-continuity changes require a new sealed version. New versions use sibling
+identity folders and selective execution ledgers. See [artifact lifecycle](artifacts.md).
 
 ### Recorded completed-beat polish
 
-`/writer polish N <instruction>` covers small prose-only edits after every beat has passed but before
-the run is finalized. It does not reopen a beat or create a new spec version. Exact replacements
+`/writer polish N <instruction>` covers small prose-only edits after every beat has passed, including
+finalized execution. It opens same-version revalidation without a spec version bump. Exact replacements
 remain confined to one canonical span, pass the configured mechanical validator, and are recorded
-with before/after hashes in the mutable run ledger. Current continuity capsules retain their
+with before/after hashes in Changes history and the execution ledger. Fresh acceptance evidence,
+commit, and renewed quality review are required. Current continuity capsules retain their
 semantics and receive new digests; stale capsules remain visibly stale. Contract, canon, chronology,
 location, time, or acceptance changes still require a controlled correction revision.
 
@@ -132,7 +133,7 @@ dashboard derives legal actions from files on disk instead of trusting chat hist
 
 ## Files the extension expects
 
-For a spec named `Specs/1.04-v2-Spec.md`, the normal artifact set is:
+For a spec named `Specs/1.04.2/1.04.2-10-Spec.md`, the normal artifact set is:
 
 ```text
 writing-project/
@@ -149,9 +150,11 @@ writing-project/
 ├── Lore/                         # canon notes
 ├── Scenes/                       # optional project material
 ├── Specs/
-│   ├── 1.04-v2-Spec.md           # sealed contract; never mutated here
-│   ├── 1.04-v2-Run.md            # mutable beat states/evidence
-│   └── 1.04-v2-Review.md         # optional external review artifact
+│   └── 1.04.2/
+│       ├── 1.04.2-10-Spec.md     # sealed contract
+│       ├── 1.04.2-20-Exec.md     # execution states/evidence
+│       ├── 1.04.2-30-Gate.md     # quality review attempts
+│       └── 1.04.2-40-Changes.md  # correction history
 └── Manuscript/
     └── Chapter 1.md               # target named by the sealed spec
 ```

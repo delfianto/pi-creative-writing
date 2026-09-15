@@ -10,7 +10,7 @@ import { inspectExecutionReadiness } from "../../workflow/readiness.js";
 import { cancelPolishTransaction, openPolishTransaction } from "../../workflow/polish.js";
 import { previewActiveSpecReset, resetActiveSpec } from "../../workflow/reset.js";
 import { loadLedger, loadSpec, ledgerPathFor } from "../../workflow/spec.js";
-import { loadActiveTransaction, renderJson } from "../../workflow/transaction.js";
+import { loadActiveTransaction, loadWriterStatus, renderJson } from "../../workflow/transaction.js";
 import { refreshWriterStatus } from "../ui.js";
 import { type WriterCommand } from "./types.js";
 
@@ -46,13 +46,14 @@ function editInstruction(spec: string, beat: number, instruction: string): strin
 
 function correctionInstruction(spec: string, beat: number, instruction: string): string {
   return [
-    `Use the story-spec skill to propose the next revision of ${spec}, originating at passed Beat ${beat}.`,
+    `Use the story-spec skill to classify the correction to ${spec}, originating at passed Beat ${beat}.`,
     `Correction request: ${instruction}`,
-    "Preserve the completed sealed spec and run ledger unchanged. Determine the exact affected-beat closure, then create three adjacent artifacts for the immediate next version: -Rev.md, -Spec.md, and -Run.md.",
-    "The sealed -Rev.md is the concise delta. Its frontmatter must contain status: sealed, a non-empty sealed value, base_spec naming the adjacent current spec, affected_beats as one-based integers, and contract_changed as a boolean. Its body must describe the requested change.",
+    "If the repair fulfills the unchanged contract and preserves established semantic continuity, keep this version. Call writer_begin_correction with the beat and instruction, then writer_get_context, writer_replace_active_beat, and fresh validation, acceptance evidence, continuity, and commit. Correct affected beats sequentially; renew the quality gate afterward.",
+    "Only contract or established semantic-continuity changes require the immediate next version. For numbered families create a sibling <Chapter>.<Revision> folder with -10-Spec.md and -20-Exec.md. Put project-relative base_spec, one-based affected_beats, contract_changed: true, and the change rationale in the new spec before sealing. No separate Rev file is required. Preserve the prior sealed spec and execution ledger.",
+    "For legacy -v<N> families, retain the adjacent -Rev.md, -Spec.md, and -Run.md convention for contract revisions; the sealed Rev contains adjacent base_spec, affected_beats, and contract_changed.",
     "The sealed -Spec.md is the complete materialized contract, not a patch. Copy unaffected beat contracts exactly. When contract_changed is false, every beat contract must remain exact.",
     "The -Run.md must contain every beat: affected and previously unfinished beats start pending with fresh verification, while unaffected passed beats inherit their passing validation and acceptance evidence exactly.",
-    "Do not edit manuscript prose yet. After all three artifacts are reviewed and sealed, call writer_activate_revision with the project-relative -Spec.md path. If sealing requires my decision, stop and ask for it.",
+    "For a contract revision, activate only after the new spec is reviewed and sealed: call writer_activate_revision with its project-relative path. If sealing requires my decision, stop and ask for it.",
     "Do not invent a revision format or bypass the story-spec skill. If that skill is unavailable, stop and warn me.",
   ].join("\n");
 }
@@ -62,6 +63,7 @@ function polishInstruction(spec: string, beat: number, instruction: string): str
     `Polish only completed Beat ${beat} of ${spec}.`,
     `Polish request: ${instruction}`,
     "Call writer_get_context, then use writer_apply_polish once with exact localized old_text/new_text replacements and a concise summary.",
+    "After applying, record fresh acceptance evidence and required continuity, commit the correction, and renew the quality gate before completion.",
     "Preserve the sealed contract, acceptance outcomes, canon, chronology, location, time, and canonical beat callout. Do not rewrite the whole beat or touch another beat.",
     "If the request requires any contract or continuity change, stop and recommend /writer beat edit instead of applying it as polish.",
   ].join("\n");
@@ -76,6 +78,13 @@ export const executionCommands = [
       if (args.length > 1 || (args.length === 1 && args[0] !== "next"))
         throw new Error("Usage: /writer execute [next]");
       const scope: WriterExecutionScope = args[0] === "next" ? "next" : "all";
+      const status = await loadWriterStatus(ctx.cwd);
+      if (status.beatsComplete && scope === "all") {
+        pi.sendUserMessage(
+          `Use story-spec's completion pipeline for ${status.activeSpec}: obtain a separate complete-target quality review, record it with writer_record_gate, repair confirmed findings in the same version when the contract is unchanged, and call writer_finalize with Final Verification evidence. Stop and report unavailable required skills or reviewer models; do not fabricate review.`,
+        );
+        return;
+      }
       const readiness = await inspectExecutionReadiness(ctx.cwd);
       if (!readiness.ready)
         throw new Error(
@@ -98,7 +107,7 @@ export const executionCommands = [
   {
     path: ["polish"],
     usage: "/writer polish <number> <instruction>",
-    summary: "apply a recorded prose-only polish to a completed, unfinalized beat",
+    summary: "apply a recorded same-version polish to a passed beat, then reverify",
     async execute(args, { ctx, pi }) {
       const beat = Number(args[0]);
       const instruction = args.slice(1).join(" ").trim();
@@ -132,7 +141,7 @@ export const executionCommands = [
           `Sealed spec remains unchanged: ${preview.spec}`,
           `Run ledger returns every beat to pending: ${preview.ledger}`,
           `Delete manuscript if present: ${preview.target}`,
-          `Delete review if present: ${preview.review}`,
+          `Archive review history; numbered Gate files remain stale: ${preview.review}`,
           "Remove this manuscript's derived timeline entry.",
           "Deleted tracked files can be recovered from Git.",
         ].join("\n"),

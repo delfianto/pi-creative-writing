@@ -192,12 +192,16 @@ test("synchronizes current continuity hashes after continuity-neutral polish", a
   );
 });
 
-test("rejects finalized, stale, cross-beat, and marker-changing polish", async () => {
+test("permits finalized polish but rejects stale, cross-beat, and marker-changing edits", async () => {
   const finalized = await project("complete");
-  await assert.rejects(
-    () => openPolishTransaction(finalized, 1, "change a word"),
-    /run is finalized/,
+  await openPolishTransaction(finalized, 1, "change a word");
+  await applyPolish(finalized, [{ oldText: "very quietly", newText: "quietly" }], "Tighten.");
+  assert.equal((await loadSessionState(finalized)).correction?.beat, 1);
+  assert.match(
+    await readFile(path.join(finalized, "Specs/1-v1-Run.md"), "utf8"),
+    /Status: validating/,
   );
+  assert.match(await readFile(path.join(finalized, "Specs/1-v1-Changes.md"), "utf8"), /"before"/);
 
   const stale = await project();
   await openPolishTransaction(stale, 1, "change a word");

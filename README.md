@@ -146,7 +146,7 @@ is checkpointed after every chapter, so `/writer timeline resume` skips complete
 sources. The generated `Timeline.md` distinguishes manuscript order from story time and records
 unknown chronology as unknown instead of inventing it.
 
-The active spec must be sealed and have a matching `-Run.md` ledger. `/writer status` then reports
+The active spec must be sealed and have a matching `-20-Exec.md` ledger (`-Run.md` for legacy names). `/writer status` then reports
 the one legal active beat, or why the project is blocked.
 
 The transaction remains explicit internally, but the normal user workflow is one command:
@@ -169,23 +169,38 @@ frontmatter. The extension simulates the complete edit first and allows it only 
 valid and the manuscript body after frontmatter remains exactly unchanged.
 
 To compare a new model against the same sealed contract, run `/writer reset`. After confirmation,
-it leaves the selected `-Spec.md` untouched, resets its `-Run.md` to Beat 1 pending, deletes the
-current manuscript and adjacent `-Review.md`, removes that manuscript's derived timeline entry, and
+it leaves the selected Spec untouched, archives execution/manuscript/review snapshots in Changes,
+resets Exec to Beat 1 pending, deletes the manuscript, marks numbered Gate history stale
+(legacy Review is deleted after archival), removes the manuscript's derived timeline entry, and
 clears stale execution state. The next `/writer execute` starts from zero and recreates the target
 through the configured manuscript template when present. Deleted tracked files remain recoverable
 through Git.
 
 For a focused correction, use `/writer beat edit N <instruction>`. An unfinished active beat is
-repaired in place. Editing a passed beat instead asks `story-spec` to create an adjacent `-Rev.md`
-delta, a complete materialized next-version `-Spec.md`, and a selective `-Run.md`. The sealed prior
-revision remains immutable, inherited beats stay passed, and manuscript prose is not changed until
-the new revision is activated and executed.
+repaired in place. A passed beat is corrected in the same version when the contract and established
+continuity stay unchanged. The harness archives its checkpoint, records prose changes, and requires
+fresh validation and acceptance evidence. Only contract/continuity changes increment the version.
 
-For a localized prose-only refinement after every beat has passed but before the run is finalized,
+For a localized prose-only refinement after every beat has passed, including a finalized run,
 use `/writer polish N <instruction>`. The guarded polish tool validates the candidate, confines
 exact replacements to that beat, and appends an auditable before/after record to the existing run
-ledger without changing the sealed spec. Contract or continuity changes still use the versioned
-correction workflow.
+ledger and Changes history without changing the sealed spec. Fresh evidence and commit are required
+after polish, followed by renewed quality review. Contract or continuity changes use a new version.
+
+New artifact families use one Obsidian folder per chapter/revision:
+
+```text
+Specs/1.04.1/
+  1.04.1-10-Spec.md
+  1.04.1-20-Exec.md
+  1.04.1-30-Gate.md
+  1.04.1-40-Changes.md
+```
+
+The last identity segment is the revision. Legacy `-vN-Spec.md` families remain readable with their
+existing `-Run.md`/`-Review.md` pairing. No files are automatically migrated. `writer_record_gate`
+records an actual independent reviewer report with manuscript/ruleset hashes; `writer_finalize`
+checks freshness and Final Verification evidence. See [artifact lifecycle](docs/artifacts.md).
 
 After bootstrap, the `writer_record_continuity` model tool updates only the active validating beat's
 capsule. Set `continuity.require_on_commit: true` to require that update before commit. Draft and

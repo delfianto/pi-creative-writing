@@ -1,7 +1,11 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { MalformedBeatMarkersError, WriterError } from "../shared/errors.js";
 import { containsBeatMarker, findBeatSpans } from "./markers.js";
+import { loadSessionState } from "../project/session.js";
+import { recordCorrectionWrite } from "./correction.js";
+import { staleGate, writeAtomic } from "./history.js";
+import { loadLedger, ledgerPathFor, invalidateBeatVerification } from "./spec.js";
 
 export interface BeatCallout {
   location: string;
@@ -74,17 +78,31 @@ export async function replaceActiveBeat(
     }
   }
   const spans = findBeatSpans(manuscript);
+  const beforeSource = manuscript;
+  const session = await loadSessionState(root);
+  const correction =
+    session.correction?.beat === number && session.correction.spec === session.activeSpec;
   const current = spans.get(number);
   const later = [...spans.keys()].find((beat) => beat > number);
-  if (later)
+  const ledger = session.activeSpec
+    ? await loadLedger(ledgerPathFor(path.resolve(root, session.activeSpec)))
+    : null;
+  const inheritedLater =
+    ledger &&
+    [...spans.keys()]
+      .filter((beat) => beat > number)
+      .every((beat) => ledger.states[beat - 1] === "passed");
+  if (later && !correction && !inheritedLater)
     throw new MalformedBeatMarkersError(
       `Cannot replace Beat ${number}; Beat ${later} already exists.`,
     );
   if (current) {
+    if (correction && current.callout !== marker)
+      throw new WriterError("A same-version correction must preserve the canonical beat callout.");
     const before = manuscript.slice(0, current.start);
     const after = manuscript.slice(current.end);
     assertMarkerOrder(before, beatIndex);
-    manuscript = `${before}${marker}\n\n${prose.trim()}${after}`;
+    manuscript = `${before}${marker}\n\n${prose.trim()}${after ? "\n\n" : ""}${after}`;
   } else {
     assertMarkerOrder(manuscript, beatIndex);
     const separator = manuscript && !manuscript.endsWith("\n") ? "\n\n" : manuscript ? "\n" : "";
@@ -99,5 +117,9 @@ export async function replaceActiveBeat(
   )
     throw new WriterError(`Could not verify the persisted Beat ${number} prose and callout.`);
   await mkdir(path.dirname(targetPath), { recursive: true });
-  await writeFile(targetPath, manuscript, "utf8");
+  if (correction && ledger) await invalidateBeatVerification(ledger.path, beatIndex);
+  if (session.activeSpec) await staleGate(path.resolve(root, session.activeSpec));
+  await recordCorrectionWrite(root, targetPath, beforeSource, manuscript, "prepared");
+  await writeAtomic(targetPath, manuscript);
+  await recordCorrectionWrite(root, targetPath, beforeSource, manuscript, "applied");
 }

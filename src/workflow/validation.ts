@@ -38,6 +38,7 @@ export async function validateBeat(options: {
   target: string;
   beatIndex: number;
   targetWords: number;
+  existingBeats?: number;
 }): Promise<BeatValidationResult> {
   if (!options.validator)
     throw new WriterError(
@@ -54,6 +55,9 @@ export async function validateBeat(options: {
     String(options.beatIndex + 1),
     "--target-words",
     String(options.targetWords),
+    ...(options.existingBeats === undefined
+      ? []
+      : ["--existing-beats", String(options.existingBeats)]),
   ]);
   let payload: BeatValidationResult;
   try {

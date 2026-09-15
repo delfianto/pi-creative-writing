@@ -98,7 +98,7 @@ test("commit termination follows the explicit execution scope", () => {
   );
 });
 
-test("editing a passed beat requests a new story-spec revision without changing old files", async () => {
+test("editing a passed beat asks the skill to classify same-version repair versus contract revision", async () => {
   const root = await project("passed");
   const ledgerPath = path.join(root, "Specs", "1.11-v1-Run.md");
   const before = await readFile(ledgerPath, "utf8");
@@ -109,10 +109,23 @@ test("editing a passed beat requests a new story-spec revision without changing 
   );
   assert.equal(await readFile(ledgerPath, "utf8"), before);
   assert.match(messages[0], /originating at passed Beat 1/);
+  assert.match(messages[0], /writer_begin_correction/);
+  assert.match(messages[0], /keep this version/);
   assert.match(messages[0], /-Rev\.md, -Spec\.md, and -Run\.md/);
   assert.match(messages[0], /affected_beats/);
   assert.match(messages[0], /complete materialized contract/);
   assert.match(messages[0], /affected and previously unfinished beats start pending/);
   assert.match(messages[0], /writer_activate_revision/);
   assert.match(messages[0], /make the reveal quieter/);
+});
+
+test("a completed correction continues to renewed quality review instead of stopping at commit", () => {
+  const disposition = executionCommitDisposition(
+    undefined,
+    { beat: 1, complete: true, nextBeat: null },
+    true,
+  );
+  assert.equal(disposition.terminate, false);
+  assert.match(disposition.text, /writer_record_gate/);
+  assert.match(disposition.text, /writer_finalize/);
 });

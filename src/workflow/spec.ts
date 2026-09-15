@@ -1,6 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parse } from "yaml";
+import { artifactPath } from "../project/artifacts.js";
 import { NoActiveSpecError, UnsealedSpecError, WriterError } from "../shared/errors.js";
 import {
   assertActiveBeat,
@@ -224,7 +225,7 @@ export async function recordCriterionEvidence(
       `Beat ${beatIndex + 1} must be validating before acceptance can be recorded.`,
     );
   const { afterHeading, beatBlock } = locateBeatBlock(source, ledgerPath, beatIndex);
-  const matches = [...beatBlock.matchAll(/^- \[([ x])\] (.+?)\s*$/gim)];
+  const matches = [...beatBlock.matchAll(/^- \[([ x])\] ([^\r\n]+?)[ \t]*$/gim)];
   const match = matches[criterionIndex];
   if (!match || match.index === undefined)
     throw new WriterError(
@@ -235,7 +236,7 @@ export async function recordCriterionEvidence(
       `Beat ${beatIndex + 1} acceptance criterion ${criterionIndex + 1} already has evidence.`,
     );
   const start = afterHeading + match.index;
-  const replacement = `- [x] ${match[2].trim()}\n  - Evidence: ${evidence.trim()}`;
+  const replacement = `- [x] ${match[2].trim()}\n  - Evidence: ${evidence.replace(/\s+/g, " ").trim()}`;
   const updated = `${source.slice(0, start)}${replacement}${source.slice(start + match[0].length)}`;
   await writeFile(ledgerPath, updated, "utf8");
 }
@@ -359,7 +360,7 @@ export async function resetRunLedger(ledgerPath: string, now = new Date()): Prom
         `(^### ${heading}[ \\t]*\\r?\\n)(?:\\r?\\n)?[\\s\\S]*?(?=^#{2,3} |$(?![\\s\\S]))`,
         "gim",
       ),
-      `$1\n- —\n\n`,
+      "",
     );
   }
   await writeFile(ledgerPath, updated, "utf8");
@@ -383,6 +384,27 @@ function locateBeatBlock(
   followingSection.lastIndex = afterHeading;
   const boundary = followingSection.exec(source)?.index ?? source.length;
   return { number, afterHeading, boundary, beatBlock: source.slice(afterHeading, boundary) };
+}
+
+/** Explicit correction attempt; ordinary state-machine transitions remain forward-only. */
+export async function reopenLedgerBeat(ledgerPath: string, beatIndex: number): Promise<void> {
+  const source = await readFile(ledgerPath, "utf8");
+  const states = ledgerStates(source, ledgerPath);
+  if (
+    states[beatIndex] !== "passed" ||
+    states.slice(0, beatIndex).some((state) => state !== "passed")
+  )
+    throw new WriterError(
+      "Only a passed beat before the first unfinished beat can open a correction.",
+    );
+  const { afterHeading, boundary, beatBlock } = locateBeatBlock(source, ledgerPath, beatIndex);
+  const updated = beatBlock.replace(/(- Status:\s*)passed/i, "$1validating");
+  await writeFile(
+    ledgerPath,
+    `${source.slice(0, afterHeading)}${updated}${source.slice(boundary)}`,
+    "utf8",
+  );
+  await invalidateBeatVerification(ledgerPath, beatIndex);
 }
 
 function acceptanceCriteria(block: string, source: string, beatIndex: number): string[] {
@@ -416,5 +438,5 @@ function locateSpecBeatBlock(source: string, specPath: string, beatIndex: number
 export function ledgerPathFor(specPath: string): string {
   if (!specPath.endsWith("-Spec.md"))
     throw new NoActiveSpecError(`Expected a story-spec filename ending in -Spec.md: ${specPath}`);
-  return specPath.replace(/-Spec\.md$/, "-Run.md");
+  return artifactPath(specPath, "exec");
 }

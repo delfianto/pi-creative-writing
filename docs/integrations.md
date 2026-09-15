@@ -22,13 +22,14 @@ either skill.
 The external `story-spec` skill is the upstream orchestrator. Its normal artifact family is:
 
 ```text
-Specs/<Chapter>-v<Revision>-Spec.md
-Specs/<Chapter>-v<Revision>-Rev.md    # correction revisions only
-Specs/<Chapter>-v<Revision>-Run.md
-Specs/<Chapter>-v<Revision>-Review.md
+Specs/1.04.1/1.04.1-10-Spec.md
+Specs/1.04.1/1.04.1-20-Exec.md
+Specs/1.04.1/1.04.1-30-Gate.md
+Specs/1.04.1/1.04.1-40-Changes.md
 ```
 
-The extension consumes the sealed `-Spec.md` and mutable `-Run.md`. It relies on these conventions:
+The final identity segment is the revision. Legacy `-vN` families retain their existing names.
+The extension consumes the sealed Spec and mutable Exec. It relies on these conventions:
 
 - YAML frontmatter supplies `status`, a seal value, and a project-relative manuscript `target`;
 - beat headings use `### Beat N: … (~X words)`;
@@ -38,12 +39,13 @@ The extension consumes the sealed `-Spec.md` and mutable `-Run.md`. It relies on
 - an external validator accepts target, beat number, and word target and returns JSON.
 
 Use `story-spec` to author, revise, and seal those artifacts. Then select the result with
-`/writer spec`. The extension never edits the sealed spec; it mutates only the run ledger and the
-guarded manuscript span.
+`/writer spec`. The extension never edits the sealed spec; it mutates the execution ledger,
+guarded manuscript span, quality-gate records, and Changes history.
 
-After all beats pass but before the run is finalized, `/writer polish N <instruction>` may apply a
+After all beats pass, including a finalized run, `/writer polish N <instruction>` may apply a
 small contract- and continuity-neutral refinement without creating a new story-spec version. The
-extension records its exact patch and validator result in the mutable run ledger. Any change to a
+extension records its exact patch and validator result in the ledger and Changes history, invalidates
+old verification, and requires fresh evidence/commit plus renewed quality review. Any change to a
 sealed requirement or semantic continuity still belongs to `story-spec`'s versioned correction
 workflow.
 
@@ -51,11 +53,11 @@ workflow.
 remaining beats, but each beat still passes through a separate writer-owned transaction and fresh
 `writer_get_context` call before the next begins. `/writer execute next` invokes the skill's
 single-transaction `execute-next` workflow instead. Both stop if the skill is unavailable.
-`/writer beat edit N <instruction>` uses the same skill for a focused repair or, when the beat has
-passed, for creation of the next versioned correction family. The `-Rev.md` stores only the sealed
-delta; `-Spec.md` is the complete materialized contract; and `-Run.md` leaves only affected beats
-pending. The extension validates their agreement but does not copy the skill's artifact-generation
-or sealing logic.
+`/writer beat edit N <instruction>` uses the same skill to distinguish a same-version repair from
+a contract revision. Passed beats can be repaired through `writer_begin_correction`; only contract
+or established continuity changes need a new sibling version folder. The new spec contains sealed
+base/affected-beat metadata and the selective Exec starts affected beats pending. See
+[artifact lifecycle](artifacts.md) for the full protocol and legacy compatibility.
 
 `/writer reset` is intended for deliberate re-execution of the same sealed contract, commonly with
 a different active model preset. It resets the mutable artifacts rather than asking `story-spec` to
@@ -147,12 +149,12 @@ presets:
 
 This configures prompt material; it does not activate or impersonate the `spicy-writer` skill. Pi
 must load/invoke that skill through its own skill mechanism, and the reviewer should still produce
-the artifact required by the external `story-spec` workflow (normally `-Review.md`).
+the report required by `story-spec`, recorded through `writer_record_gate` into `-30-Gate.md`.
 
 The current extension context remains beat-oriented even in `critique` mode. It does not itself
-load an entire completed manuscript into a `spicy-writer` review, create the review file, decide
-whether findings are fatal, or begin a correction cycle. Treat review presets as supporting
-loadouts, not end-to-end review orchestration.
+load an entire completed manuscript into a reviewer or decide whether findings are fatal. The
+orchestrator supplies an actual independent report; the harness records attempts and verifies
+snapshot freshness before `writer_finalize`. Review presets supply context, not model invocation.
 
 ## Recommended end-to-end ownership
 

@@ -48,8 +48,8 @@ merged configuration and its paths.
 
 Before selecting a story, use the external `story-spec` workflow to prepare:
 
-- a convention-named sealed spec such as `Specs/1.04-v2-Spec.md`;
-- a matching `Specs/1.04-v2-Run.md` ledger;
+- a convention-named sealed spec such as `Specs/1.04.2/1.04.2-10-Spec.md`;
+- a matching `Specs/1.04.2/1.04.2-20-Exec.md` ledger;
 - the manuscript path declared by the spec's `target` frontmatter field;
 - any linked lore and prose-contract files needed by the project.
 
@@ -118,11 +118,12 @@ Calling `/writer spec` without a path opens a recursive selector beneath `paths.
 filenames must match one of these shapes:
 
 ```text
-1.01-v1-Spec.md
-10-v1-Spec.md
+1.01.1-10-Spec.md
+10.1-10-Spec.md
 ```
 
-More precisely, the basename must be `<digits>[.<digits>]-v<digits>-Spec.md`. A direct project-
+The new basename is `<numeric-chapter>.<revision>-10-Spec.md`; legacy
+`<digits>[.<digits>]-v<digits>-Spec.md` is also recognized. A direct project-
 relative path may select a file with another name, although following the `story-spec` convention is
 recommended.
 
@@ -130,8 +131,8 @@ The command also strips a leading `@` from a Pi file-reference token and accepts
 of surrounding quotes:
 
 ```text
-/writer spec Specs/1.04-v2-Spec.md
-/writer spec @Specs/1.04-v2-Spec.md
+/writer spec Specs/1.04.2/1.04.2-10-Spec.md
+/writer spec @Specs/1.04.2/1.04.2-10-Spec.md
 /writer spec "Specs/Volume 1/1.04-v2-Spec.md"
 ```
 
@@ -181,10 +182,10 @@ The command resolves the currently selected spec and shows the exact ledger, man
 and timeline effects before asking for confirmation. On approval it:
 
 1. leaves the sealed `-Spec.md` byte-for-byte unchanged;
-2. resets every beat in the adjacent `-Run.md` to `pending`;
+2. archives execution, manuscript, and gate snapshots in Changes and resets Exec beats to `pending`;
 3. removes validation results, word counts, acceptance evidence, notes, and Final Verification
    checks from the previous attempt;
-4. deletes the target manuscript and adjacent `-Review.md` when present;
+4. deletes the target manuscript, retaining numbered Gate history as stale (legacy Review is deleted after archival);
 5. removes only that manuscript's entry from the derived timeline; and
 6. clears an unfinished full/next execution scope while preserving mode and preset selection.
 
@@ -277,59 +278,44 @@ Committing does not edit or reseal the story spec.
 /writer beat edit 2 tighten the argument and remove the repeated exposition
 ```
 
-If Beat 2 is the unfinished active beat, the command asks the model to repair only that canonical
-span and repeat its verification transaction. If Beat 2 is already passed, the old sealed spec,
-completed ledger, and manuscript transaction are preserved. The command asks `story-spec` to create
-the immediate next revision, including any downstream beats affected by the correction:
+An unfinished active beat is repaired in place. For a passed beat, story-spec first distinguishes
+a prose repair from a contract change. Repairs that fulfill unchanged requirements remain in the
+same version, even after finalization. The model calls `writer_begin_correction`, refreshes context,
+writes only that beat, validates, records fresh criterion evidence and required continuity, then
+commits. Prior checkpoints and exact prose changes remain in Changes history.
 
-```text
-1.04-v2-Rev.md   concise sealed delta relative to v1
-1.04-v2-Spec.md  complete materialized contract
-1.04-v2-Run.md   affected beats pending; verified unaffected beats passed
-```
-
-The revision delta declares `base_spec`, one-based `affected_beats`, and `contract_changed` in its
-frontmatter. After all three artifacts are ready, `writer_activate_revision` verifies the same
-chapter and target, exact `vN + 1` version, unchanged contracts, selective ledger states, and
-inherited validation and evidence before selecting it in `rewrite` mode. Run `/writer execute` to
-apply only the non-passed correction beats.
-
-```yaml
----
-status: sealed
-sealed: 2026-08-23
-base_spec: 1.04-v1-Spec.md
-affected_beats: [2, 4]
-contract_changed: false
----
-```
-
-The Markdown body below that frontmatter describes only the requested change. Set
-`contract_changed: false` for prose-only refinement; activation then requires every materialized v2
-beat contract to remain exactly equal to v1.
+Only changes to the sealed contract or established semantic continuity increment the version.
+Create a sibling identity folder with a complete Spec and selective Exec. Put project-relative
+`base_spec`, one-based `affected_beats`, `contract_changed: true`, and the rationale in the new spec
+before sealing. `writer_activate_revision` checks the immediate next version, same chapter/target
+and beat count, exact inherited contracts/checkpoints, and affected beats pending.
+See [artifact lifecycle](artifacts.md) for the schema and legacy compatibility.
 
 ## Completed-beat polish
-
-When every beat has passed but the run has not been finalized, apply a small prose-only refinement
-without reopening the beat or creating a new spec version:
 
 ```text
 /writer polish 2 remove the repeated sentence and tighten the reply
 ```
 
-The command opens a short-lived polish transaction for exactly one canonical beat. The model reads
-that beat's bounded context and calls `writer_apply_polish` with exact `old_text`/`new_text`
-replacements. The tool refuses stale, ambiguous, overlapping, marker-changing, cross-beat, or broad
-changes; validates a temporary candidate with the configured `story-spec` validator; atomically
-writes the manuscript; and appends hashes, validator results, instruction, summary, and exact edits
-to `## Polish Log` in the current `-Run.md`. The sealed `-Spec.md` remains byte-for-byte unchanged.
+Polish is available after every beat passes, including finalized execution. Exact localized
+replacements stay within one canonical span and pass mechanical validation before publication.
+Applying polish opens same-version correction verification, records the patch in Changes (and the
+legacy-compatible Polish Log), and makes the gate stale. Fresh acceptance evidence and commit are
+required. Current continuity capsule digests can be refreshed for meaning-preserving edits; missing
+or stale continuity requires new evidence. Broad repairs use `/writer beat edit`; contract changes
+use a new version. Cancel before applying with `/writer polish cancel`. If an interrupted apply
+already opened a correction, cancelling polish does not erase that verification obligation.
 
-If the current continuity entry and selected beat capsule match the pre-polish hashes, the tool
-updates only their mechanical digests. It does not reinterpret the semantic capsule. Missing or
-already-stale continuity is recorded in the polish entry instead of silently blessed. Use a
-versioned `/writer beat edit` correction whenever plot, canon, chronology, location, time,
-acceptance outcomes, or continuity meaning changes. `/writer polish cancel` abandons an open
-transaction without changing the manuscript or ledger.
+## Quality gate
+
+Use a separate reviewer invocation to analyze the complete target against the declared prose
+rules. Submit its actual report through `writer_record_gate`; supply the reviewed manuscript hash,
+reviewer/model, ordered rule-file hashes, findings report, and pass/fail verdict. The harness
+retains attempts and rejects stale hashes; it does not invoke or impersonate the reviewer.
+
+After all beats pass, `writer_finalize` accepts ordered Final Verification criterion/evidence
+records and requires a passing gate for the current manuscript, sealed spec, and rulesets.
+`/writer execute` resumes this completion pipeline when no unfinished beats remain.
 
 ## Command reference
 
@@ -350,7 +336,7 @@ transaction without changing the manuscript or ledger.
 | `/writer prompt` | Show the resolved operation, brief, manifest, and budget information. |
 | `/writer debug [USER_INPUT]` | Dry-run and display the stable system prompt, hidden writer context message, explicit channel-routing checks, optional simulated user input, resolved assets, manifest, and budgets as readable multiline YAML without invoking the model. |
 | `/writer execute [next]` | Execute every remaining beat and the story-spec completion pipeline; `next` explicitly stops after one beat. |
-| `/writer polish N INSTRUCTION` | Apply one recorded, contract-neutral polish to a completed beat before finalization. |
+| `/writer polish N INSTRUCTION` | Apply a recorded same-version polish, then require fresh evidence and commit. |
 | `/writer polish cancel` | Abandon the open polish transaction without changing story artifacts. |
 | `/writer reset` | Confirm deletion of the current attempt and reset the selected sealed spec to a clean Beat 1 execution. |
 | `/writer beat edit N INSTRUCTION` | Repair the active beat or initiate a controlled revision for a passed beat. |
@@ -394,7 +380,10 @@ execution—not every inactive preset—is ready. It refreshes on session start 
 | `writer_get_context` | None | Let the model inspect the source-cited raw context snapshot. |
 | `writer_get_timeline` | None | Retrieve recent and query-matching continuity under the configured hard budget. |
 | `writer_manage_active_beat` | Run ledger | Open, validate, accept, or commit only the legal active beat. |
-| `writer_activate_revision` | Session selection only | Select a sealed immediate revision whose adjacent `-Rev.md`, materialized spec, and selective ledger agree. |
+| `writer_activate_revision` | Session selection only | Select a sealed immediate contract revision whose metadata, materialized spec, and selective ledger agree. |
+| `writer_begin_correction` | Exec, Gate metadata, Changes | Archive a passed checkpoint and open same-version revalidation. |
+| `writer_record_gate` | Gate, Exec review status | Record actual separate-review evidence with current manuscript and ruleset hashes. |
+| `writer_finalize` | Exec | Verify the current gate and final evidence, then mark execution complete. |
 | `writer_apply_polish` | Target manuscript, run ledger, continuity digests | Apply exact completed-beat replacements, validate them, and append an auditable polish record. |
 | `writer_replace_active_beat` | Target manuscript only | Construct the canonical callout and replace its active prose span. |
 | `writer_record_continuity` | Timeline Markdown and machine index | Upsert only the active validating beat's bounded capsule using extension-owned source metadata. |
@@ -410,7 +399,7 @@ Use bare `/writer` after restarting Pi or losing conversation context. Its dashb
 actions from the selected spec and ledger.
 
 - **No active spec:** run `/writer spec`, or inspect `/writer config` and the specs directory.
-- **Missing `-Run.md`:** create it through the `story-spec` workflow; selection will not fabricate
+- **Missing Exec ledger:** create it through the `story-spec` workflow; selection will not fabricate
   one.
 - **Spec is not sealed:** finish and seal the external spec, or deliberately disable
   `require_sealed` for a non-production workflow.

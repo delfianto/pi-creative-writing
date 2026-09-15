@@ -198,6 +198,7 @@ active_beat: null
   assert.match(resetLedger, /^status: pending$/m);
   assert.match(resetLedger, /^active_beat: 1$/m);
   assert.doesNotMatch(resetLedger, /\[x\]|Old evidence|Old notes|Result: pass|Evidence: The/);
+  assert.doesNotMatch(resetLedger, /^### (Evidence|Notes)\s*$/m);
   assert.equal((await loadTimelineIndex(root, defaultConfig)).entries[0]?.source, "Scenes/1.md");
   assert.equal((await loadTimelineIndex(root, defaultConfig)).entries.length, 1);
   assert.deepEqual(await loadSessionState(root), {

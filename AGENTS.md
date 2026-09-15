@@ -18,6 +18,8 @@ docs/                    user and architecture documentation
 - Never modify a sealed `-Spec.md`.
 - Only the first non-passed beat is active.
 - Legal states are `pending → drafting → validating → passed`, with `validating ↔ blocked`.
+- Explicit same-version correction archives a passed checkpoint before opening a fresh validating
+  attempt; ordinary transitions cannot reopen passed beats. Contract changes increment the version.
 - Beat prose is addressed only by canonical `story-spec` markers.
 - A beat commits only after passing mechanical validation and evidence for every acceptance
   criterion.

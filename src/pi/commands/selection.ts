@@ -79,6 +79,8 @@ export const selectionCommands = [
     summary: "select, set, or clear the active story spec",
     async execute(args, { ctx }) {
       const argument = args.join(" ");
+      if ((await loadSessionState(ctx.cwd)).correction)
+        throw new Error("Finish the open correction before changing the selected spec.");
       if (argument.trim() === "clear") {
         const state = await loadSessionState(ctx.cwd);
         await saveSessionState(ctx.cwd, {
@@ -98,7 +100,7 @@ export const selectionCommands = [
         const options = await listStorySpecs(ctx.cwd, config.paths.specs);
         if (!options.length)
           throw new Error(
-            `No story specs found in ${config.paths.specs}. Expected names like 1.01-v1-Spec.md.`,
+            `No story specs found in ${config.paths.specs}. Expected names like 1.04.1/1.04.1-10-Spec.md.`,
           );
         const selected = await ctx.ui.select("Select story spec:", options);
         if (!selected) return;
