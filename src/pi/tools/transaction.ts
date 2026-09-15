@@ -72,13 +72,12 @@ export function registerWriterTransactionTool(pi: ExtensionAPI): void {
       name: "writer_manage_active_beat",
       label: "Advance active writer beat",
       description:
-        "Perform one guarded ledger action for the active beat. Use open before drafting, validate after prose, accept once per ledger criterion (including appended run-local checks) with manuscript evidence, and commit only after passing validation, all evidence, and required continuity.",
+        "Perform one guarded ledger action for the active beat. Use open before drafting, validate after prose, accept once per operational Exec criterion with manuscript evidence, and commit only after passing validation, all evidence, and required continuity. Exec criteria may express the sealed Spec requirements in different wording or granularity.",
       parameters: Type.Object({
         action: StringEnum(["open", "validate", "accept", "commit"] as const),
         criterion_number: Type.Optional(
           Type.Number({
-            description:
-              "One-based ledger acceptance item number, including appended run-local checks; required for accept.",
+            description: "One-based Exec acceptance item number; required for accept.",
           }),
         ),
         evidence: Type.Optional(

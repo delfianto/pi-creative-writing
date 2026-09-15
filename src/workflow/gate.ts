@@ -6,12 +6,10 @@ import { artifactPath } from "../project/artifacts.js";
 import { loadConfig } from "../project/config.js";
 import { loadSessionState } from "../project/session.js";
 import {
-  ledgerAcceptanceCoversSpec,
   ledgerPathFor,
   loadLedger,
   loadLedgerBeatCheckpoint,
   loadSpec,
-  loadSpecAcceptanceCriteria,
   loadSpecBeatContracts,
 } from "./spec.js";
 import { readOptional, updateMetadata, writeAtomic } from "./history.js";
@@ -154,15 +152,8 @@ export async function finalizeExecution(root: string, evidence: FinalEvidence[])
     throw new Error("Execution ledger must contain every sealed beat.");
   for (let beat = 0; beat < ledger.states.length; beat++) {
     const checkpoint = await loadLedgerBeatCheckpoint(ledger.path, beat);
-    const criteria = await loadSpecAcceptanceCriteria(spec.path, beat);
-    if (
-      !checkpoint.passingValidation ||
-      !checkpoint.completeEvidence ||
-      !ledgerAcceptanceCoversSpec(criteria, checkpoint.criteria)
-    )
-      throw new Error(
-        `Beat ${beat + 1} lacks verified acceptance evidence preserving the sealed spec criteria.`,
-      );
+    if (!checkpoint.passingValidation || !checkpoint.completeEvidence)
+      throw new Error(`Beat ${beat + 1} lacks complete verified acceptance evidence.`);
   }
   const source = await readFile(ledger.path, "utf8");
   const finalBlock =

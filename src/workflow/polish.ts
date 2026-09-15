@@ -23,12 +23,10 @@ import {
   type BeatSpan,
 } from "./markers.js";
 import {
-  ledgerAcceptanceCoversSpec,
   loadBeatTargetWords,
   loadLedger,
   loadLedgerBeatCheckpoint,
   loadSpec,
-  loadSpecAcceptanceCriteria,
   ledgerPathFor,
   type RunLedger,
   type StorySpec,
@@ -228,15 +226,8 @@ export async function openPolishTransaction(
     throw new Error("Polish is available only after every beat has passed.");
   if (!Number.isSafeInteger(beat) || beat < 1 || beat > ledger.states.length)
     throw new Error(`Spec has no Beat ${beat}.`);
-  const [criteria, checkpoint] = await Promise.all([
-    loadSpecAcceptanceCriteria(spec.path, beat - 1),
-    loadLedgerBeatCheckpoint(ledger.path, beat - 1),
-  ]);
-  if (
-    !checkpoint.passingValidation ||
-    !checkpoint.completeEvidence ||
-    !ledgerAcceptanceCoversSpec(criteria, checkpoint.criteria)
-  )
+  const checkpoint = await loadLedgerBeatCheckpoint(ledger.path, beat - 1);
+  if (!checkpoint.passingValidation || !checkpoint.completeEvidence)
     throw new Error(`Beat ${beat} does not have a complete verified checkpoint to polish.`);
   const source = await readFile(spec.target, "utf8");
   if (!findBeatSpans(source, beatCalloutGrammar(config)).has(beat))

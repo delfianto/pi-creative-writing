@@ -27,6 +27,7 @@ target: Scenes/1.md
 **Acceptance Criteria:**
 
 - Mara arrives.
+- The arrival happens at the gate.
 
 ### Beat 2: Choice (~10 words)
 
@@ -53,8 +54,8 @@ status: ${status}
 
 ### Acceptance
 
-- [x] Mara arrives.
-  - Evidence: Mara arrives quietly.
+- [x] Mara arrives at the gate.
+  - Evidence: Mara arrives quietly at the gate.
 
 ## Beat 2: Choice
 

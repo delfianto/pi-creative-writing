@@ -51,9 +51,11 @@ before the first beat. Existing manuscripts are never templated or overwritten.
 `/writer execute` asks the model to run `story-spec`'s full execution workflow across all remaining
 beats. The extension still exposes only one legal beat transaction at a time: validation first
 checks canonical beat callouts and then invokes the configured external validator. Acceptance
-records evidence against the exact criteria copied from the spec plus any stricter checks appended
-to the execution ledger. Commit requires both a passing validation record and evidence for every
-checklist item. `/writer execute next` explicitly restores a hard stop after one committed beat.
+records evidence against the operational checklist in the execution ledger. That checklist may
+reword, combine, split, or extend sealed requirements; semantic coverage is reviewed rather than
+enforced by exact-text comparison. Commit requires both a passing validation record and evidence
+for every checklist item. `/writer execute next` explicitly restores a hard stop after one committed
+beat.
 
 ### Controlled corrections
 

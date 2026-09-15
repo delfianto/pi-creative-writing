@@ -88,12 +88,12 @@ attempt. See [artifacts](artifacts.md).
 The selected spec must contain YAML frontmatter with a non-empty `target` string. With the default
 `require_sealed: true`, its frontmatter must contain `status: sealed` and a string `sealed` value.
 
-Beat contracts are sections headed `### Beat N:`. The extension expects each contract's acceptance
-criteria beneath `**Acceptance Criteria:**`. The run ledger must have matching `## Beat N` sections,
-a `- Status: <state>` line, and a `### Acceptance` section beginning with the exact sealed criteria
-in order. Evidence is attached to each checklist item, so paraphrasing or reordering a sealed
-criterion breaks the mapping. Stricter run-local checks may be appended and become mandatory for
-that execution checkpoint.
+Beat contracts are sections headed `### Beat N:` and place their acceptance criteria beneath
+`**Acceptance Criteria:**`. The run ledger must have matching `## Beat N` sections,
+a `- Status: <state>` line, and a non-empty `### Acceptance` checklist that operationalizes the
+sealed requirements. Its wording, order, and item count may differ from the Spec because semantic
+coverage belongs to the writer and quality review, not a string comparator. Evidence is attached to
+each Exec checklist item, and every item becomes mandatory for that execution checkpoint.
 
 The external `story-spec` skill remains canonical for the full artifact format. The extension
 parses only the fields required to guard its workflow.

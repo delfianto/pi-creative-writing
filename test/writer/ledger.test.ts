@@ -7,7 +7,6 @@ import {
   allAcceptanceCriteriaMet,
   hasPassingValidation,
   invalidateBeatVerification,
-  ledgerAcceptanceCoversSpec,
   loadBeatTargetWords,
   loadLedger,
   loadSpec,
@@ -15,22 +14,6 @@ import {
   recordBeatValidation,
   transitionLedgerBeat,
 } from "../../src/workflow/spec.js";
-
-test("allows execution checklists to append conditions after the sealed criteria", () => {
-  const sealed = ["Mara enters the observatory.", "Mara names the storm."];
-  assert.equal(ledgerAcceptanceCoversSpec(sealed, sealed), true);
-  assert.equal(ledgerAcceptanceCoversSpec(sealed, [...sealed, "The storm remains visible."]), true);
-  assert.equal(ledgerAcceptanceCoversSpec(sealed, [sealed[0]]), false);
-  assert.equal(ledgerAcceptanceCoversSpec(sealed, [sealed[1], sealed[0]]), false);
-  assert.equal(
-    ledgerAcceptanceCoversSpec(sealed, [
-      sealed[0],
-      "An extra check interrupts the contract.",
-      sealed[1],
-    ]),
-    false,
-  );
-});
 
 const ledger = `---
 spec: 1.1-10-Spec.md

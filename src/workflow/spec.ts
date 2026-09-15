@@ -160,26 +160,6 @@ export async function transitionLedgerBeat(
   };
 }
 
-export async function loadSpecAcceptanceCriteria(
-  specPath: string,
-  beatIndex: number,
-): Promise<string[]> {
-  const source = await readFile(specPath, "utf8");
-  return acceptanceCriteria(locateSpecBeatBlock(source, specPath, beatIndex), specPath, beatIndex);
-}
-
-/**
- * The sealed criteria remain the contract and must lead the execution checklist unchanged.
- * A ledger may append stricter, run-local checks, which become evidence-gated like every other
- * acceptance item without changing the sealed spec.
- */
-export function ledgerAcceptanceCoversSpec(sealed: string[], ledger: string[]): boolean {
-  return (
-    ledger.length >= sealed.length &&
-    sealed.every((criterion, index) => criterion === ledger[index])
-  );
-}
-
 /** Load complete materialized beat contracts for revision inheritance checks. */
 export async function loadSpecBeatContracts(specPath: string): Promise<string[]> {
   const source = await readFile(specPath, "utf8");
@@ -447,16 +427,6 @@ function acceptanceCriteria(block: string, source: string, beatIndex: number): s
   if (!criteria.length)
     throw new WriterError(`Beat ${beatIndex + 1} has no acceptance criteria in ${source}.`);
   return criteria;
-}
-
-function locateSpecBeatBlock(source: string, specPath: string, beatIndex: number): string {
-  const number = beatIndex + 1;
-  const heading = new RegExp(`^### Beat ${number}:.*$`, "im").exec(source);
-  if (!heading || heading.index === undefined)
-    throw new WriterError(`Cannot find Beat ${number} in ${specPath}.`);
-  const next = /^### Beat \d+:/gim;
-  next.lastIndex = heading.index + heading[0].length;
-  return source.slice(heading.index + heading[0].length, next.exec(source)?.index ?? source.length);
 }
 
 export function ledgerPathFor(specPath: string): string {

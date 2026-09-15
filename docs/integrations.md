@@ -37,7 +37,7 @@ It relies on these conventions:
   (`(~600)`, `(~500 kata)`, `(~600字)`), and `X` may use 3-digit group separators (`1,200`,
   `1.200`, `1 200`);
 - the spec contains acceptance criteria for each beat;
-- the ledger has the same ordered beats and begins each checklist with the exact copied criteria;
+- the ledger has the same ordered beats and an operational checklist covering each beat contract;
 - ledger states use `pending`, `drafting`, `validating`, `passed`, or `blocked`;
 - an external validator accepts target, beat number, and word target and returns JSON.
 

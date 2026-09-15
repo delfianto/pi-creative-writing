@@ -262,11 +262,10 @@ reported failure.
 For every acceptance criterion, record a concise location or observation proving the manuscript
 satisfies it:
 
-Acceptance is allowed only while validating. Before writing evidence, the extension verifies that
-the ledger begins with every sealed spec criterion in the same order and with exact text. The
-execution checklist may append stricter run-local conditions; these do not change the sealed
-contract, but they also require evidence before commit. Evidence cannot be empty and an already
-accepted criterion cannot be accepted twice.
+Acceptance is allowed only while validating. The Exec checklist operationalizes the sealed Spec's
+requirements and may reword, combine, split, or extend them. Semantic coverage is assessed by the
+writer and quality review; the extension does not compare natural-language criteria by text or
+count. Every Exec checklist item requires non-empty evidence and cannot be accepted twice.
 
 #### 5. Commit
 

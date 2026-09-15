@@ -95,6 +95,13 @@ test("loads revision metadata from the numbered sealed spec", async () => {
 test("activates a materialized revision with a selective ledger", async () => {
   const root = await project();
   const original = await readFile(path.join(root, baseSpecPath), "utf8");
+  await writeFile(
+    path.join(root, nextExecPath),
+    ledger().replace(
+      "- [ ] The revision is shown.",
+      "- [ ] Show the requested change on the page.\n- [ ] Make the result unmistakable.",
+    ),
+  );
   assert.equal(await activateNextRevision(root, nextSpecPath), nextSpecPath);
   assert.deepEqual(await loadSessionState(root), {
     activeSpec: nextSpecPath,

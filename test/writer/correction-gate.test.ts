@@ -166,14 +166,21 @@ test("same-version repair archives checkpoints, preserves later prose, and needs
   assert.match(await readFile(artifactPath(spec, "gate"), "utf8"), /status: stale/);
 });
 
-test("appended execution checks are evidence-gated without changing the sealed beat contract", async () => {
-  const { root, exec, target } = await fixture();
+test("operational execution checks may reword and expand the sealed criteria", async () => {
+  const { root, spec, exec, target } = await fixture();
+  await writeFile(
+    spec,
+    specSource.replace(
+      "- Mara arrives.",
+      "- Mara arrives.\n- She reaches the gate.\n- Her arrival is unambiguous.",
+    ),
+  );
   const source = await readFile(exec, "utf8");
   await writeFile(
     exec,
     source.replace(
       "- [x] Mara arrives.\n  - Evidence: Mara arrives.",
-      "- [x] Mara arrives.\n  - Evidence: Mara arrives.\n- [x] The arrival is unambiguous.\n  - Evidence: Mara arrives quietly.",
+      "- [x] Show Mara physically entering the location.\n  - Evidence: Mara arrives quietly.\n- [x] Make her arrival unambiguous.\n  - Evidence: The arrival is explicit.",
     ),
   );
 
@@ -191,7 +198,10 @@ test("appended execution checks are evidence-gated without changing the sealed b
   await finalizeExecution(root, finalEvidence);
 
   const checkpoint = await loadLedgerBeatCheckpoint(exec, 0);
-  assert.deepEqual(checkpoint.criteria, ["Mara arrives.", "The arrival is unambiguous."]);
+  assert.deepEqual(checkpoint.criteria, [
+    "Show Mara physically entering the location.",
+    "Make her arrival unambiguous.",
+  ]);
   assert.equal(checkpoint.completeEvidence, true);
 });
 

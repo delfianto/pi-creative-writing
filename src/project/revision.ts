@@ -4,11 +4,9 @@ import { parse } from "yaml";
 import { storyIdentity } from "./artifacts.js";
 import { loadSessionState, saveSessionState } from "./session.js";
 import {
-  ledgerAcceptanceCoversSpec,
   loadLedger,
   loadLedgerBeatCheckpoint,
   loadSpec,
-  loadSpecAcceptanceCriteria,
   loadSpecBeatContracts,
   ledgerPathFor,
 } from "../workflow/spec.js";
@@ -146,15 +144,10 @@ export async function activateNextRevision(root: string, candidate: string): Pro
     const expected = inherited ? "passed" : "pending";
     if (ledger.states[index] !== expected)
       throw new Error(`Beat ${index + 1} must be ${expected} in the selective correction ledger.`);
-    const [sealedCriteria, checkpoint, baseCheckpoint] = await Promise.all([
-      loadSpecAcceptanceCriteria(spec.path, index),
+    const [checkpoint, baseCheckpoint] = await Promise.all([
       loadLedgerBeatCheckpoint(ledger.path, index),
       inherited ? loadLedgerBeatCheckpoint(currentLedger.path, index) : undefined,
     ]);
-    if (!ledgerAcceptanceCoversSpec(sealedCriteria, checkpoint.criteria))
-      throw new Error(
-        `Beat ${index + 1} acceptance criteria must preserve the materialized spec prefix.`,
-      );
     if (inherited && (!checkpoint.passingValidation || !checkpoint.completeEvidence))
       throw new Error(
         `Inherited Beat ${index + 1} needs passing validation and complete acceptance evidence.`,
