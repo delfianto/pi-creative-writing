@@ -45,8 +45,8 @@ const analyzer: TimelineAnalyzer = async (request) => ({
 
 test("splits oversized chapters by canonical beats before generic chunks", () => {
   const source = [
-    "> [!tip] Beat 1 — Hall, 08:00\n\n" + "a".repeat(30),
-    "> [!tip] Beat 2 — Yard, 09:00\n\n" + "b".repeat(30),
+    "> [!tip] Hall, 08:00\n\n" + "a".repeat(30),
+    "> [!tip] Yard, 09:00\n\n" + "b".repeat(30),
   ].join("\n\n");
   const parts = splitChapterSource(source, 100);
   assert.deepEqual(

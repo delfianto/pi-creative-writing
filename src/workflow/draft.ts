@@ -1,7 +1,12 @@
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { MalformedBeatMarkersError, WriterError } from "../shared/errors.js";
-import { containsBeatMarker, findBeatSpans } from "./markers.js";
+import {
+  containsBeatMarker,
+  defaultBeatCalloutGrammar,
+  findBeatSpans,
+  type BeatCalloutGrammar,
+} from "./markers.js";
 import { loadSessionState } from "../project/session.js";
 import { recordCorrectionWrite } from "./correction.js";
 import { staleGate, writeAtomic } from "./history.js";
@@ -12,17 +17,25 @@ export interface BeatCallout {
   time: string;
 }
 
-function formatCallout(beat: number, value: BeatCallout): string {
+function formatCallout(value: BeatCallout, grammar: BeatCalloutGrammar): string {
   const location = value.location.trim();
-  if (!location || location.includes(",") || /[\r\n]/.test(location))
-    throw new WriterError("Beat location must be non-empty and cannot contain commas or newlines.");
+  if (!location || /[\r\n]/.test(location))
+    throw new WriterError("Beat location must be non-empty and cannot contain newlines.");
+  if (location.includes(grammar.separator.trim()))
+    throw new WriterError(
+      `Beat location cannot contain the configured separator (${JSON.stringify(grammar.separator)}).`,
+    );
   if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value.time))
     throw new WriterError("Beat time must use 24-hour HH:MM format.");
-  return `> [!tip] Beat ${beat} — ${location}, ${value.time}`;
+  return `> [!${grammar.type}] ${location}${grammar.separator}${value.time}`;
 }
 
-function assertMarkerOrder(manuscript: string, beatIndex: number): void {
-  const actual = [...findBeatSpans(manuscript).keys()];
+function assertMarkerOrder(
+  manuscript: string,
+  beatIndex: number,
+  grammar: BeatCalloutGrammar,
+): void {
+  const actual = [...findBeatSpans(manuscript, grammar).keys()];
   const expected = Array.from({ length: beatIndex }, (_, index) => index + 1);
   if (
     actual.length !== expected.length ||
@@ -41,6 +54,7 @@ export async function replaceActiveBeat(
   prose: string,
   callout: BeatCallout,
   template?: string | null,
+  grammar: BeatCalloutGrammar = defaultBeatCalloutGrammar,
 ): Promise<void> {
   if (!prose.trim()) throw new WriterError("Active beat prose cannot be empty.");
   if (containsBeatMarker(prose))
@@ -48,7 +62,7 @@ export async function replaceActiveBeat(
       "Pass prose only; writer_replace_active_beat owns the story-spec callout marker.",
     );
   const number = beatIndex + 1;
-  const marker = formatCallout(number, callout);
+  const marker = formatCallout(callout, grammar);
   const projectRoot = path.resolve(root);
   const targetPath = path.resolve(target);
   const relative = path.relative(projectRoot, targetPath);
@@ -77,7 +91,7 @@ export async function replaceActiveBeat(
       }
     }
   }
-  const spans = findBeatSpans(manuscript);
+  const spans = findBeatSpans(manuscript, grammar);
   const beforeSource = manuscript;
   const session = await loadSessionState(root);
   const correction =
@@ -101,14 +115,14 @@ export async function replaceActiveBeat(
       throw new WriterError("A same-version correction must preserve the canonical beat callout.");
     const before = manuscript.slice(0, current.start);
     const after = manuscript.slice(current.end);
-    assertMarkerOrder(before, beatIndex);
+    assertMarkerOrder(before, beatIndex, grammar);
     manuscript = `${before}${marker}\n\n${prose.trim()}${after ? "\n\n" : ""}${after}`;
   } else {
-    assertMarkerOrder(manuscript, beatIndex);
+    assertMarkerOrder(manuscript, beatIndex, grammar);
     const separator = manuscript && !manuscript.endsWith("\n") ? "\n\n" : manuscript ? "\n" : "";
     manuscript = `${manuscript}${separator}${marker}\n\n${prose.trim()}\n`;
   }
-  const observed = findBeatSpans(manuscript).get(number);
+  const observed = findBeatSpans(manuscript, grammar).get(number);
   if (
     !observed ||
     observed.prose !== prose.trim() ||

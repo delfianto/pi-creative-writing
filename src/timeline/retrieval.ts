@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { type WriterConfig } from "../project/config.js";
-import { findBeatSpans } from "../workflow/markers.js";
+import { beatCalloutGrammar, findBeatSpans } from "../workflow/markers.js";
 import { digestText, type TimelineEntry, type TimelineIndex } from "./model.js";
 import { renderTimelineSegment } from "./render.js";
 import { loadTimelineIndex } from "./repository.js";
@@ -111,7 +111,7 @@ export async function hasCurrentContinuity(
     (item) => item.source === path.relative(root, sourcePath) && item.digest === digestText(source),
   );
   if (!entry) return false;
-  const spans = findBeatSpans(source);
+  const spans = findBeatSpans(source, beatCalloutGrammar(config));
   const hashedBeatsCurrent = entry.segments.every((segment) => {
     if (!segment.digest) return true;
     const number = /^Beat\s+(\d+)$/i.exec(segment.label)?.[1];

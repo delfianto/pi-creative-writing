@@ -1,4 +1,9 @@
 import { type DiscoveredChapter } from "../model.js";
+import {
+  canonicalCalloutPattern,
+  defaultBeatCalloutGrammar,
+  type BeatCalloutGrammar,
+} from "../../workflow/markers.js";
 import { type TimelineBootstrapPreflight } from "./types.js";
 
 export const MAX_TIMELINE_SOURCE_CHARS = 60_000;
@@ -11,7 +16,7 @@ function markerParts(
   const matches = [...source.matchAll(expression)];
   if (!matches.length) return [];
   return matches.map((match, index) => ({
-    label: match[1] ? `Beat ${match[1]}` : `Segment ${index + 1}`,
+    label: `Beat ${index + 1}`,
     content: source
       .slice(index === 0 ? 0 : (match.index ?? 0), matches[index + 1]?.index ?? source.length)
       .trim(),
@@ -78,9 +83,11 @@ function packParts(
 export function splitChapterSource(
   source: string,
   maxChars = MAX_TIMELINE_SOURCE_CHARS,
+  grammar: BeatCalloutGrammar = defaultBeatCalloutGrammar,
 ): Array<{ label: string; content: string }> {
   if (source.length <= maxChars) return [{ label: "Chapter", content: source }];
-  const beats = markerParts(source, /^>\s*\[!tip\]\s+Beat\s+(\d+)\s+—[^\r\n]*$/gim);
+  const beatPattern = canonicalCalloutPattern(grammar);
+  const beats = markerParts(source, new RegExp(beatPattern.source, "gim"));
   if (beats.length) return packParts(beats, maxChars);
   const scenes = sceneParts(source);
   if (scenes.length) return packParts(scenes, maxChars);

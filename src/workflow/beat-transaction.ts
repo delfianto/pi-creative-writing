@@ -1,6 +1,6 @@
 import { hasCurrentContinuity } from "../timeline/retrieval.js";
 import { readFile } from "node:fs/promises";
-import { findBeatSpans } from "./markers.js";
+import { beatCalloutGrammar, findBeatSpans } from "./markers.js";
 import { finishCorrection } from "./correction.js";
 import { loadSessionState, saveSessionState } from "../project/session.js";
 import {
@@ -34,7 +34,8 @@ export async function validateActiveBeat(
   const transaction = await loadActiveTransaction(root);
   const state = transaction.ledger.states[transaction.beatIndex];
   const words = await loadBeatTargetWords(transaction.spec.path, transaction.beatIndex);
-  const spans = findBeatSpans(await readFile(transaction.spec.target, "utf8"));
+  const grammar = beatCalloutGrammar(transaction.config);
+  const spans = findBeatSpans(await readFile(transaction.spec.target, "utf8"), grammar);
   const inheritedLater =
     [...spans.keys()].some((beat) => beat > transaction.beatIndex + 1) &&
     [...spans.keys()]
@@ -51,6 +52,7 @@ export async function validateActiveBeat(
     beatIndex: transaction.beatIndex,
     targetWords: words,
     existingBeats: transaction.state.correction || inheritedLater ? spans.size : undefined,
+    grammar,
   });
   await recordBeatValidation(transaction.ledger.path, transaction.beatIndex, validation);
   return { beat: transaction.beatIndex + 1, validation };

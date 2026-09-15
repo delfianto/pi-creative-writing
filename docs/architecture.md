@@ -128,14 +128,18 @@ the model to repair that beat with `writer_replace_active_beat`, then repeat val
 The extension addresses prose with the canonical `story-spec` Obsidian callout separator:
 
 ```markdown
-> [!tip] Beat 1 — Roundtable Hold, 07:15
+> [!tip] Roundtable Hold, 07:15
 
 Beat prose belongs here.
 ```
 
 The callout line is the separator. A beat span starts after its callout and ends at the next beat
-callout, or at end-of-file for the final beat. The grammar is exact: `tip`, a sequential beat number,
-an em dash, a non-empty comma-free location, and a 24-hour `HH:MM` time.
+callout, or at end-of-file for the final beat. The grammar is exact: a configurable callout type
+(default `tip`), a non-empty location, a configurable separator inserted verbatim (default `, `,
+i.e. no leading space and one trailing space), and a 24-hour `HH:MM` time. See
+[`spec.callout_type`/`spec.callout_separator`](configuration.md#spec) to change either. Beat
+numbering is positional — the Nth canonical callout in the manuscript is Beat N; no beat number
+appears in the callout text.
 
 `writer_replace_active_beat` accepts `location`, `time`, and prose as separate fields and constructs
 the separator itself. It rejects empty prose, separator injection, malformed location/time fields,

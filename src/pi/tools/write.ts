@@ -2,6 +2,7 @@ import { Type } from "@earendil-works/pi-ai";
 import { defineTool, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { recordBeatContinuity } from "../../timeline/continuity.js";
 import { replaceActiveBeat } from "../../workflow/draft.js";
+import { beatCalloutGrammar } from "../../workflow/markers.js";
 import { invalidateBeatVerification } from "../../workflow/spec.js";
 import { loadActiveTransaction } from "../../workflow/transaction.js";
 import { applyPolish } from "../../workflow/polish.js";
@@ -131,8 +132,7 @@ export function registerWriterWriteTools(pi: ExtensionAPI): void {
         "Write or repair prose only in the legal active story-spec beat while it is drafting, validating, or blocked. If the target manuscript does not exist, the tool initializes it from the configured project template when present, then creates missing in-project parent directories. Repair writes clear stale validation and acceptance evidence. The tool creates and verifies its canonical Obsidian callout; it cannot edit another beat or a sealed spec.",
       parameters: Type.Object({
         location: Type.String({
-          description:
-            "Location displayed in the beat callout. It must be non-empty and contain no comma or newline.",
+          description: "Location displayed in the beat callout. It must be non-empty and contain no newline.",
         }),
         time: Type.String({
           description: "Scene time displayed in the beat callout, using 24-hour HH:MM format.",
@@ -161,6 +161,7 @@ export function registerWriterWriteTools(pi: ExtensionAPI): void {
               time: params.time,
             },
             transaction.config.manuscript.template,
+            beatCalloutGrammar(transaction.config),
           );
           return {
             content: [

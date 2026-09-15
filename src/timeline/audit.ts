@@ -1,7 +1,7 @@
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { type WriterConfig } from "../project/config.js";
-import { findBeatSpans } from "../workflow/markers.js";
+import { beatCalloutGrammar, findBeatSpans } from "../workflow/markers.js";
 import { discoverChapters } from "./discovery.js";
 import { digestText, type TimelineAudit } from "./model.js";
 import { renderTimeline } from "./render.js";
@@ -47,7 +47,7 @@ export async function auditTimeline(root: string, config: WriterConfig): Promise
     const hashedSegments = entry.segments.filter((segment) => segment.digest);
     if (hashedSegments.length) {
       try {
-        const spans = findBeatSpans(source);
+        const spans = findBeatSpans(source, beatCalloutGrammar(config));
         for (const segment of hashedSegments) {
           const number = /^Beat\s+(\d+)$/i.exec(segment.label)?.[1];
           if (

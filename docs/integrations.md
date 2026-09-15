@@ -72,15 +72,19 @@ The extension and the adjacent `story-spec` skill use the same canonical Obsidia
 durable beat separator:
 
 ```markdown
-> [!tip] Beat 1 — Roundtable Hold, 07:15
+> [!tip] Roundtable Hold, 07:15
 
 Beat prose begins here.
 ```
 
-It must use the `tip` callout type, sequential beat number, em dash, location, comma, and 24-hour
-`HH:MM` time. The span continues until the next canonical callout or end-of-file. The write tool
-constructs this line from separate `location` and `time` arguments; model-supplied prose must not
-contain it.
+It must use the configured callout type (default `tip`), location, the configured separator
+inserted verbatim (default `, `), and a 24-hour `HH:MM` time. Beat numbering is positional — the
+Nth canonical callout is Beat N; no beat number appears in the callout text. The span continues
+until the next canonical callout or end-of-file. The write tool constructs this line from separate
+`location` and `time` arguments; model-supplied prose must not contain it. Both this extension and
+the `story-spec` validator derive the grammar from the same
+[`spec.callout_type`/`spec.callout_separator`](configuration.md#spec) project config, so they never
+drift apart.
 
 Configure the upstream validator directly:
 

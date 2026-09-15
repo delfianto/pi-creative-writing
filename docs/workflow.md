@@ -208,11 +208,13 @@ commands remain hidden recovery interfaces rather than the normal workflow.
 During `drafting`, or while repairing a `validating` or `blocked` beat, the model can call
 `writer_replace_active_beat` with three fields:
 
-- `location`: non-empty and containing no comma or newline;
+- `location`: non-empty, containing no newline and not containing the project's configured
+  separator (see `spec.callout_separator`);
 - `time`: a 24-hour time in exact `HH:MM` form;
 - `prose`: active-beat prose without a beat callout.
 
-The tool constructs `> [!tip] Beat N — Location, HH:MM`, creates the project-contained target and
+The tool constructs `> [!tip] Location, HH:MM` (using the project's configured callout type and
+separator; `tip`/`, ` by default), creates the project-contained target and
 its parent directories when this is the first draft, then creates or replaces that callout's span
 and verifies the persisted callout and prose. If `manuscript.template` is configured, a missing
 target is initialized from that Markdown file before the first callout is appended. The template is

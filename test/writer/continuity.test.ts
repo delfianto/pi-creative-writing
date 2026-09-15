@@ -18,7 +18,7 @@ test("records canonical beat continuity idempotently and invalidates it when pro
     mkdir(path.join(root, "Specs")),
   ]);
   const target = path.join(root, "Scenes", "1.md");
-  await writeFile(target, "> [!tip] Beat 1 — North Gate, 08:30\n\nMara finds the signal.\n");
+  await writeFile(target, "> [!tip] North Gate, 08:30\n\nMara finds the signal.\n");
   const input = {
     chapterSummary: "Mara discovers a false signal at the north gate.",
     summary: "Mara finds evidence that the signal was falsified.",
@@ -35,7 +35,7 @@ test("records canonical beat continuity idempotently and invalidates it when pro
   assert.equal(index.entries[0].segments[0].storyTime, "08:30");
   assert.equal(typeof index.entries[0].segments[0].digest, "string");
   assert.equal(await hasCurrentContinuity(root, defaultConfig, target, 1), true);
-  await writeFile(target, "> [!tip] Beat 1 — North Gate, 08:30\n\nChanged prose.\n");
+  await writeFile(target, "> [!tip] North Gate, 08:30\n\nChanged prose.\n");
   assert.equal(await hasCurrentContinuity(root, defaultConfig, target, 1), false);
 });
 
@@ -48,7 +48,7 @@ test("recording a later beat cannot hide a stale earlier beat capsule", async ()
     mkdir(path.join(root, "Specs")),
   ]);
   const target = path.join(root, "Scenes", "1.md");
-  await writeFile(target, "> [!tip] Beat 1 — Gate, 08:00\n\nOriginal first beat.\n");
+  await writeFile(target, "> [!tip] Gate, 08:00\n\nOriginal first beat.\n");
   const input = {
     chapterSummary: "Summary",
     summary: "Beat summary",
@@ -60,7 +60,7 @@ test("recording a later beat cannot hide a stale earlier beat capsule", async ()
   await recordBeatContinuity({ root, config: defaultConfig, target, beatIndex: 0, input });
   await writeFile(
     target,
-    "> [!tip] Beat 1 — Gate, 08:00\n\nChanged first beat.\n\n> [!tip] Beat 2 — Yard, 09:00\n\nSecond beat.\n",
+    "> [!tip] Gate, 08:00\n\nChanged first beat.\n\n> [!tip] Yard, 09:00\n\nSecond beat.\n",
   );
   await recordBeatContinuity({ root, config: defaultConfig, target, beatIndex: 1, input });
   assert.equal(await hasCurrentContinuity(root, defaultConfig, target, 2), false);

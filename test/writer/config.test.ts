@@ -31,6 +31,29 @@ test("loads and validates the Pi context inheritance policy", async () => {
   await assert.rejects(() => loadConfig(root), /pi\.context must be one of: project, inherited/);
 });
 
+test("defaults and validates the configurable beat callout grammar", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
+  assert.deepEqual((await loadConfig(root)).spec, {
+    requireSealed: true,
+    validator: null,
+    calloutType: "tip",
+    calloutSeparator: ", ",
+  });
+
+  await mkdir(path.join(root, ".pi"));
+  const configPath = path.join(root, ".pi", "writer.yaml");
+  await writeFile(configPath, "spec:\n  callout_type: scene\n  callout_separator: ' -> '\n");
+  const config = await loadConfig(root);
+  assert.equal(config.spec.calloutType, "scene");
+  assert.equal(config.spec.calloutSeparator, " -> ");
+
+  await writeFile(configPath, "spec:\n  callout_type: '[bad]'\n");
+  await assert.rejects(() => loadConfig(root), /spec\.callout_type must be/);
+
+  await writeFile(configPath, "spec:\n  callout_separator: ''\n");
+  await assert.rejects(() => loadConfig(root), /spec\.callout_separator must be/);
+});
+
 test("reports a missing configured project directory", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
   await mkdir(path.join(root, ".pi"));

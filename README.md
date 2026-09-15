@@ -66,8 +66,11 @@ but they do not consume provider context. Set `pi.context: inherited` only when 
 cwd-to-filesystem-root inheritance is intentional. See [Pi context and skills](docs/pi-context.md).
 
 The extension and the current `story-spec` validator use the same canonical Obsidian callout
-separator: `> [!tip] Beat N — Location, HH:MM`. The configured script may be absolute or relative
-to the writing project.
+separator: `> [!tip] Location, HH:MM` by default (beat numbering is positional, not written in the
+callout). The callout type and separator are project-configurable via `spec.callout_type`/
+`spec.callout_separator`; both sides must agree, since `validateBeat` passes the resolved grammar
+to the validator as explicit flags. The configured script may be absolute or relative to the
+writing project.
 
 To use one shared `.pi/writer.yaml` while changing language or stylistics per project, create
 `writer.override.yaml` in the project directory—not inside `.pi/`. The override merges with the

@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { type WriterConfig } from "../project/config.js";
-import { findBeatSpans } from "../workflow/markers.js";
+import { beatCalloutGrammar, findBeatSpans } from "../workflow/markers.js";
 import { discoverChapters } from "./discovery.js";
 import {
   digestText,
@@ -80,7 +80,7 @@ export async function recordBeatContinuity(options: {
   if (!options.input.chapterSummary.trim()) throw new Error("chapter_summary cannot be empty.");
   const source = await readFile(options.target, "utf8");
   const number = options.beatIndex + 1;
-  const beat = findBeatSpans(source).get(number);
+  const beat = findBeatSpans(source, beatCalloutGrammar(options.config)).get(number);
   if (!beat) throw new Error(`Cannot record continuity: Beat ${number} has no canonical callout.`);
   const relative = path.relative(options.root, options.target);
   const [index, chapters] = await Promise.all([

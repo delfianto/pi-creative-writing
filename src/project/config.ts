@@ -51,7 +51,12 @@ export interface WriterConfig {
   prompt: { maxTotalChars: number; maxInjectedChars: number; maxRuleChars: number };
   profiles: Record<ContextOperation, PromptProfile>;
   presets: Record<string, WriterPreset>;
-  spec: { requireSealed: boolean; validator: string | null };
+  spec: {
+    requireSealed: boolean;
+    validator: string | null;
+    calloutType: string;
+    calloutSeparator: string;
+  };
 }
 
 const modes = new Set<WriterMode>(["brainstorm", "spec", "draft", "rewrite", "critique", "lore"]);
@@ -85,7 +90,7 @@ export const defaultConfig: WriterConfig = {
   prompt: { maxTotalChars: 40_000, maxInjectedChars: 12_000, maxRuleChars: 6_000 },
   profiles: defaultProfiles,
   presets: {},
-  spec: { requireSealed: true, validator: null },
+  spec: { requireSealed: true, validator: null, calloutType: "tip", calloutSeparator: ", " },
 };
 
 function object(value: unknown, field: string): Record<string, unknown> {
@@ -237,6 +242,18 @@ export async function loadConfig(root: string): Promise<WriterConfig> {
   const validator = spec.validator ?? null;
   if (validator !== null && typeof validator !== "string")
     throw new WriterConfigError("spec.validator must be a path string or null.");
+  const calloutType = spec.callout_type ?? defaultConfig.spec.calloutType;
+  if (typeof calloutType !== "string" || !/^[A-Za-z][\w-]*$/.test(calloutType))
+    throw new WriterConfigError(
+      "spec.callout_type must be an Obsidian callout type identifier (letters, digits, hyphen, underscore).",
+    );
+  const calloutSeparator = spec.callout_separator ?? defaultConfig.spec.calloutSeparator;
+  if (
+    typeof calloutSeparator !== "string" ||
+    !calloutSeparator.trim() ||
+    /[\r\n]/.test(calloutSeparator)
+  )
+    throw new WriterConfigError("spec.callout_separator must be a non-empty single-line string.");
   const template = manuscript.template ?? null;
   if (template !== null && typeof template !== "string")
     throw new WriterConfigError("manuscript.template must be a path string or null.");
@@ -310,6 +327,8 @@ export async function loadConfig(root: string): Promise<WriterConfig> {
           ? spec.require_sealed
           : defaultConfig.spec.requireSealed,
       validator,
+      calloutType,
+      calloutSeparator,
     },
   };
 }

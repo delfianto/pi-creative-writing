@@ -3,7 +3,7 @@ import path from "node:path";
 import { type WriterConfig } from "../project/config.js";
 import { loadTimelineIndex } from "../timeline/repository.js";
 import { selectTimelineContext } from "../timeline/retrieval.js";
-import { findBeatSpans } from "../workflow/markers.js";
+import { beatCalloutGrammar, findBeatSpans } from "../workflow/markers.js";
 import { type StorySpec } from "../workflow/spec.js";
 
 async function readOptional(file: string): Promise<string> {
@@ -72,7 +72,7 @@ export async function assembleContext(options: {
   const specSource = await readFile(options.spec.path, "utf8");
   const contract = activeBeatContract(specSource, options.beatIndex);
   const manuscript = await readOptional(options.spec.target);
-  const spans = findBeatSpans(manuscript);
+  const spans = findBeatSpans(manuscript, beatCalloutGrammar(options.config));
   const precedingProse =
     options.beatIndex > 0 ? (spans.get(options.beatIndex)?.prose ?? "") : proseTail(manuscript);
   const activeProse = spans.get(options.beatIndex + 1)?.prose ?? "";

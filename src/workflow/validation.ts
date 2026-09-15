@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import path from "node:path";
-import { findBeatSpans } from "./markers.js";
+import { defaultBeatCalloutGrammar, findBeatSpans, type BeatCalloutGrammar } from "./markers.js";
 import { WriterError } from "../shared/errors.js";
 
 export interface BeatValidationResult {
@@ -39,13 +39,15 @@ export async function validateBeat(options: {
   beatIndex: number;
   targetWords: number;
   existingBeats?: number;
+  grammar?: BeatCalloutGrammar;
 }): Promise<BeatValidationResult> {
   if (!options.validator)
     throw new WriterError(
       "spec.validator is not configured. Set it to story-spec/scripts/validate_beat.py in .pi/writer.yaml.",
     );
+  const grammar = options.grammar ?? defaultBeatCalloutGrammar;
   const manuscript = await readFile(options.target, "utf8");
-  findBeatSpans(manuscript);
+  findBeatSpans(manuscript, grammar);
   const validator = path.resolve(options.root, options.validator);
   const result = await run("python3", [
     validator,
@@ -55,6 +57,9 @@ export async function validateBeat(options: {
     String(options.beatIndex + 1),
     "--target-words",
     String(options.targetWords),
+    // Embedded `=` avoids argparse misreading a `-`-leading separator (e.g. "-" or "->") as a flag.
+    `--callout-type=${grammar.type}`,
+    `--separator=${grammar.separator}`,
     ...(options.existingBeats === undefined
       ? []
       : ["--existing-beats", String(options.existingBeats)]),

@@ -1,7 +1,7 @@
 import { copyFile, readFile } from "node:fs/promises";
 import path from "node:path";
 import { type WriterConfig } from "../../project/config.js";
-import { findBeatSpans, type BeatSpan } from "../../workflow/markers.js";
+import { beatCalloutGrammar, findBeatSpans, type BeatSpan } from "../../workflow/markers.js";
 import {
   type TimelineAnalyzer,
   type TimelineBootstrapChapter,
@@ -21,7 +21,11 @@ import {
 } from "../model.js";
 import { selectTimelineContext } from "../retrieval.js";
 import { loadTimelineIndex, saveTimelineIndex, timelineIndexPath } from "../repository.js";
-import { splitChapterSource, timelineBootstrapPreflight } from "./splitter.js";
+import {
+  MAX_TIMELINE_SOURCE_CHARS,
+  splitChapterSource,
+  timelineBootstrapPreflight,
+} from "./splitter.js";
 
 export async function prepareTimelineBootstrap(options: {
   root: string;
@@ -129,7 +133,8 @@ async function analyzeChapter(options: {
     { recent: 1, maxChars: 3_000 },
   );
   const title = path.basename(options.chapter.path, path.extname(options.chapter.path));
-  const parts = splitChapterSource(source);
+  const grammar = beatCalloutGrammar(options.config);
+  const parts = splitChapterSource(source, MAX_TIMELINE_SOURCE_CHARS, grammar);
   const partCapsules: TimelineSegment[] = [];
   let singleRaw: unknown;
   for (const part of parts) {
@@ -170,7 +175,7 @@ async function analyzeChapter(options: {
     parts.length === 1 && chapterAnalysis.segments.length ? chapterAnalysis.segments : partCapsules;
   let spans = new Map<number, BeatSpan>();
   try {
-    spans = findBeatSpans(source);
+    spans = findBeatSpans(source, grammar);
   } catch {
     // Bootstrap accepts legacy/unstructured manuscripts; only canonical beats receive digests.
   }

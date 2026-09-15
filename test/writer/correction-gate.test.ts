@@ -41,7 +41,7 @@ target: Scenes/1.04.md
 
 `;
 const manuscript =
-  "> [!tip] Beat 1 — Gate, 08:00\n\nMara arrives quietly.\n\n> [!tip] Beat 2 — Hall, 08:05\n\nMara chooses left.\n";
+  "> [!tip] Gate, 08:00\n\nMara arrives quietly.\n\n> [!tip] Hall, 08:05\n\nMara chooses left.\n";
 const finalEvidence = [
   {
     criterion: "The choice follows arrival.",
@@ -134,7 +134,7 @@ test("same-version repair archives checkpoints, preserves later prose, and needs
   });
   assert.ok(
     (await readFile(target, "utf8")).endsWith(
-      manuscript.slice(manuscript.indexOf("> [!tip] Beat 2")),
+      manuscript.slice(manuscript.indexOf("> [!tip] Hall")),
     ),
   );
   await validateActiveBeat(root);

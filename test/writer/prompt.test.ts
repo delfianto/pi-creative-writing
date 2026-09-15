@@ -58,7 +58,7 @@ test("does not duplicate a prose rules file Pi already loaded", async () => {
 
 test("compiles active prose and prose rules for a polish operation", async () => {
   const { root, spec, target } = await fixture();
-  await writeFile(target, "> [!tip] Beat 1 — Observatory, 09:00\n\nMara crosses the room.\n");
+  await writeFile(target, "> [!tip] Observatory, 09:00\n\nMara crosses the room.\n");
   const result = await compileWriterPrompt({
     root,
     config: { ...defaultConfig, style: { ...defaultConfig.style, rules: ["prose.md"] } },

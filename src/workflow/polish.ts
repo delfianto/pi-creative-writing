@@ -15,7 +15,13 @@ import {
   type ContinuityDigestSync,
 } from "../timeline/continuity.js";
 import { digestText } from "../timeline/model.js";
-import { containsBeatMarker, findBeatSpans, type BeatSpan } from "./markers.js";
+import {
+  beatCalloutGrammar,
+  containsBeatMarker,
+  findBeatSpans,
+  type BeatCalloutGrammar,
+  type BeatSpan,
+} from "./markers.js";
 import {
   loadBeatTargetWords,
   loadLedger,
@@ -72,8 +78,13 @@ function normalizedEdits(edits: WriterPolishEdit[]): WriterPolishEdit[] {
   });
 }
 
-function polishedSource(source: string, beat: number, edits: WriterPolishEdit[]): string {
-  const span = findBeatSpans(source).get(beat);
+function polishedSource(
+  source: string,
+  beat: number,
+  edits: WriterPolishEdit[],
+  grammar: BeatCalloutGrammar,
+): string {
+  const span = findBeatSpans(source, grammar).get(beat);
   if (!span) throw new Error(`The manuscript has no canonical Beat ${beat} span.`);
   if (edits.length > 12) throw new Error("A polish is limited to 12 localized replacements.");
   const changedChars = edits.reduce(
@@ -100,8 +111,8 @@ function polishedSource(source: string, beat: number, edits: WriterPolishEdit[])
   let candidate = source;
   for (const replacement of [...replacements].reverse())
     candidate = `${candidate.slice(0, replacement.start)}${replacement.text}${candidate.slice(replacement.end)}`;
-  const before = findBeatSpans(source);
-  const after = findBeatSpans(candidate);
+  const before = findBeatSpans(source, grammar);
+  const after = findBeatSpans(candidate, grammar);
   if (
     before.size !== after.size ||
     [...before.keys()].some((beat) => !after.has(beat)) ||
@@ -130,6 +141,7 @@ async function validateCandidate(
     `.${path.basename(transaction.spec.target)}.${process.pid}.${Date.now()}.polish.md`,
   );
   await writeFile(temporary, candidate, "utf8");
+  const grammar = beatCalloutGrammar(transaction.config);
   try {
     return await validateBeat({
       root: transaction.root,
@@ -137,7 +149,8 @@ async function validateCandidate(
       target: temporary,
       beatIndex: transaction.polish.beat - 1,
       targetWords,
-      existingBeats: findBeatSpans(candidate).size,
+      existingBeats: findBeatSpans(candidate, grammar).size,
+      grammar,
     });
   } finally {
     await unlink(temporary).catch(() => undefined);
@@ -226,7 +239,7 @@ export async function openPolishTransaction(
   )
     throw new Error(`Beat ${beat} does not have a complete verified checkpoint to polish.`);
   const source = await readFile(spec.target, "utf8");
-  if (!findBeatSpans(source).has(beat))
+  if (!findBeatSpans(source, beatCalloutGrammar(config)).has(beat))
     throw new Error(`The manuscript has no canonical Beat ${beat} span.`);
   const polish: WriterPolishState = {
     spec: path.relative(root, spec.path),
@@ -266,7 +279,7 @@ export async function loadPolishTransaction(root: string): Promise<PolishTransac
     throw new Error(
       "The manuscript changed after the polish transaction opened; cancel and retry.",
     );
-  const span = findBeatSpans(source).get(state.polish.beat);
+  const span = findBeatSpans(source, beatCalloutGrammar(config)).get(state.polish.beat);
   if (!span) throw new Error(`The manuscript has no canonical Beat ${state.polish.beat} span.`);
   return { root, config, state, polish: state.polish, spec, ledger, source, span };
 }
@@ -279,13 +292,14 @@ export async function applyPolish(
   if (!summary.trim()) throw new Error("A polish summary cannot be empty.");
   let transaction = await loadPolishTransaction(root);
   let candidate = transaction.polish.candidate;
+  const grammar = beatCalloutGrammar(transaction.config);
   if (!candidate) {
     const normalized = normalizedEdits(edits);
-    const updated = polishedSource(transaction.source, transaction.polish.beat, normalized);
+    const updated = polishedSource(transaction.source, transaction.polish.beat, normalized, grammar);
     const validation = await validateCandidate(transaction, updated);
     if (!validation.ok)
       throw new Error(`Polish failed mechanical validation: ${validation.errors.join(" | ")}`);
-    const updatedSpan = findBeatSpans(updated).get(transaction.polish.beat)!;
+    const updatedSpan = findBeatSpans(updated, grammar).get(transaction.polish.beat)!;
     const afterDigest = digestText(updated);
     candidate = {
       id: `Polish-${digestText(`${transaction.polish.sourceDigest}\0${afterDigest}\0${transaction.polish.beat}`).slice(0, 12)}`,
@@ -303,7 +317,12 @@ export async function applyPolish(
     transaction = await loadPolishTransaction(root);
   }
   if (digestText(transaction.source) === transaction.polish.sourceDigest) {
-    const updated = polishedSource(transaction.source, transaction.polish.beat, candidate.edits);
+    const updated = polishedSource(
+      transaction.source,
+      transaction.polish.beat,
+      candidate.edits,
+      grammar,
+    );
     if (digestText(updated) !== candidate.afterDigest)
       throw new Error("The journaled polish no longer produces its validated manuscript digest.");
     await openCorrection(root, transaction.polish.beat, transaction.polish.instruction);

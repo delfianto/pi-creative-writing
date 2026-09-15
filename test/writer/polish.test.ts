@@ -72,11 +72,11 @@ status: ${status}
 `;
 }
 
-const manuscript = `> [!tip] Beat 1 — Gate, 08:00
+const manuscript = `> [!tip] Gate, 08:00
 
 Mara arrives very quietly at the gate.
 
-> [!tip] Beat 2 — Hall, 08:05
+> [!tip] Hall, 08:05
 
 Mara chooses the left door without hesitation.
 `;
@@ -227,7 +227,7 @@ test("permits finalized polish but rejects stale, cross-beat, and marker-changin
     () =>
       applyPolish(
         bounded,
-        [{ oldText: "arrives", newText: "> [!tip] Beat 9 — Elsewhere, 09:00" }],
+        [{ oldText: "arrives", newText: "> [!tip] Elsewhere, 09:00" }],
         "Marker injection.",
       ),
     /cannot add, remove, or change a beat callout/,

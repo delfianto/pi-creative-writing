@@ -323,14 +323,24 @@ accepted `lore` asset slot is currently not selected by any operation; linked ca
 |---|---|---|
 | `spec.require_sealed` | `true` | Require `status: sealed` and a string `sealed` value in the selected spec's YAML frontmatter. |
 | `spec.validator` | `null` | External validator script invoked by `python3` during beat validation. |
+| `spec.callout_type` | `tip` | Obsidian callout admonition type used by the beat marker, e.g. `[!tip]`. |
+| `spec.callout_separator` | `, ` (comma-space) | Text inserted verbatim between location and time inside the beat marker. |
 
 The validator is the one path allowed to be absolute. A relative validator path resolves from the
 project directory. `null`, a blank string, or a nonexistent file is reported by `/writer config`;
 validation is blocked rather than silently treated as passing.
 
-The current `silly-agents/skills/story-spec/scripts/validate_beat.py` recognizes the same canonical
-Obsidian callout separators as this extension. See [story-spec integration](integrations.md#beat-callout-standard)
-for the exact grammar.
+`callout_type` and `callout_separator` are the single source of truth for the beat marker grammar:
+every part of the extension that parses or writes a beat callout derives its pattern from these two
+values instead of hardcoding the grammar independently, and `validateBeat` passes them to the
+external validator as explicit `--callout-type=`/`--separator=` flags on every invocation. A custom
+`spec.validator` must accept those flags (or ignore unrecognized arguments); the bundled
+`silly-agents/skills/story-spec/scripts/validate_beat.py` accepts them, defaulting to the same
+`tip`/comma-space grammar. `callout_separator` is inserted verbatim with no automatically added
+spacing — the value itself must carry any leading/trailing space you want (e.g. `", "` renders
+`Location, HH:MM`; `" — "` renders `Location — HH:MM`). Since trailing whitespace in an unquoted
+YAML scalar is stripped, quote the value in `writer.yaml` whenever it has meaningful padding. See
+[story-spec integration](integrations.md#beat-callout-standard) for the exact grammar.
 
 ## Shared configuration and project overrides
 

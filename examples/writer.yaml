@@ -48,3 +48,11 @@ spec:
   # The script may be absolute or project-relative. The story-spec validator understands the same
   # canonical Obsidian beat callouts used by this extension.
   validator: null
+  # Beat marker grammar: `> [!<callout_type>] Location<callout_separator>HH:MM`. callout_separator
+  # is inserted verbatim with no added spacing, so it must carry its own padding (", " below reads
+  # as "Location, HH:MM"; " — " would read as "Location — HH:MM"). Quote the value to keep trailing
+  # whitespace: unquoted YAML scalars have trailing space stripped. Both this extension and the
+  # configured validator derive their parsing from these two values, so change them together (the
+  # validator is invoked with matching --callout-type=/--separator= flags).
+  callout_type: tip
+  callout_separator: ", "
