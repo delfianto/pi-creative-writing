@@ -273,7 +273,7 @@ export interface ValidationRecord {
 }
 
 const validationSection =
-  /^### Validation[ \t]*\r?\n(?:\r?\n)?- Result:[^\r\n]*\r?\n- Word Count:[^\r\n]*(?:\r?\n- Warnings:[^\r\n]*)?(?:\r?\n- Errors:[^\r\n]*)?\r?\n?/im;
+  /^### Validation[ \t]*\r?\n(?:\r?\n)?- Result:[^\r\n]*\r?\n- Word Count:[^\r\n]*(?:\r?\n- Warnings:[^\r\n]*)?(?:\r?\n- Errors:[^\r\n]*)?(?:\r?\n[ \t]*)*/im;
 
 export async function recordBeatValidation(
   ledgerPath: string,
@@ -301,7 +301,7 @@ export async function recordBeatValidation(
   const updated =
     existing && existing.index !== undefined
       ? `${source.slice(0, afterHeading + existing.index)}${section}${source.slice(afterHeading + existing.index + existing[0].length)}`
-      : `${source.slice(0, afterHeading)}\n${section}${source.slice(afterHeading)}`;
+      : `${source.slice(0, afterHeading)}\n\n${section}${source.slice(afterHeading).replace(/^(?:[ \t]*\r?\n)+/, "")}`;
   await writeFile(ledgerPath, updated, "utf8");
 }
 

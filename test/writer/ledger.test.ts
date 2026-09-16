@@ -124,6 +124,30 @@ test("does not treat a failed validator result as committable", async () => {
   assert.equal(await hasPassingValidation(file, 0), false);
 });
 
+test("records validation with stable Markdown spacing", async () => {
+  const file = await fixture();
+  await transitionLedgerBeat(file, 0, "drafting");
+  await transitionLedgerBeat(file, 0, "validating");
+  const validation = {
+    ok: true,
+    status: "pass",
+    word_count: 349,
+    target_words: 350,
+    warnings: [],
+    errors: [],
+  };
+
+  await recordBeatValidation(file, 0, validation);
+  const first = await readFile(file, "utf8");
+  assert.match(
+    first,
+    /## Beat 1: Arrival\n\n### Validation\n\n- Result: pass\n- Word Count: 349 \/ ~350\n\n- Status: validating/,
+  );
+
+  await recordBeatValidation(file, 0, validation);
+  assert.equal(await readFile(file, "utf8"), first);
+});
+
 test("invalidates validation and acceptance evidence after a repair write", async () => {
   const file = await fixture();
   await transitionLedgerBeat(file, 0, "drafting");
