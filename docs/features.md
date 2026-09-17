@@ -48,14 +48,12 @@ before the first beat. Existing manuscripts are never templated or overwritten.
 
 ### Mechanical validation and human-readable evidence
 
-`/writer execute` asks the model to run `story-spec`'s full execution workflow across all remaining
-beats. The extension still exposes only one legal beat transaction at a time: validation first
-checks canonical beat callouts and then invokes the configured external validator. Acceptance
-records evidence against the operational checklist in the execution ledger. That checklist may
-reword, combine, split, or extend sealed requirements; semantic coverage is reviewed rather than
-enforced by exact-text comparison. Commit requires both a passing validation record and evidence
-for every checklist item. `/writer execute next` explicitly restores a hard stop after one committed
-beat.
+`/writer execute` generates exactly one beat through an isolated request containing only bounded,
+filesystem-owned story context. It submits prose and all criterion evidence together, after which
+the extension checks canonical callouts and invokes the configured external validator. Commit still
+requires passing validation and evidence for every operational checklist item. `/writer execute
+all` repeats the same bounded transaction sequentially after explicit cost confirmation; it stops
+on the first failure and does not run final review.
 
 ### Controlled corrections
 
@@ -103,8 +101,8 @@ also explicitly prohibit shell-based mutation of these files.
 The extension does not concatenate every prompt file. It derives an operation from the selected
 mode and active beat state, applies the matching profile, resolves only the relevant preset slots,
 and enforces character budgets. `/writer context` and `/writer prompt` make the source snapshot and
-bounded brief inspectable; `/writer debug [USER_INPUT]` dry-runs the stable system prompt, hidden
-writer context message, and user message without calling the model.
+bounded brief inspectable; `/writer debug [USER_INPUT]` dry-runs the effective ephemeral system
+prompt and user message without calling the model.
 
 ### Resumable plot continuity
 
@@ -155,6 +153,7 @@ writing-project/
 ├── writer.override.yaml          # optional, project-specific
 ├── .writer/
 │   ├── session.json              # extension selection state
+│   ├── execution.json            # latest isolated execution usage and progress
 │   ├── timeline.json             # machine index for derived continuity
 │   └── timeline-init.json        # resumable bootstrap checkpoint
 ├── Timeline.md                   # human-readable derived continuity index

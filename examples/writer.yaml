@@ -30,6 +30,12 @@ prompt:
   max_total_chars: 40000
   max_injected_chars: 12000
   max_rule_chars: 6000
+execution:
+  # Isolated generation never replays the Pi conversation. Input is conservatively estimated with
+  # a 15% margin; output and the one-repair ceiling are exact request limits.
+  max_estimated_input_tokens: 16000
+  max_output_tokens: 8192
+  repair_attempts: 1
 profiles:
   spec: { contract: false, prose: false, lore: true, proseRules: false }
   draft: { contract: true, prose: true, lore: true, proseRules: true }

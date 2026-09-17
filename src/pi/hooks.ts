@@ -17,6 +17,8 @@ import { loadLineEditTransaction } from "../workflow/line-edit.js";
 import { refreshWriterStatus } from "./ui.js";
 import { guardWriterMutation } from "./mutation-guard.js";
 import { applyPresetModel } from "./preset.js";
+import { appendSystemInstruction } from "../prompt/system.js";
+import { WriterExecutionController } from "../execution/controller.js";
 
 const writerContextType = "pi-creative-writing-context";
 
@@ -30,15 +32,19 @@ export function writerFailurePrompt(message: string): string {
   ].join("\n");
 }
 
-function writerContextMessage(content: string) {
-  return { customType: writerContextType, content, display: false } as const;
-}
-
 export function registerWriterHooks(
   pi: ExtensionAPI,
   timelineBootstrap: TimelineBootstrapController,
+  writerExecution: WriterExecutionController,
 ): void {
   pi.on("tool_call", async (event, ctx) => {
+    if (writerExecution.isRunning(ctx.cwd) && event.toolName.startsWith("writer_"))
+      return {
+        block: true,
+        reason:
+          "An isolated writer execution is running; cancel it before using writer mutation tools.",
+        terminate: true,
+      };
     try {
       const decision = await guardWriterMutation(ctx.cwd, event.toolName, event.input);
       return decision.block ? { block: true, reason: decision.reason, terminate: true } : undefined;
@@ -66,8 +72,10 @@ export function registerWriterHooks(
       const message = (error as Error).message;
       ctx.ui.setWidget("writer-status", ["Writer · state error"], { placement: "aboveEditor" });
       return {
-        systemPrompt: safePiContext.systemPrompt,
-        message: writerContextMessage(writerFailurePrompt(message)),
+        systemPrompt: appendSystemInstruction(
+          safePiContext.systemPrompt,
+          writerFailurePrompt(message),
+        ),
       };
     }
     const piContext = applyPiContextPolicy(
@@ -104,8 +112,7 @@ export function registerWriterHooks(
         });
         assertWriterBriefAvailable(turn);
         return {
-          systemPrompt: turn.systemPrompt,
-          message: writerContextMessage(turn.compilation.text),
+          systemPrompt: appendSystemInstruction(turn.systemPrompt, turn.compilation.text),
         };
       }
       if (state.polish) {
@@ -123,8 +130,7 @@ export function registerWriterHooks(
         });
         assertWriterBriefAvailable(turn);
         return {
-          systemPrompt: turn.systemPrompt,
-          message: writerContextMessage(turn.compilation.text),
+          systemPrompt: appendSystemInstruction(turn.systemPrompt, turn.compilation.text),
         };
       }
       if (ledger.activeBeat === null) {
@@ -154,8 +160,7 @@ export function registerWriterHooks(
       });
       assertWriterBriefAvailable(turn);
       return {
-        systemPrompt: turn.systemPrompt,
-        message: writerContextMessage(turn.compilation.text),
+        systemPrompt: appendSystemInstruction(turn.systemPrompt, turn.compilation.text),
       };
     } catch (error) {
       const message = (error as Error).message;
@@ -163,26 +168,20 @@ export function registerWriterHooks(
         placement: "aboveEditor",
       });
       return {
-        systemPrompt: piContext.systemPrompt,
-        message: writerContextMessage(writerFailurePrompt(message)),
+        systemPrompt: appendSystemInstruction(piContext.systemPrompt, writerFailurePrompt(message)),
       };
     }
   });
 
   pi.on("context", async (event) => {
-    let latest = -1;
-    for (let index = event.messages.length - 1; index >= 0; index--) {
-      const message = event.messages[index] as { customType?: string };
-      if (message.customType === writerContextType) {
-        latest = index;
-        break;
-      }
-    }
-    if (latest < 0) return;
+    const hasLegacyContext = event.messages.some(
+      (message) => (message as { customType?: string }).customType === writerContextType,
+    );
+    if (!hasLegacyContext) return;
     return {
-      messages: event.messages.filter((message, index) => {
+      messages: event.messages.filter((message) => {
         const candidate = message as { customType?: string };
-        return candidate.customType !== writerContextType || index === latest;
+        return candidate.customType !== writerContextType;
       }),
     };
   });
@@ -206,5 +205,6 @@ export function registerWriterHooks(
 
   pi.on("session_shutdown", async () => {
     timelineBootstrap.dispose();
+    writerExecution.dispose();
   });
 }

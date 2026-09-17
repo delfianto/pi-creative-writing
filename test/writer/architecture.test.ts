@@ -31,7 +31,7 @@ test("keeps the source root as a composition root plus capability directories", 
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name)
       .sort(),
-    ["pi", "project", "prompt", "shared", "timeline", "workflow"],
+    ["execution", "pi", "project", "prompt", "shared", "timeline", "workflow"],
   );
 });
 

@@ -100,10 +100,9 @@ review. The active operation chooses the remaining preset assets: `draft` adds `
 `spec`, validation/acceptance/commit add no supplemental prose asset, and `review` adds `prose` plus
 `review`.
 
-The system prompt contains only stable loadout and Pi-managed instructions. Beat contracts,
-manuscript excerpts, lore, continuity, operation instructions, and prose rules are sent as a hidden
-per-turn context message, so changing story state does not invalidate the provider's system-prompt
-cache.
+For interactive assistance, the current bounded writer brief is merged ephemerally into that turn's
+system prompt and is never stored as a conversation message. Normal beat execution uses a separate,
+isolated request containing only the active contract and selected story context.
 
 As with Pi's own custom system prompt, replacement intentionally removes Pi's default
 coding-assistant persona and built-in behavioral/tool guidance. The tools themselves remain
@@ -160,12 +159,11 @@ The transaction remains explicit internally, but the normal user workflow is one
 /writer execute
 ```
 
-`execute` checks the active loadout, opens a pending beat, and asks the model to follow the full
-`story-spec` execution workflow across every remaining beat and its completion pipeline.
-Model-facing writer tools still enforce a separate prose, validation, evidence, continuity, and
-commit transaction for each beat. After a checkpoint, the model reloads the newly active beat with
-`writer_get_context`; it does not bulk-draft from the initial prompt. Use `/writer execute next`
-only when you explicitly want to stop after one committed beat.
+`execute` checks the active loadout and runs one bounded, isolated generation call for the active
+beat, with at most one targeted repair. The extension applies the result through the existing
+prose, validation, evidence, continuity, and commit gates, then returns control to the author.
+`/writer execute next` is an alias; `/writer execute all` is the explicitly confirmed sequential
+batch form. Use `/writer execute status` to inspect actual tokens and cost.
 
 Active-manuscript prose remains guarded, but Pi's ordinary `edit` tool may update or add YAML
 frontmatter. The extension simulates the complete edit first and allows it only when the YAML is

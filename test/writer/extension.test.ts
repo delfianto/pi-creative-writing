@@ -203,9 +203,9 @@ test("prompt hook ignores inactive workspaces but blocks turns for a broken acti
   const result = (await hook(
     { systemPrompt: "base", systemPromptOptions: {} },
     active.ctx as unknown as ExtensionContext,
-  )) as { message: { content: string } };
-  assert.match(result.message.content, /<writer-harness-error>/);
-  assert.match(result.message.content, /Do not draft/);
+  )) as { systemPrompt: string };
+  assert.match(result.systemPrompt, /<writer-harness-error>/);
+  assert.match(result.systemPrompt, /Do not draft/);
   assert.deepEqual(active.widgets.at(-1)?.lines, ["Writer · blocked by project error"]);
 });
 
@@ -302,7 +302,7 @@ test("prompt hook replaces Pi's base prompt with the preset system asset", async
       },
     },
     observed.ctx as unknown as ExtensionContext,
-  )) as { systemPrompt: string; message: { content: string } };
+  )) as { systemPrompt: string };
   assert.doesNotMatch(result.systemPrompt, /PI_BASE_SYSTEM/);
   assert.match(result.systemPrompt, /^PRESET_SYSTEM_MARKER/);
   assert.match(
@@ -312,9 +312,9 @@ test("prompt hook replaces Pi's base prompt with the preset system asset", async
   assert.match(result.systemPrompt, /PI_APPEND_SYSTEM/);
   assert.match(result.systemPrompt, /PRESET_APPEND_MARKER/);
   assert.match(result.systemPrompt, /PROJECT_AGENT_MARKER/);
-  assert.doesNotMatch(result.systemPrompt, /GLOBAL_PROSE_MARKER|<writer-harness>|PRECEDING BEAT/);
-  assert.match(result.message.content, /GLOBAL_PROSE_MARKER/);
-  assert.match(result.message.content, /<writer-harness>/);
+  assert.match(result.systemPrompt, /GLOBAL_PROSE_MARKER/);
+  assert.match(result.systemPrompt, /<writer-harness>/);
+  assert.match(result.systemPrompt, /PRECEDING BEAT/);
 
   await writeFile(
     path.join(root, "Specs", "1.1-20-Exec.md"),
@@ -333,7 +333,7 @@ test("prompt hook replaces Pi's base prompt with the preset system asset", async
     },
     observed.ctx as unknown as ExtensionContext,
   )) as { systemPrompt: string; message?: { content: string } };
-  assert.equal(completed.systemPrompt, result.systemPrompt);
+  assert.doesNotMatch(completed.systemPrompt, /<writer-harness>|PRECEDING BEAT/);
   assert.equal(completed.message, undefined);
   await writeFile(
     path.join(root, "Specs", "1.1-20-Exec.md"),
@@ -347,19 +347,11 @@ test("prompt hook replaces Pi's base prompt with the preset system asset", async
   assert.match(debug, /userPrompt: revise the arrival/);
   assert.match(
     debug,
-    /stableSystemPrompt:\n\s+delivery: system\n\s+chars: \d+\n\s+containsWriterHarness: false\n\s+containsBeatProse: false/,
+    /effectiveSystemPrompt:\n\s+delivery: system\n\s+chars: \d+\n\s+containsWriterHarness: true\n\s+containsBeatProse: true/,
   );
   assert.match(
     debug,
-    /transientWriterContext:\n\s+delivery: hidden custom message converted by Pi to user-role context\n\s+chars: \d+\n\s+containsWriterHarness: true/,
-  );
-  assert.match(
-    debug,
-    /\n\n# ={40,}\n# STABLE SYSTEM PROMPT — PROVIDER SYSTEM ROLE; DYNAMIC BEAT CONTEXT MUST NOT APPEAR HERE\n# ={40,}\nsystemPrompt:/,
-  );
-  assert.match(
-    debug,
-    /\n\n# ={40,}\n# TRANSIENT WRITER CONTEXT — HIDDEN CUSTOM MESSAGE; PI CONVERTS THIS TO USER ROLE\n# ={40,}\ncontextMessage:/,
+    /\n\n# ={40,}\n# EFFECTIVE SYSTEM PROMPT — WRITER BRIEF IS EPHEMERAL AND NOT STORED IN SESSION HISTORY\n# ={40,}\nsystemPrompt:/,
   );
   assert.match(
     debug,
@@ -367,7 +359,7 @@ test("prompt hook replaces Pi's base prompt with the preset system asset", async
   );
   assert.match(debug, /systemPrompt: \|-?\n  PRESET_SYSTEM_MARKER/);
   assert.match(debug, /\n  SECOND_SYSTEM_LINE/);
-  assert.match(debug, /contextMessage: \|-\n  <writer-harness>/);
+  assert.match(debug, /<writer-harness>/);
   assert.match(debug, /GLOBAL_PROSE_MARKER/);
   assert.doesNotMatch(debug, /PI_BASE_SYSTEM/);
   assert.match(debug, /supplemental:\n\s+- \.pi\/global-prose\.md/);
@@ -396,10 +388,10 @@ test("debug previews system composition without an active spec", async () => {
   assert.match(debug, /containsWriterHarness: false/);
   assert.match(debug, /containsBeatProse: false/);
   assert.match(debug, /systemPrompt: \|-?\n  SYSTEM_WITHOUT_SPEC/);
-  assert.match(debug, /contextMessage: null/);
+  assert.doesNotMatch(debug, /contextMessage:/);
 });
 
-test("context hook retains only the latest transient writer context message", async () => {
+test("context hook removes all legacy transient writer context messages", async () => {
   const hook = harness().hooks.get("context");
   assert.ok(hook);
   const messages = [
@@ -413,6 +405,6 @@ test("context hook retains only the latest transient writer context message", as
   };
   assert.deepEqual(
     result.messages.map((message) => message.content),
-    ["draft", [], "current"],
+    ["draft", []],
   );
 });

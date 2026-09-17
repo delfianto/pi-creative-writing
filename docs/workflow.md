@@ -153,20 +153,24 @@ The checkmark means the selected sealed spec, adjacent ledger, validator, mode, 
 operation-specific prompt assets are ready. `/writer config` remains the broader audit of every
 configured path, including inactive presets.
 
-`/writer execute` performs the preflight, opens a pending beat, and sends a model turn that requires
-the `story-spec` skill's full `execute` workflow. The model drafts or repairs each active beat,
-validates it, records evidence for every criterion, records continuity when configured, and commits
-before opening the next transaction. It must call `writer_get_context` after every checkpoint so a
-later beat uses fresh bounded context rather than the initial beat brief. After the final beat, it
-continues through `story-spec`'s completion pipeline.
+`/writer execute` runs one beat in an isolated creative-writing request and then returns control to
+the author. The request is assembled from the active sealed contract, acceptance criteria, bounded
+prose, continuity, lore, and selected prose assets. It does not replay the Pi conversation or expose
+the generic coding toolset. The extension accepts one structured candidate, invokes the configured
+`story-spec` validator, records evidence and required continuity, and commits only after every gate
+passes. One targeted repair call is allowed by default.
 
-To request the skill's explicit `execute-next` boundary instead, run:
+`/writer execute next` remains an alias for this one-beat boundary. To deliberately run every
+remaining beat, use:
 
 ```text
-/writer execute next
+/writer execute all
 ```
 
-That form terminates the model turn after one successful beat commit.
+Batch execution shows its model, maximum calls, token ceilings, and estimated uncached worst-case
+cost before confirmation. It refreshes filesystem context after every commit, stops on the first
+failure, and never starts complete-target review automatically. Use `/writer execute status` for
+actual provider usage and `/writer execute cancel` to abort the active request.
 
 ## Reset and reimplement a spec
 
@@ -334,7 +338,8 @@ retains attempts and rejects stale hashes; it does not invoke or impersonate the
 
 After all beats pass, `writer_finalize` accepts ordered Final Verification criterion/evidence
 records and requires a passing gate for the current manuscript, sealed spec, and rulesets.
-`/writer execute` resumes this completion pipeline when no unfinished beats remain.
+Beat execution does not launch this completion pipeline. Review and finalization remain explicit so
+the drafting model is never treated as its own independent reviewer.
 
 ## Command reference
 
@@ -353,8 +358,10 @@ records and requires a passing gate for the current manuscript, sealed spec, and
 | `/writer preset clear` | Clear the preset and return to fallback `style` assets. |
 | `/writer context` | Show the raw bounded snapshot for the active beat. |
 | `/writer prompt` | Show the resolved operation, brief, manifest, and budget information. |
-| `/writer debug [USER_INPUT]` | Dry-run and display the stable system prompt, hidden writer context message, explicit channel-routing checks, optional simulated user input, resolved assets, manifest, and budgets as readable multiline YAML without invoking the model. |
-| `/writer execute [next]` | Execute every remaining beat and the story-spec completion pipeline; `next` explicitly stops after one beat. |
+| `/writer debug [USER_INPUT]` | Dry-run the effective ephemeral interactive system prompt, optional simulated user input, resolved assets, manifest, and budgets without invoking the model. |
+| `/writer execute [next\|all]` | Execute one isolated beat by default; `next` is an alias and `all` is an explicitly confirmed batch. |
+| `/writer execute status` | Show execution progress plus actual token, cache, and cost totals. |
+| `/writer execute cancel` | Abort the active isolated request and preserve recoverable filesystem state. |
 | `/writer polish N INSTRUCTION` | Apply a recorded same-version polish, then require fresh evidence and commit. |
 | `/writer polish cancel` | Abandon the open polish transaction without changing story artifacts. |
 | `/writer line-edit INSTRUCTION` | Apply one meaning-preserving editorial pass to the complete selected scene, then reverify each changed beat. |

@@ -5,6 +5,7 @@ import { assembleContext } from "../../prompt/context.js";
 import { resolveOperation } from "../../prompt/operation.js";
 import { applyPiContextPolicy } from "../../prompt/pi-context.js";
 import { buildWriterSystemPrompt, buildWriterTurnPrompt } from "../../prompt/turn.js";
+import { appendSystemInstruction } from "../../prompt/system.js";
 import { inspectProject } from "../../project/audit.js";
 import { loadConfig, resolvePromptAssets } from "../../project/config.js";
 import { loadSessionState } from "../../project/session.js";
@@ -39,18 +40,13 @@ function debugYamlSection(label: string, value: Record<string, unknown>): string
 function formatDebugYaml(
   summary: Record<string, unknown>,
   systemPrompt: string,
-  contextMessage: string | null,
   userPrompt: string,
 ): string {
   return `${[
     stringify(summary, { lineWidth: 0 }).trimEnd(),
     debugYamlSection(
-      "STABLE SYSTEM PROMPT — PROVIDER SYSTEM ROLE; DYNAMIC BEAT CONTEXT MUST NOT APPEAR HERE",
+      "EFFECTIVE SYSTEM PROMPT — WRITER BRIEF IS EPHEMERAL AND NOT STORED IN SESSION HISTORY",
       { systemPrompt },
-    ),
-    debugYamlSection(
-      "TRANSIENT WRITER CONTEXT — HIDDEN CUSTOM MESSAGE; PI CONVERTS THIS TO USER ROLE",
-      { contextMessage },
     ),
     debugYamlSection("SIMULATED USER PROMPT — OPTIONAL DEBUG INPUT; NO MODEL TURN WAS SENT", {
       userPrompt,
@@ -215,6 +211,7 @@ export const projectCommands = [
           systemPromptOptions: piContext.options,
         }));
       const contextMessage = turn?.compilation.text ?? "";
+      const effectiveSystemPrompt = appendSystemInstruction(systemPrompt, contextMessage);
       const writerAvailable =
         turn?.compilation.availableChars ??
         Math.max(
@@ -235,21 +232,13 @@ export const projectCommands = [
               ? "compiled for the active beat"
               : "omitted because no active spec is selected",
             routing: {
-              stableSystemPrompt: {
+              effectiveSystemPrompt: {
                 delivery: "system",
-                chars: systemPrompt.length,
-                containsWriterHarness: systemPrompt.includes("<writer-harness>"),
+                chars: effectiveSystemPrompt.length,
+                containsWriterHarness: effectiveSystemPrompt.includes("<writer-harness>"),
                 containsBeatProse:
-                  systemPrompt.includes("PRECEDING BEAT PROSE") ||
-                  systemPrompt.includes("ACTIVE BEAT PROSE"),
-              },
-              transientWriterContext: {
-                delivery: "hidden custom message converted by Pi to user-role context",
-                chars: contextMessage.length,
-                containsWriterHarness: contextMessage.includes("<writer-harness>"),
-                containsBeatProse:
-                  contextMessage.includes("PRECEDING BEAT PROSE") ||
-                  contextMessage.includes("ACTIVE BEAT PROSE"),
+                  effectiveSystemPrompt.includes("PRECEDING BEAT PROSE") ||
+                  effectiveSystemPrompt.includes("ACTIVE BEAT PROSE"),
               },
             },
             assets: {
@@ -261,9 +250,9 @@ export const projectCommands = [
               baseSystem: systemPrompt.length,
               writerAvailable,
               writerInjected: contextMessage.length,
-              effectiveSystem: systemPrompt.length,
+              effectiveSystem: effectiveSystemPrompt.length,
               user: userPrompt.length,
-              estimatedSystemTokens: Math.ceil(systemPrompt.length / 4),
+              estimatedSystemTokens: Math.ceil(effectiveSystemPrompt.length / 4),
             },
             piContext: {
               scope: config.pi.context,
@@ -287,8 +276,7 @@ export const projectCommands = [
             truncated: turn?.compilation.truncated ?? false,
             manifest: turn?.compilation.manifest ?? [],
           },
-          debugText(systemPrompt),
-          contextMessage ? debugText(contextMessage) : null,
+          debugText(effectiveSystemPrompt),
           debugText(userPrompt),
         ),
         "info",

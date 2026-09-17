@@ -25,6 +25,11 @@ export interface WriterPreset {
   model?: string;
   assets: Partial<Record<AssetSlot, string>>;
 }
+export interface WriterExecutionConfig {
+  maxEstimatedInputTokens: number;
+  maxOutputTokens: number;
+  repairAttempts: 0 | 1;
+}
 const instructionSlots: Record<ContextOperation, AssetSlot[]> = {
   spec: ["spec"],
   draft: ["prose"],
@@ -51,6 +56,7 @@ export interface WriterConfig {
   context: { recentScenes: number; maxLoreChars: number };
   continuity: { timeline: string; maxContextChars: number; requireOnCommit: boolean };
   prompt: { maxTotalChars: number; maxInjectedChars: number; maxRuleChars: number };
+  execution: WriterExecutionConfig;
   profiles: Record<ContextOperation, PromptProfile>;
   presets: Record<string, WriterPreset>;
   spec: {
@@ -92,6 +98,11 @@ export const defaultConfig: WriterConfig = {
   context: { recentScenes: 2, maxLoreChars: 24_000 },
   continuity: { timeline: "Timeline.md", maxContextChars: 10_000, requireOnCommit: false },
   prompt: { maxTotalChars: 40_000, maxInjectedChars: 12_000, maxRuleChars: 6_000 },
+  execution: {
+    maxEstimatedInputTokens: 16_000,
+    maxOutputTokens: 8_192,
+    repairAttempts: 1,
+  },
   profiles: defaultProfiles,
   presets: {},
   spec: { requireSealed: true, validator: null, calloutType: "tip", calloutSeparator: ", " },
@@ -159,6 +170,12 @@ function number(value: unknown, field: string): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0)
     throw new WriterConfigError(`${field} must be a non-negative integer.`);
   return value;
+}
+
+function positiveNumber(value: unknown, field: string): number {
+  const resolved = number(value, field);
+  if (resolved === 0) throw new WriterConfigError(`${field} must be greater than zero.`);
+  return resolved;
 }
 
 function projectPaths(root: string, value: unknown, field: string): string[] {
@@ -234,6 +251,7 @@ export async function loadConfig(root: string): Promise<WriterConfig> {
   const context = object(source.context ?? {}, "context");
   const continuity = object(source.continuity ?? {}, "continuity");
   const prompt = object(source.prompt ?? {}, "prompt");
+  const execution = object(source.execution ?? {}, "execution");
   const spec = object(source.spec ?? {}, "spec");
   const profileConfig = profiles(source.profiles);
   const presetConfig = presets(root, source.presets);
@@ -322,6 +340,22 @@ export async function loadConfig(root: string): Promise<WriterConfig> {
         prompt.max_rule_chars ?? defaultConfig.prompt.maxRuleChars,
         "prompt.max_rule_chars",
       ),
+    },
+    execution: {
+      maxEstimatedInputTokens: positiveNumber(
+        execution.max_estimated_input_tokens ?? defaultConfig.execution.maxEstimatedInputTokens,
+        "execution.max_estimated_input_tokens",
+      ),
+      maxOutputTokens: positiveNumber(
+        execution.max_output_tokens ?? defaultConfig.execution.maxOutputTokens,
+        "execution.max_output_tokens",
+      ),
+      repairAttempts: (() => {
+        const value = execution.repair_attempts ?? defaultConfig.execution.repairAttempts;
+        if (value !== 0 && value !== 1)
+          throw new WriterConfigError("execution.repair_attempts must be 0 or 1.");
+        return value;
+      })(),
     },
     profiles: profileConfig,
     presets: presetConfig,

@@ -22,6 +22,9 @@ export const writerCommandDescription =
 const completionValues = [
   "execute",
   "execute next",
+  "execute all",
+  "execute status",
+  "execute cancel",
   "reset",
   "line-edit",
   "line-edit cancel",

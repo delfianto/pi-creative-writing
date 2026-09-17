@@ -13,11 +13,35 @@ test("uses defaults when writer.yaml is absent", async () => {
   assert.deepEqual(config.pi, { context: "project" });
   assert.deepEqual(config.paths, { lore: "Lore", scenes: "Scenes", specs: "Specs" });
   assert.deepEqual(config.manuscript, { template: null });
+  assert.deepEqual(config.execution, {
+    maxEstimatedInputTokens: 16_000,
+    maxOutputTokens: 8_192,
+    repairAttempts: 1,
+  });
   assert.deepEqual(config.continuity, {
     timeline: "Timeline.md",
     maxContextChars: 10_000,
     requireOnCommit: false,
   });
+});
+
+test("loads and validates isolated execution limits", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
+  await mkdir(path.join(root, ".pi"));
+  const configPath = path.join(root, ".pi", "writer.yaml");
+  await writeFile(
+    configPath,
+    "execution:\n  max_estimated_input_tokens: 12000\n  max_output_tokens: 6000\n  repair_attempts: 0\n",
+  );
+  assert.deepEqual((await loadConfig(root)).execution, {
+    maxEstimatedInputTokens: 12_000,
+    maxOutputTokens: 6_000,
+    repairAttempts: 0,
+  });
+  await writeFile(configPath, "execution:\n  repair_attempts: 2\n");
+  await assert.rejects(() => loadConfig(root), /execution\.repair_attempts must be 0 or 1/);
+  await writeFile(configPath, "execution:\n  max_output_tokens: 0\n");
+  await assert.rejects(() => loadConfig(root), /must be greater than zero/);
 });
 
 test("loads and validates the Pi context inheritance policy", async () => {

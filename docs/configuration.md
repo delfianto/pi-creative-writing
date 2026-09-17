@@ -48,6 +48,11 @@ prompt:
   max_injected_chars: 12000
   max_rule_chars: 6000
 
+execution:
+  max_estimated_input_tokens: 16000
+  max_output_tokens: 8192
+  repair_attempts: 1
+
 profiles:
   spec:     { contract: false, prose: false, lore: true,  proseRules: false }
   draft:    { contract: true,  prose: true,  lore: true,  proseRules: true  }
@@ -215,16 +220,29 @@ objects, organizations, or plot threads.
 
 | Key | Default | Purpose |
 |---|---:|---|
-| `prompt.max_total_chars` | `40000` | Ceiling for the effective system prompt plus the dynamic writer context message. |
-| `prompt.max_injected_chars` | `12000` | Ceiling for the dynamic writer context message alone. |
+| `prompt.max_total_chars` | `40000` | Ceiling for the effective interactive system prompt plus its current writer brief. |
+| `prompt.max_injected_chars` | `12000` | Ceiling for the current interactive writer brief alone. |
 | `prompt.max_rule_chars` | `6000` | Ceiling for selected prompt-asset contents within that brief. |
 
-The available context-message budget is the smaller of `max_injected_chars` and the space left under
+The available writer-brief budget is the smaller of `max_injected_chars` and the space left under
 `max_total_chars` after Pi's existing prompt. Sources are truncated to fit and listed in the prompt
 manifest. If the effective system prompt leaves no room at all, the extension blocks the model turn
 instead of silently omitting the writer harness and prose rules. `/writer prompt` and `/writer
 debug` show the base, available, and injected character counts. These are deterministic character
-budgets; the displayed token count is only an estimate.
+budgets; the displayed token count is only an estimate. The brief is added ephemerally to the
+current system prompt and is not stored as a session message.
+
+## `execution`
+
+| Key | Default | Purpose |
+|---|---:|---|
+| `execution.max_estimated_input_tokens` | `16000` | Hard preflight ceiling for each isolated request, using the serialized request estimate plus a 15% margin. |
+| `execution.max_output_tokens` | `8192` | Absolute output ceiling; the actual per-beat limit is reduced from the beat's target length. |
+| `execution.repair_attempts` | `1` | Additional calls allowed after malformed output or failed mechanical validation; only `0` or `1` is legal. |
+
+These limits apply to `/writer execute`, which does not inherit the Pi transcript, coding tools, or
+skill catalog. Provider-reported usage and cost are checkpointed in `.writer/execution.json` and
+shown by `/writer execute status`.
 
 ## `profiles`
 
@@ -305,10 +323,14 @@ current model unchanged.
 
 When `system` is present, its contents replace Pi's existing base prompt for that turn. The
 extension then adds Pi's append-system text, the loadout's `append`, project context files such as
-`AGENTS.md`, loaded skills, and the current working directory. The bounded writer brief is sent as a
-separate hidden context message rather than appended to the system prompt. If a preset omits
+`AGENTS.md`, loaded skills, and the current working directory. The bounded writer brief is appended
+ephemerally to the current system prompt and is not stored in session history. If a preset omits
 `system`, Pi's existing system prompt remains in place; an `append` asset can still be added.
 Duplicate append text is suppressed.
+
+Isolated `/writer execute` requests are deliberately narrower: they use the selected writer assets
+and bounded story sources, but do not copy Pi's coding prompt, project context files, skill catalog,
+generic tool schemas, or conversation history.
 
 This has the same consequence as Pi's own custom system-prompt feature: the replacement does not
 retain Pi's default coding-assistant persona, built-in tool descriptions, or default behavioral

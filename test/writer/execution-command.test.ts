@@ -6,7 +6,6 @@ import test from "node:test";
 import { writerCommandRegistry } from "../../src/pi/commands/registry.js";
 import { type WriterCommandEnvironment } from "../../src/pi/commands/types.js";
 import { executionCommitDisposition } from "../../src/pi/tools/transaction.js";
-import { loadSessionState } from "../../src/project/session.js";
 
 async function project(status = "pending"): Promise<string> {
   const root = await mkdtemp(path.join(os.tmpdir(), "writer-execute-"));
@@ -42,6 +41,7 @@ async function project(status = "pending"): Promise<string> {
 }
 
 function environment(root: string, messages: string[]): WriterCommandEnvironment {
+  const starts: string[] = [];
   return {
     pi: {
       sendUserMessage(message: string) {
@@ -50,36 +50,53 @@ function environment(root: string, messages: string[]): WriterCommandEnvironment
     },
     ctx: {
       cwd: root,
-      ui: { notify() {}, setStatus() {}, setWidget() {} },
+      model: {
+        provider: "test",
+        id: "writer",
+        maxTokens: 8_192,
+        cost: { input: 1, output: 2, cacheRead: 0, cacheWrite: 0 },
+      },
+      ui: { notify() {}, setStatus() {}, setWidget() {}, confirm: async () => true },
     },
     timelineBootstrap: {},
+    writerExecution: {
+      start(_ctx: unknown, scope: string) {
+        starts.push(scope);
+      },
+      isRunning() {
+        return false;
+      },
+      starts,
+    },
   } as unknown as WriterCommandEnvironment;
 }
 
-test("execute opens the active beat and requests full story-spec execution by default", async () => {
+test("execute starts one isolated beat by default without opening it in the command", async () => {
   const root = await project();
   const messages: string[] = [];
-  await writerCommandRegistry.dispatch("execute", environment(root, messages));
+  const env = environment(root, messages);
+  await writerCommandRegistry.dispatch("execute", env);
   assert.match(
     await readFile(path.join(root, "Specs", "1.11.1-20-Exec.md"), "utf8"),
-    /Status: drafting/,
+    /Status: pending/,
   );
-  assert.equal((await loadSessionState(root)).executionScope, "all");
-  assert.match(messages[0], /story-spec skill's full execute workflow/);
-  assert.match(messages[0], /all remaining beats/);
-  assert.match(messages[0], /writer_manage_active_beat/);
-  assert.match(messages[0], /open the newly active beat/);
-  assert.doesNotMatch(messages[0], /Stop after this beat commits/);
+  assert.deepEqual((env.writerExecution as unknown as { starts: string[] }).starts, ["next"]);
+  assert.deepEqual(messages, []);
 });
 
-test("execute next requests the story-spec single-beat boundary explicitly", async () => {
+test("execute next remains an alias for the one-beat boundary", async () => {
   const root = await project();
   const messages: string[] = [];
-  await writerCommandRegistry.dispatch("execute next", environment(root, messages));
-  assert.equal((await loadSessionState(root)).executionScope, "next");
-  assert.match(messages[0], /story-spec skill's execute-next workflow/);
-  assert.match(messages[0], /Stop after this beat commits/);
-  assert.match(messages[0], /Do not open or draft the next beat/);
+  const env = environment(root, messages);
+  await writerCommandRegistry.dispatch("execute next", env);
+  assert.deepEqual((env.writerExecution as unknown as { starts: string[] }).starts, ["next"]);
+});
+
+test("execute all uses the explicit batch scope", async () => {
+  const root = await project();
+  const env = environment(root, []);
+  await writerCommandRegistry.dispatch("execute all", env);
+  assert.deepEqual((env.writerExecution as unknown as { starts: string[] }).starts, ["all"]);
 });
 
 test("commit termination follows the explicit execution scope", () => {

@@ -1,10 +1,6 @@
 import path from "node:path";
 import { loadConfig } from "../../project/config.js";
-import {
-  loadSessionState,
-  saveSessionState,
-  type WriterExecutionScope,
-} from "../../project/session.js";
+import { loadSessionState } from "../../project/session.js";
 import { openActiveBeat } from "../../workflow/beat-transaction.js";
 import { inspectExecutionReadiness } from "../../workflow/readiness.js";
 import { cancelPolishTransaction, openPolishTransaction } from "../../workflow/polish.js";
@@ -14,27 +10,8 @@ import { loadLedger, loadSpec, ledgerPathFor } from "../../workflow/spec.js";
 import { loadActiveTransaction, loadWriterStatus, renderJson } from "../../workflow/transaction.js";
 import { refreshWriterStatus } from "../ui.js";
 import { type WriterCommand } from "./types.js";
-
-function executionInstruction(spec: string, beat: number, scope: WriterExecutionScope): string {
-  if (scope === "next")
-    return [
-      `Use the story-spec skill's execute-next workflow for Beat ${beat} of the already selected sealed spec ${spec}.`,
-      "Complete exactly this active beat transaction end-to-end without asking me to operate the ledger commands.",
-      "Use writer_get_context before drafting, writer_replace_active_beat for prose, writer_manage_active_beat for validation and acceptance evidence, writer_record_continuity when required, and writer_manage_active_beat to commit.",
-      "Treat failed validation or unsupported acceptance evidence as a repair loop. Never edit the sealed spec or run ledger with generic filesystem tools. Generic manuscript edit is permitted only for YAML frontmatter; prose must use writer_replace_active_beat.",
-      "Stop after this beat commits. Do not open or draft the next beat in this turn.",
-      "If the story-spec skill is unavailable, stop and warn me instead of improvising its workflow.",
-    ].join("\n");
-  return [
-    `Use the story-spec skill's full execute workflow for all remaining beats of the already selected sealed spec ${spec}, beginning with active Beat ${beat}.`,
-    "Complete every remaining beat as a distinct sequential transaction; do not ask me to invoke /writer execute again between successful beats.",
-    "For every beat, use writer_get_context before drafting, writer_replace_active_beat for prose, writer_manage_active_beat for validation and acceptance evidence, writer_record_continuity when required, and writer_manage_active_beat to commit.",
-    "After each non-final commit, open the newly active beat with writer_manage_active_beat, call writer_get_context again, and treat that fresh result as authoritative instead of reusing the initial beat brief.",
-    "Treat failed validation or unsupported acceptance evidence as a repair loop. Never edit the sealed spec or run ledger with generic filesystem tools. Generic manuscript edit is permitted only for YAML frontmatter; prose must use writer_replace_active_beat.",
-    "After the final beat commits, continue through story-spec's completion pipeline, including its complete-target review and correction requirements. Do not claim completion if a required skill, evidence gate, or writer-owned mutation is unavailable.",
-    "If the story-spec skill is unavailable, stop and warn me instead of improvising its workflow.",
-  ].join("\n");
-}
+import { estimateExecutionCost } from "../../execution/controller.js";
+import { formatExecutionManifest } from "../../execution/manifest.js";
 
 function editInstruction(spec: string, beat: number, instruction: string): string {
   return [
@@ -83,16 +60,17 @@ function lineEditInstruction(spec: string, instruction: string): string {
 export const executionCommands = [
   {
     path: ["execute"],
-    usage: "/writer execute [next]",
-    summary: "execute all remaining beats, or explicitly stop after the next beat",
-    async execute(args, { ctx, pi }) {
-      if (args.length > 1 || (args.length === 1 && args[0] !== "next"))
-        throw new Error("Usage: /writer execute [next]");
-      const scope: WriterExecutionScope = args[0] === "next" ? "next" : "all";
+    usage: "/writer execute [next|all]",
+    summary: "execute one beat by default, or explicitly run every remaining beat",
+    async execute(args, { ctx, writerExecution }) {
+      if (args.length > 1 || (args.length === 1 && args[0] !== "next" && args[0] !== "all"))
+        throw new Error("Usage: /writer execute [next|all]");
+      const scope = args[0] === "all" ? "all" : "next";
       const status = await loadWriterStatus(ctx.cwd);
-      if (status.beatsComplete && scope === "all") {
-        pi.sendUserMessage(
-          `Use story-spec's completion pipeline for ${status.activeSpec}: obtain a separate complete-target quality review, record it with writer_record_gate, repair confirmed findings in the same version when the contract is unchanged, and call writer_finalize with Final Verification evidence. Stop and report unavailable required skills or reviewer models; do not fabricate review.`,
+      if (status.beatsComplete) {
+        ctx.ui.notify(
+          "All beats already pass. Complete-target review and finalization remain explicit separate workflows.",
+          "info",
         );
         return;
       }
@@ -102,16 +80,59 @@ export const executionCommands = [
           `Writer execution is not ready:\n${readiness.issues.map((issue) => `- ${issue}`).join("\n")}\nRun /writer config for the full audit.`,
         );
       const transaction = await loadActiveTransaction(ctx.cwd);
-      const state = transaction.ledger.states[transaction.beatIndex];
-      if (state === "pending") await openActiveBeat(ctx.cwd);
-      await saveSessionState(ctx.cwd, { ...transaction.state, executionScope: scope });
-      await refreshWriterStatus(ctx);
-      pi.sendUserMessage(
-        executionInstruction(
-          path.relative(ctx.cwd, transaction.spec.path),
-          transaction.beatIndex + 1,
-          scope,
-        ),
+      if (!ctx.model) throw new Error("Select a model before running writer execution.");
+      if (scope === "all") {
+        const beats = transaction.ledger.states
+          .slice(transaction.beatIndex)
+          .filter((state) => state !== "passed").length;
+        const estimate = estimateExecutionCost({
+          model: ctx.model,
+          beats,
+          maxEstimatedInputTokens: transaction.config.execution.maxEstimatedInputTokens,
+          maxOutputTokens: transaction.config.execution.maxOutputTokens,
+          repairAttempts: transaction.config.execution.repairAttempts,
+        });
+        const confirmed = await ctx.ui.confirm(
+          "Execute all remaining beats?",
+          [
+            `Model: ${ctx.model.provider}/${ctx.model.id}`,
+            `Remaining beats: ${beats}`,
+            `Maximum model calls: ${estimate.calls}`,
+            `Per-call estimated input ceiling: ${transaction.config.execution.maxEstimatedInputTokens} tokens`,
+            `Per-call output ceiling: ${transaction.config.execution.maxOutputTokens} tokens`,
+            `Estimated uncached worst-case cost: $${estimate.cost.toFixed(4)}`,
+            "Execution stops on the first failed beat and does not run final review.",
+          ].join("\n"),
+        );
+        if (!confirmed) return;
+      }
+      await writerExecution.start(ctx, scope);
+    },
+  },
+  {
+    path: ["execute", "status"],
+    usage: "/writer execute status",
+    summary: "show isolated writer execution progress, usage, and cost",
+    async execute(args, { ctx, writerExecution }) {
+      if (args.length) throw new Error("Usage: /writer execute status");
+      const manifest = await writerExecution.status(ctx.cwd);
+      ctx.ui.notify(
+        manifest ? formatExecutionManifest(manifest) : "No writer execution recorded.",
+        "info",
+      );
+    },
+  },
+  {
+    path: ["execute", "cancel"],
+    usage: "/writer execute cancel",
+    summary: "cancel the active isolated writer execution",
+    async execute(args, { ctx, writerExecution }) {
+      if (args.length) throw new Error("Usage: /writer execute cancel");
+      ctx.ui.notify(
+        writerExecution.cancel(ctx.cwd)
+          ? "Writer execution cancellation requested."
+          : "No writer execution is running.",
+        "info",
       );
     },
   },

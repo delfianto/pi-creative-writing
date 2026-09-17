@@ -1,6 +1,7 @@
 import { type ExtensionAPI, type ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
 import { storySpecLabel } from "../../project/artifacts.js";
 import { TimelineBootstrapController } from "../../timeline/bootstrap/controller.js";
+import { WriterExecutionController } from "../../execution/controller.js";
 import { loadWriterStatus } from "../../workflow/transaction.js";
 import { inspectExecutionReadiness } from "../../workflow/readiness.js";
 import {
@@ -12,7 +13,11 @@ import {
 
 async function showWriterDashboard(
   ctx: ExtensionCommandContext,
-  dependencies: { pi: ExtensionAPI; timelineBootstrap: TimelineBootstrapController },
+  dependencies: {
+    pi: ExtensionAPI;
+    timelineBootstrap: TimelineBootstrapController;
+    writerExecution: WriterExecutionController;
+  },
 ): Promise<void> {
   if (!ctx.hasUI || !ctx.ui.select) {
     ctx.ui.notify(writerHelp, "info");
@@ -40,7 +45,9 @@ async function showWriterDashboard(
     ? [
         ...(status.lineEdit ? ["Cancel scene line edit"] : []),
         ...(status.polish ? ["Cancel open polish"] : []),
-        ...(status.beatState === "complete" ? [] : ["Execute remaining spec"]),
+        ...(status.beatState === "complete"
+          ? []
+          : ["Execute next beat", "Execute all remaining beats"]),
         "Reset selected spec",
         "Select story spec",
         "Select preset",
@@ -58,7 +65,8 @@ async function showWriterDashboard(
   const routes: Record<string, string> = {
     "Cancel scene line edit": "line-edit cancel",
     "Cancel open polish": "polish cancel",
-    "Execute remaining spec": "execute",
+    "Execute next beat": "execute",
+    "Execute all remaining beats": "execute all",
     "Reset selected spec": "reset",
     "Select story spec": "spec",
     "Select preset": "preset",
@@ -74,25 +82,41 @@ async function showWriterDashboard(
 export async function dispatchWriterCommand(
   args: string,
   ctx: ExtensionCommandContext,
-  dependencies: { pi: ExtensionAPI; timelineBootstrap: TimelineBootstrapController },
+  dependencies: {
+    pi: ExtensionAPI;
+    timelineBootstrap: TimelineBootstrapController;
+    writerExecution: WriterExecutionController;
+  },
 ): Promise<void> {
-  await writerCommandRegistry.dispatch(args, {
+  const command = args.trim().replace(/\s+/g, " ");
+  if (
+    dependencies.writerExecution.isRunning(ctx.cwd) &&
+    command !== "execute status" &&
+    command !== "execute cancel" &&
+    command !== "status"
+  )
+    throw new Error(
+      "An isolated writer execution is running. Use /writer execute status or /writer execute cancel.",
+    );
+  await writerCommandRegistry.dispatch(command, {
     pi: dependencies.pi,
     ctx,
     timelineBootstrap: dependencies.timelineBootstrap,
+    writerExecution: dependencies.writerExecution,
   });
 }
 
 export function registerWriterCommand(
   pi: ExtensionAPI,
   timelineBootstrap: TimelineBootstrapController,
+  writerExecution: WriterExecutionController,
 ): void {
   pi.registerCommand("writer", {
     description: writerCommandDescription,
     getArgumentCompletions: writerArgumentCompletions,
     handler: async (args, ctx) => {
       try {
-        const dependencies = { pi, timelineBootstrap };
+        const dependencies = { pi, timelineBootstrap, writerExecution };
         if (!args.trim()) await showWriterDashboard(ctx, dependencies);
         else await dispatchWriterCommand(args, ctx, dependencies);
       } catch (error) {

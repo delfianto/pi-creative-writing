@@ -57,10 +57,11 @@ selected scene and accepts one proposal spanning any number of its beats. The ex
 the combined candidate, then runs each changed beat through the same correction, evidence, and
 commit gates in canonical order. The command does not permit contract or semantic-continuity changes.
 
-`/writer execute` explicitly invokes `story-spec`'s full `execute` workflow. The model processes all
-remaining beats, but each beat still passes through a separate writer-owned transaction and fresh
-`writer_get_context` call before the next begins. `/writer execute next` invokes the skill's
-single-transaction `execute-next` workflow instead. Both stop if the skill is unavailable.
+`/writer execute` uses an extension-owned isolated call for one beat. The existing `story-spec`
+validator and ledger semantics remain authoritative, but the drafting call receives one private
+submission schema instead of the full conversational tool harness. `/writer execute next` is a
+compatibility alias; `/writer execute all` repeats isolated transactions with fresh filesystem
+context and bounded usage.
 `/writer beat edit N <instruction>` uses the same skill to distinguish a same-version repair from
 a contract revision. Passed beats can be repaired through `writer_begin_correction`; only contract
 or established continuity changes need a new sibling version folder. The new spec contains sealed
@@ -172,10 +173,10 @@ snapshot freshness before `writer_finalize`. Review presets supply context, not 
 
 ```text
 1. Author + story-spec  → create/revise spec, ledger, and target; seal the spec
-2. `/writer execute`     → ask story-spec to drive all remaining sequential beat transactions
+2. `/writer execute`     → generate and commit one bounded beat (`execute all` is explicit batch)
 3. story-spec validator → mechanically validate each compatible manuscript beat
 4. Author/extension     → record criterion evidence and commit each checkpoint
-5. spicy-writer         → review the complete target during story-spec's completion pipeline
+5. spicy-writer         → review the complete target through an explicit separate invocation
 6. story-spec           → correct findings, finalize, or orchestrate a later revision
 ```
 
