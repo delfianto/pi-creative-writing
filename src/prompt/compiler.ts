@@ -92,10 +92,15 @@ export async function compileWriterPrompt(options: {
     "Use explicit story state. Never alter a sealed spec. For drafting, use writer_replace_active_beat only after the active beat is opened; validate, record bounded continuity when required, and record criterion evidence before commit.",
     "If the active beat is validating or blocked, repair it in place with writer_replace_active_beat; do not try to reopen it. A repair clears stale validation and acceptance evidence, so validation and evidence must be recorded again.",
     "For a new manuscript, the configured target may not exist yet. This is normal: do not read, touch, or create it with generic filesystem tools. Call writer_replace_active_beat, which safely creates the in-project target and its parent directories on the first draft.",
-    "After the manuscript exists, generic edit may update or add valid YAML frontmatter only. The writer guard permits it only when the manuscript body after frontmatter remains byte-for-byte identical; prose changes require writer_replace_active_beat or writer_apply_polish during an explicitly opened completed-beat polish transaction.",
+    "After the manuscript exists, generic edit may update or add valid YAML frontmatter only. The writer guard permits it only when the manuscript body after frontmatter remains byte-for-byte identical; prose changes require a writer-owned prose tool in an explicit transaction.",
     ...(operation === "polish"
       ? [
           "This is a completed-beat polish transaction. Preserve the sealed contract, canon, chronology, callout, and acceptance outcomes. Apply only exact localized replacements through writer_apply_polish; use a versioned revision for any contract or continuity change.",
+        ]
+      : []),
+    ...(operation === "line-edit"
+      ? [
+          "This is a completed-scene line-edit transaction. Review the whole target through writer_get_scene_for_edit, preserve the sealed contract, canon, chronology, callouts, narrative events, and acceptance outcomes, then submit every changed beat together through writer_apply_scene_line_edit. Do not use generic filesystem mutation tools.",
         ]
       : []),
     `Continuity recording before commit is ${options.config.continuity.requireOnCommit ? "required" : "optional"} for this project.`,
@@ -108,7 +113,10 @@ export async function compileWriterPrompt(options: {
       ? `${operation === "draft" ? "PRECEDING BEAT PROSE" : "ACTIVE BEAT PROSE"}:\n${operation === "draft" ? snapshot.precedingProse : snapshot.activeProse}`
       : "",
     profile.lore ? formatContext({ ...snapshot, contract: "" }) : "",
-    operation === "draft" || operation === "review" || operation === "polish"
+    operation === "draft" ||
+    operation === "review" ||
+    operation === "polish" ||
+    operation === "line-edit"
       ? snapshot.continuity
         ? `BOUNDED CONTINUITY:\n${snapshot.continuity}`
         : ""
@@ -170,11 +178,17 @@ export async function compileWriterPrompt(options: {
         source: options.config.continuity.timeline,
         reason: "bounded continuity",
         chars:
-          operation === "draft" || operation === "review" || operation === "polish"
+          operation === "draft" ||
+          operation === "review" ||
+          operation === "polish" ||
+          operation === "line-edit"
             ? snapshot.continuity.length
             : 0,
         excluded:
-          operation === "draft" || operation === "review" || operation === "polish"
+          operation === "draft" ||
+          operation === "review" ||
+          operation === "polish" ||
+          operation === "line-edit"
             ? snapshot.continuity
               ? undefined
               : "not initialized"

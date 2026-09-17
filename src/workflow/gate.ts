@@ -46,8 +46,10 @@ function projectPath(root: string, value: string): string {
 async function selected(root: string) {
   const state = await loadSessionState(root);
   if (!state.activeSpec) throw new Error("No active spec.");
-  if (state.correction || state.polish)
-    throw new Error("Finish the open correction or polish before quality review/finalization.");
+  if (state.correction || state.polish || state.lineEdit)
+    throw new Error(
+      "Finish the open correction, polish, or scene line edit before quality review/finalization.",
+    );
   const config = await loadConfig(root);
   const spec = await loadSpec(
     path.resolve(root, state.activeSpec),

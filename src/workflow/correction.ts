@@ -24,6 +24,14 @@ export async function openCorrection(
   if (!Number.isSafeInteger(beat) || beat < 1 || !instruction.trim())
     throw new Error("Correction needs a positive beat and an instruction.");
   if (state.polish && state.polish.beat !== beat) throw new Error("Finish the open polish first.");
+  if (state.lineEdit) {
+    const completed = new Set(state.lineEdit.completedBeats ?? []);
+    const queuedBeat =
+      state.lineEdit.currentBeat ??
+      state.lineEdit.beats?.find((item) => !completed.has(item.beat))?.beat;
+    if (queuedBeat !== beat)
+      throw new Error("Use the scene line-edit queue instead of opening another correction.");
+  }
   if (
     state.correction &&
     (state.correction.spec !== state.activeSpec || state.correction.beat !== beat)

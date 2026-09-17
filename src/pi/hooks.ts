@@ -13,6 +13,7 @@ import { loadWorkspace } from "../project/workspace.js";
 import { TimelineBootstrapController } from "../timeline/bootstrap/controller.js";
 import { loadLedger, loadSpec, ledgerPathFor } from "../workflow/spec.js";
 import { loadPolishTransaction } from "../workflow/polish.js";
+import { loadLineEditTransaction } from "../workflow/line-edit.js";
 import { refreshWriterStatus } from "./ui.js";
 import { guardWriterMutation } from "./mutation-guard.js";
 import { applyPresetModel } from "./preset.js";
@@ -88,6 +89,25 @@ export function registerWriterHooks(
         config.spec.requireSealed,
       );
       const ledger = await loadLedger(ledgerPathFor(spec.path));
+      if (state.lineEdit) {
+        const transaction = await loadLineEditTransaction(ctx.cwd);
+        const turn = await buildWriterTurnPrompt({
+          root: ctx.cwd,
+          config: transaction.config,
+          mode: state.mode ?? config.mode,
+          presetName: state.activePreset,
+          spec: transaction.spec,
+          beatIndex: (transaction.lineEdit.currentBeat ?? state.correction?.beat ?? 1) - 1,
+          operation: "line-edit",
+          baseSystemPrompt: piContext.systemPrompt,
+          systemPromptOptions: piContext.options,
+        });
+        assertWriterBriefAvailable(turn);
+        return {
+          systemPrompt: turn.systemPrompt,
+          message: writerContextMessage(turn.compilation.text),
+        };
+      }
       if (state.polish) {
         const transaction = await loadPolishTransaction(ctx.cwd);
         const turn = await buildWriterTurnPrompt({

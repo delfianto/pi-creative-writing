@@ -8,10 +8,34 @@ import { loadTimelineIndex } from "../../timeline/repository.js";
 import { selectTimelineContext } from "../../timeline/retrieval.js";
 import { loadSpec } from "../../workflow/spec.js";
 import { loadPolishTransaction } from "../../workflow/polish.js";
+import { loadLineEditTransaction } from "../../workflow/line-edit.js";
 import { loadActiveTransaction, loadWriterStatus, renderJson } from "../../workflow/transaction.js";
 import { toolError } from "./result.js";
 
 export function registerWriterReadTools(pi: ExtensionAPI): void {
+  pi.registerTool(
+    defineTool({
+      name: "writer_get_scene_for_edit",
+      label: "Read scene for line edit",
+      description:
+        "Read the complete target scene for an explicitly opened scene line-edit transaction, including canonical beat boundaries and the user's editorial instruction.",
+      parameters: Type.Object({}),
+      async execute(_id, _params, _signal, _update, ctx) {
+        try {
+          const transaction = await loadLineEditTransaction(ctx.cwd);
+          const result = {
+            target: path.relative(ctx.cwd, transaction.spec.target),
+            instruction: transaction.lineEdit.instruction,
+            manuscript: transaction.source,
+          };
+          return { content: [{ type: "text", text: renderJson(result) }], details: result };
+        } catch (error) {
+          return toolError(error);
+        }
+      },
+    }),
+  );
+
   pi.registerTool(
     defineTool({
       name: "writer_get_status",
@@ -35,7 +59,7 @@ export function registerWriterReadTools(pi: ExtensionAPI): void {
       name: "writer_get_context",
       label: "Writer context",
       description:
-        "Read the active beat's or open polish beat's bounded, source-cited context without changing files.",
+        "Read the active beat's or open polish beat's bounded, source-cited context without changing files. Use writer_get_scene_for_edit for a whole-scene line-edit transaction.",
       parameters: Type.Object({}),
       async execute(_id, _params, _signal, _update, ctx) {
         try {

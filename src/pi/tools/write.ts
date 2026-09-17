@@ -6,9 +6,50 @@ import { beatCalloutGrammar } from "../../workflow/markers.js";
 import { invalidateBeatVerification } from "../../workflow/spec.js";
 import { loadActiveTransaction } from "../../workflow/transaction.js";
 import { applyPolish } from "../../workflow/polish.js";
+import { applyLineEdit } from "../../workflow/line-edit.js";
 import { toolError } from "./result.js";
 
 export function registerWriterWriteTools(pi: ExtensionAPI): void {
+  pi.registerTool(
+    defineTool({
+      name: "writer_apply_scene_line_edit",
+      label: "Apply scene-wide line edit",
+      description:
+        "Submit one complete meaning-preserving editorial proposal for the open scene line-edit transaction. Include the full replacement prose for every changed beat. The harness prevalidates the combined scene, then applies and journals changed beats sequentially; unchanged beats and all canonical callouts remain untouched.",
+      parameters: Type.Object({
+        beats: Type.Array(
+          Type.Object({
+            beat: Type.Number({ description: "One-based canonical beat number." }),
+            prose: Type.String({
+              description:
+                "Complete replacement prose for this beat, excluding its canonical callout.",
+            }),
+          }),
+          { description: "Every beat changed by this scene-wide editorial pass." },
+        ),
+        summary: Type.String({
+          description: "Concise description of the scene-wide editorial pass.",
+        }),
+      }),
+      async execute(_id, params, _signal, _update, ctx) {
+        try {
+          const result = await applyLineEdit(ctx.cwd, params.beats, params.summary);
+          return {
+            content: [
+              {
+                type: "text",
+                text: `Prevalidated the scene-wide line edit for Beats ${result.changedBeats.join(", ")} and applied Beat ${result.currentBeat}. Record fresh acceptance evidence and required continuity, then commit. The harness will open and apply the next changed beat automatically until the scene pass is complete.`,
+              },
+            ],
+            details: result,
+          };
+        } catch (error) {
+          return toolError(error);
+        }
+      },
+    }),
+  );
+
   pi.registerTool(
     defineTool({
       name: "writer_apply_polish",

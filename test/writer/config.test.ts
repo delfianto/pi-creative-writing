@@ -137,6 +137,11 @@ presets:
     append: undefined,
     instructions: [".pi/styles/rules.md"],
   });
+  assert.deepEqual(resolvePromptAssets(config, "focused", "line-edit"), {
+    system: ".pi/presets/focused/system.md",
+    append: undefined,
+    instructions: [".pi/styles/rules.md"],
+  });
   assert.equal(config.presets.empty.model, undefined);
   assert.deepEqual(resolvePromptAssets(config, "empty", "draft"), {
     system: undefined,

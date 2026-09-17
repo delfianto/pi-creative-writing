@@ -21,7 +21,18 @@ export function executionCommitDisposition(
   scope: WriterExecutionScope | undefined,
   result: { beat: number; complete: boolean; nextBeat: number | null },
   correction = false,
+  lineEdit = false,
 ): { text: string; terminate: boolean } {
+  if (lineEdit)
+    return result.complete
+      ? {
+          text: `Beat ${result.beat} committed and the scene line edit is complete. Obtain a fresh complete-target quality review, record it with writer_record_gate, and call writer_finalize with Final Verification evidence.`,
+          terminate: false,
+        }
+      : {
+          text: `Beat ${result.beat} committed. The harness opened and applied the next scene line-edit change at Beat ${result.nextBeat}; record fresh acceptance evidence and required continuity, then commit it.`,
+          terminate: false,
+        };
   if (correction && result.complete)
     return {
       text: `Beat ${result.beat} correction committed in the same version. All beats pass; obtain a fresh complete-target quality review, record it with writer_record_gate, and call writer_finalize with Final Verification evidence.`,
@@ -134,6 +145,7 @@ export function registerWriterTransactionTool(pi: ExtensionAPI): void {
             session.executionScope,
             result,
             !!session.correction,
+            !!session.lineEdit,
           );
           return {
             content: [{ type: "text", text: disposition.text }],

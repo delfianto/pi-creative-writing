@@ -38,6 +38,7 @@ profiles:
   commit: { contract: true, prose: false, lore: false, proseRules: false }
   review: { contract: true, prose: true, lore: true, proseRules: true }
   polish: { contract: true, prose: true, lore: true, proseRules: true }
+  line-edit: { contract: true, prose: true, lore: true, proseRules: true }
 # A preset is a loadout: operations select slots, and the active preset resolves slots to files.
 # Omit unused asset slots, or set them to null or an empty string; they are skipped.
 # A project-root writer.override.yaml may override any mapping value. Lists replace; preset asset

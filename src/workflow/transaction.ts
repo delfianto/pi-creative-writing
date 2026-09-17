@@ -23,6 +23,7 @@ export interface WriterStatus {
   message?: string;
   runStatus?: string | null;
   polish?: { beat: number; instruction: string } | null;
+  lineEdit?: { currentBeat: number | null; instruction: string } | null;
   beatsComplete?: boolean;
   gateCurrent?: boolean;
 }
@@ -65,6 +66,9 @@ export async function loadWriterStatus(root: string): Promise<WriterStatus> {
     gateCurrent,
     polish: state.polish
       ? { beat: state.polish.beat, instruction: state.polish.instruction }
+      : null,
+    lineEdit: state.lineEdit
+      ? { currentBeat: state.lineEdit.currentBeat ?? null, instruction: state.lineEdit.instruction }
       : null,
     beatsComplete: ledger.activeBeat === null,
   };

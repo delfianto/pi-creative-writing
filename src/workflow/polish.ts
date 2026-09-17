@@ -213,7 +213,8 @@ export async function openPolishTransaction(
   const [config, state] = await Promise.all([loadConfig(root), loadSessionState(root)]);
   await loadWorkspace(root, config);
   if (!state.activeSpec) throw new Error("No active spec. Use /writer spec first.");
-  if (state.correction) throw new Error("Finish the open correction before opening polish.");
+  if (state.correction || state.lineEdit)
+    throw new Error("Finish the open correction or scene line edit before opening polish.");
   if (state.polish)
     throw new Error("A polish is already open. Apply it or use /writer polish cancel.");
   const spec = await loadSpec(

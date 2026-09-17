@@ -79,6 +79,7 @@ export async function resetActiveSpec(root: string): Promise<ResetResult> {
     ...state,
     executionScope: undefined,
     polish: undefined,
+    lineEdit: undefined,
     correction: undefined,
   });
   return {

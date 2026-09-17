@@ -8,6 +8,7 @@ import {
 import { openActiveBeat } from "../../workflow/beat-transaction.js";
 import { inspectExecutionReadiness } from "../../workflow/readiness.js";
 import { cancelPolishTransaction, openPolishTransaction } from "../../workflow/polish.js";
+import { cancelLineEditTransaction, openLineEditTransaction } from "../../workflow/line-edit.js";
 import { previewActiveSpecReset, resetActiveSpec } from "../../workflow/reset.js";
 import { loadLedger, loadSpec, ledgerPathFor } from "../../workflow/spec.js";
 import { loadActiveTransaction, loadWriterStatus, renderJson } from "../../workflow/transaction.js";
@@ -68,6 +69,17 @@ function polishInstruction(spec: string, beat: number, instruction: string): str
   ].join("\n");
 }
 
+function lineEditInstruction(spec: string, instruction: string): string {
+  return [
+    `Perform one meaning-preserving line edit of the complete scene targeted by ${spec}.`,
+    `Editorial request: ${instruction}`,
+    "Call writer_get_scene_for_edit and review the entire scene before proposing changes. Preserve every sealed requirement, event, outcome, viewpoint, chronology, location, time, continuity fact, narrative ordering, and canonical beat callout.",
+    "Call writer_apply_scene_line_edit once with the complete replacement prose for every changed beat and a concise overall summary. Omit unchanged beats.",
+    "The harness will prevalidate the combined proposal and apply changed beats sequentially. For each active beat, record fresh acceptance evidence and required continuity, then commit; continue until the line-edit queue is complete, renew the quality gate, and finalize.",
+    "If the request requires a contract, plot, or established continuity change, stop and recommend /writer beat edit instead of submitting it as a line edit.",
+  ].join("\n");
+}
+
 export const executionCommands = [
   {
     path: ["execute"],
@@ -100,6 +112,31 @@ export const executionCommands = [
           transaction.beatIndex + 1,
           scope,
         ),
+      );
+    },
+  },
+  {
+    path: ["line-edit"],
+    usage: "/writer line-edit <instruction>",
+    summary: "line-edit the complete passed scene without changing its narrative",
+    async execute(args, { ctx, pi }) {
+      const instruction = args.join(" ").trim();
+      if (!instruction) throw new Error("Usage: /writer line-edit <instruction>");
+      const lineEdit = await openLineEditTransaction(ctx.cwd, instruction);
+      await refreshWriterStatus(ctx);
+      pi.sendUserMessage(lineEditInstruction(lineEdit.spec, instruction));
+    },
+  },
+  {
+    path: ["line-edit", "cancel"],
+    usage: "/writer line-edit cancel",
+    async execute(args, { ctx }) {
+      if (args.length) throw new Error("Usage: /writer line-edit cancel");
+      const cancelled = await cancelLineEditTransaction(ctx.cwd);
+      await refreshWriterStatus(ctx);
+      ctx.ui.notify(
+        cancelled ? "Writer scene line edit cancelled." : "No scene line edit is open.",
+        "info",
       );
     },
   },

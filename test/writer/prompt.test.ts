@@ -74,6 +74,25 @@ test("compiles active prose and prose rules for a polish operation", async () =>
   assert.match(result.text, /Avoid purple prose/);
 });
 
+test("compiles scene line-edit tool boundaries and prose rules", async () => {
+  const { root, spec, target } = await fixture();
+  await writeFile(target, "> [!tip] Observatory, 09:00\n\nMara crosses the room.\n");
+  const result = await compileWriterPrompt({
+    root,
+    config: { ...defaultConfig, style: { ...defaultConfig.style, rules: ["prose.md"] } },
+    mode: "rewrite",
+    spec: { path: spec, target, sealed: true },
+    beatIndex: 0,
+    basePromptChars: 1_000,
+    operation: "line-edit",
+  });
+  assert.equal(result.operation, "line-edit");
+  assert.match(result.text, /completed-scene line-edit transaction/);
+  assert.match(result.text, /writer_get_scene_for_edit/);
+  assert.match(result.text, /writer_apply_scene_line_edit/);
+  assert.match(result.text, /Avoid purple prose/);
+});
+
 test("respects the remaining total prompt budget", async () => {
   const { root, spec, target } = await fixture();
   const result = await compileWriterPrompt({

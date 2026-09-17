@@ -124,6 +124,12 @@ Writer mode selects prompt behavior; it does not rewrite ledger state. Selecting
 beat is validating therefore leaves it validating. `/writer execute` and `/writer beat edit` ask
 the model to repair that beat with `writer_replace_active_beat`, then repeat validation and evidence.
 
+A scene line edit is a queue layered over this state machine, not a multi-active-beat exception. The
+model submits all changed beat prose in one proposal. The extension validates a temporary combined
+scene, reopens and writes the first changed beat, and advances to the next queued correction only
+after the current one commits. The session therefore retains whole-scene editorial intent while the
+ledger always has at most one non-passed beat transaction.
+
 ## Manuscript addressing
 
 The extension addresses prose with the canonical `story-spec` Obsidian callout separator:

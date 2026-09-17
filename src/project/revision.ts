@@ -89,8 +89,10 @@ export async function loadRevisionRequest(
 
 export async function activateNextRevision(root: string, candidate: string): Promise<string> {
   const state = await loadSessionState(root);
-  if (state.correction || state.polish)
-    throw new Error("Finish the open correction or polish before activating a revision.");
+  if (state.correction || state.polish || state.lineEdit)
+    throw new Error(
+      "Finish the open correction, polish, or scene line edit before activating a revision.",
+    );
   if (!state.activeSpec) throw new Error("No active spec exists to revise.");
   const currentPath = containedPath(root, state.activeSpec);
   const candidatePath = containedPath(root, candidate);

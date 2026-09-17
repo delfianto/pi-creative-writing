@@ -15,6 +15,7 @@ import {
 } from "./spec.js";
 import { loadActiveTransaction } from "./transaction.js";
 import { validateBeat } from "./validation.js";
+import { advanceLineEditAfterCommit } from "./line-edit.js";
 
 export async function openActiveBeat(root: string): Promise<{ beat: number }> {
   const transaction = await loadActiveTransaction(root);
@@ -113,9 +114,12 @@ export async function commitActiveBeat(
   const session = await loadSessionState(root);
   if (session.correction?.beat === transaction.beatIndex + 1)
     await saveSessionState(root, { ...session, correction: undefined });
+  const nextLineEditBeat = await advanceLineEditAfterCommit(root, transaction.beatIndex + 1);
+  const currentLedger =
+    nextLineEditBeat === null ? ledger : (await loadActiveTransaction(root)).ledger;
   return {
     beat: transaction.beatIndex + 1,
-    complete: ledger.activeBeat === null,
-    nextBeat: ledger.activeBeat === null ? null : ledger.activeBeat + 1,
+    complete: currentLedger.activeBeat === null,
+    nextBeat: currentLedger.activeBeat === null ? null : currentLedger.activeBeat + 1,
   };
 }

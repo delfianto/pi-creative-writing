@@ -11,7 +11,8 @@ export type ContextOperation =
   | "accept"
   | "commit"
   | "review"
-  | "polish";
+  | "polish"
+  | "line-edit";
 export type PiContextScope = "project" | "inherited";
 export interface PromptProfile {
   contract: boolean;
@@ -32,6 +33,7 @@ const instructionSlots: Record<ContextOperation, AssetSlot[]> = {
   commit: [],
   review: ["prose", "review"],
   polish: ["prose"],
+  "line-edit": ["prose"],
 };
 
 export interface ResolvedPromptAssets {
@@ -68,6 +70,7 @@ const operations: ContextOperation[] = [
   "commit",
   "review",
   "polish",
+  "line-edit",
 ];
 const defaultProfiles: Record<ContextOperation, PromptProfile> = {
   spec: { contract: false, prose: false, lore: true, proseRules: false },
@@ -77,6 +80,7 @@ const defaultProfiles: Record<ContextOperation, PromptProfile> = {
   commit: { contract: true, prose: false, lore: false, proseRules: false },
   review: { contract: true, prose: true, lore: true, proseRules: true },
   polish: { contract: true, prose: true, lore: true, proseRules: true },
+  "line-edit": { contract: true, prose: true, lore: true, proseRules: true },
 };
 
 export const defaultConfig: WriterConfig = {
@@ -341,7 +345,10 @@ export function resolvePromptAssets(
   const preset = presetName ? config.presets[presetName] : undefined;
   if (presetName && !preset) throw new WriterConfigError(`Unknown writer preset: ${presetName}.`);
   const globalRules =
-    operation === "draft" || operation === "review" || operation === "polish"
+    operation === "draft" ||
+    operation === "review" ||
+    operation === "polish" ||
+    operation === "line-edit"
       ? config.style.rules
       : [];
   if (!preset)

@@ -52,6 +52,11 @@ old verification, and requires fresh evidence/commit plus renewed quality review
 sealed requirement or semantic continuity still belongs to `story-spec`'s versioned correction
 workflow.
 
+For broader meaning-preserving prose work, `/writer line-edit <instruction>` exposes the complete
+selected scene and accepts one proposal spanning any number of its beats. The extension prevalidates
+the combined candidate, then runs each changed beat through the same correction, evidence, and
+commit gates in canonical order. The command does not permit contract or semantic-continuity changes.
+
 `/writer execute` explicitly invokes `story-spec`'s full `execute` workflow. The model processes all
 remaining beats, but each beat still passes through a separate writer-owned transaction and fresh
 `writer_get_context` call before the next begins. `/writer execute next` invokes the skill's

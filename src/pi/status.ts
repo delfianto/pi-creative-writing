@@ -14,5 +14,11 @@ export function writerStatusLabel(
   ];
   if (state.activePreset) parts.push(`Preset: ${state.activePreset}`);
   if (state.polish) parts.push(`Polish: Beat ${state.polish.beat}`);
+  if (state.lineEdit)
+    parts.push(
+      state.lineEdit.currentBeat
+        ? `Line edit: Beat ${state.lineEdit.currentBeat}`
+        : "Line edit: scene",
+    );
   return parts.join(" · ");
 }

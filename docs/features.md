@@ -75,6 +75,15 @@ commit, and renewed quality review are required. Current continuity capsules ret
 semantics and receive new digests; stale capsules remain visibly stale. Contract, canon, chronology,
 location, time, or acceptance changes still require a controlled correction revision.
 
+### Whole-scene line edit
+
+`/writer line-edit <instruction>` provides one editorial pass over the complete selected scene after
+all of its beats pass. The model reads the whole target and submits the full replacement prose for
+every beat it changes. The extension constructs and mechanically validates the combined candidate
+before the first mutation, then journals and reverifies changed beats sequentially so only the first
+non-passed beat remains active. This supports cross-beat repetition, rhythm, and wording edits while
+preserving callouts, narrative events, chronology, continuity, and acceptance outcomes.
+
 ### Repeatable model experiments
 
 `/writer reset` provides a confirmed destructive reset for the selected sealed spec. It preserves

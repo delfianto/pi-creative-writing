@@ -70,8 +70,11 @@ export const selectionCommands = [
     summary: "select, set, or clear the active story spec",
     async execute(args, { ctx }) {
       const argument = args.join(" ");
-      if ((await loadSessionState(ctx.cwd)).correction)
-        throw new Error("Finish the open correction before changing the selected spec.");
+      const currentState = await loadSessionState(ctx.cwd);
+      if (currentState.correction || currentState.polish || currentState.lineEdit)
+        throw new Error(
+          "Finish the open correction, polish, or scene line edit before changing the selected spec.",
+        );
       if (argument.trim() === "clear") {
         const state = await loadSessionState(ctx.cwd);
         await saveSessionState(ctx.cwd, {
@@ -79,6 +82,7 @@ export const selectionCommands = [
           activeSpec: undefined,
           executionScope: undefined,
           polish: undefined,
+          lineEdit: undefined,
         });
         await refreshWriterStatus(ctx);
         ctx.ui.notify("Active writer spec cleared.", "info");
@@ -108,6 +112,7 @@ export const selectionCommands = [
         activeSpec: path.relative(ctx.cwd, spec.path),
         executionScope: undefined,
         polish: undefined,
+        lineEdit: undefined,
       });
       await refreshWriterStatus(ctx);
       ctx.ui.notify(`Active spec: ${storySpecLabel(spec.path)}`, "info");

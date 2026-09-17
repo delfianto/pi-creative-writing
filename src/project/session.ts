@@ -35,12 +35,31 @@ export interface WriterPolishState {
   candidate?: WriterPolishCandidate;
 }
 
+export interface WriterLineEditBeat {
+  beat: number;
+  prose: string;
+  beforeBeatDigest: string;
+  validation: WriterPolishCandidate["validation"];
+}
+
+export interface WriterLineEditState {
+  spec: string;
+  instruction: string;
+  sourceDigest: string;
+  openedAt: string;
+  summary?: string;
+  beats?: WriterLineEditBeat[];
+  completedBeats?: number[];
+  currentBeat?: number;
+}
+
 export interface WriterSessionState {
   mode?: WriterMode;
   activeSpec?: string;
   activePreset?: string;
   executionScope?: WriterExecutionScope;
   polish?: WriterPolishState;
+  lineEdit?: WriterLineEditState;
   correction?: {
     id: string;
     spec: string;

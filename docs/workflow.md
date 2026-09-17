@@ -309,6 +309,22 @@ or stale continuity requires new evidence. Broad repairs use `/writer beat edit`
 use a new version. Cancel before applying with `/writer polish cancel`. If an interrupted apply
 already opened a correction, cancelling polish does not erase that verification obligation.
 
+## Whole-scene line edit
+
+```text
+/writer line-edit remove repetitive wording and vary sentence openings without changing the narrative
+```
+
+Line edit is available after every beat in the selected scene has a verified passing checkpoint. It
+gives the editor the complete target scene, accepts one proposal containing the full replacement
+prose for every changed beat, and mechanically validates the combined candidate before changing the
+manuscript. The harness then archives, applies, and reverifies those beats sequentially in canonical
+order. The user issues one scene-level request; the internal queue preserves the invariant that only
+the first non-passed beat is active. Callouts, unchanged beats, the sealed contract, events,
+chronology, continuity, and acceptance outcomes must remain unchanged. A contract or narrative
+change uses `/writer beat edit` instead. `/writer line-edit cancel` abandons the remaining queue; if
+a beat correction is already active, that beat still requires verification and commit.
+
 ## Quality gate
 
 Use a separate reviewer invocation to analyze the complete target against the declared prose
@@ -341,6 +357,8 @@ records and requires a passing gate for the current manuscript, sealed spec, and
 | `/writer execute [next]` | Execute every remaining beat and the story-spec completion pipeline; `next` explicitly stops after one beat. |
 | `/writer polish N INSTRUCTION` | Apply a recorded same-version polish, then require fresh evidence and commit. |
 | `/writer polish cancel` | Abandon the open polish transaction without changing story artifacts. |
+| `/writer line-edit INSTRUCTION` | Apply one meaning-preserving editorial pass to the complete selected scene, then reverify each changed beat. |
+| `/writer line-edit cancel` | Abandon an unsubmitted line edit or its remaining queued beats. |
 | `/writer reset` | Confirm deletion of the current attempt and reset the selected sealed spec to a clean Beat 1 execution. |
 | `/writer beat edit N INSTRUCTION` | Repair the active beat or initiate a controlled revision for a passed beat. |
 | `/writer timeline` | Show bootstrap state, indexed entry count, model, and output path. |
