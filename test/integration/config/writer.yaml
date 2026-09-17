@@ -1,0 +1,37 @@
+mode: draft
+
+paths:
+  lore: lore
+  scenes: scenes
+  specs: spec
+
+style:
+  system: config/SYSTEM.md
+  append_system: config/APPEND_SYSTEM.md
+  rules:
+    - config/prose.md
+
+context:
+  recent_scenes: 1
+  max_lore_chars: 8000
+
+continuity:
+  timeline: Timeline.md
+  max_context_chars: 4000
+  require_on_commit: false
+
+prompt:
+  max_total_chars: 20000
+  max_injected_chars: 10000
+  max_rule_chars: 3000
+
+execution:
+  max_estimated_input_tokens: 9000
+  max_output_tokens: 3072
+  repair_attempts: 1
+
+spec:
+  require_sealed: true
+  validator: __STORY_SPEC_VALIDATOR__
+  callout_type: tip
+  callout_separator: ", "
