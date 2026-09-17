@@ -22,7 +22,8 @@ export interface RepairContext {
 
 const requestTokens = (systemPrompt: string, userPrompt: string): number =>
   Math.ceil(
-    ((systemPrompt.length + userPrompt.length + JSON.stringify(writerSubmitBeatTool).length) / 4) *
+    ((systemPrompt.length + userPrompt.length + JSON.stringify([writerSubmitBeatTool]).length) /
+      4) *
       1.15,
   );
 

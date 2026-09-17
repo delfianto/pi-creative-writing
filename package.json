@@ -12,6 +12,7 @@
   "scripts": {
     "build": "bun build src/index.ts --outdir dist --target node --external @earendil-works/pi-ai --external @earendil-works/pi-coding-agent",
     "test": "bun test test",
+    "test:usage": "WRITER_USAGE_VERBOSE=1 bun test test/writer/execution-usage-simulation.test.ts",
     "check": "bunx tsc --noEmit",
     "lint": "oxlint src test",
     "format": "oxfmt --write src test",
