@@ -1,4 +1,5 @@
-node_modules/
+*.csv
 .bun/
-dist/
 .writer/
+dist/
+node_modules/
