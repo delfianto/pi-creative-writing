@@ -100,9 +100,9 @@ review. The active operation chooses the remaining preset assets: `draft` adds `
 `spec`, validation/acceptance/commit add no supplemental prose asset, and `review` adds `prose` plus
 `review`.
 
-For interactive assistance, the current bounded writer brief is merged ephemerally into that turn's
-system prompt and is never stored as a conversation message. Normal beat execution uses a separate,
-isolated request containing only the active contract and selected story context.
+The current bounded writer brief is merged ephemerally into the turn's system prompt and is never
+stored as a conversation message. Beat execution runs in the main Pi conversation, where the author
+can see the prose, follow tool calls, and interrupt or redirect writing.
 
 As with Pi's own custom system prompt, replacement intentionally removes Pi's default
 coding-assistant persona and built-in behavioral/tool guidance. The tools themselves remain
@@ -159,11 +159,17 @@ The transaction remains explicit internally, but the normal user workflow is one
 /writer execute
 ```
 
-`execute` checks the active loadout and runs one bounded, isolated generation call for the active
-beat, with at most one targeted repair. The extension applies the result through the existing
-prose, validation, evidence, continuity, and commit gates, then returns control to the author.
-`/writer execute next` is an alias; `/writer execute all` is the explicitly confirmed sequential
-batch form. Use `/writer execute status` to inspect actual tokens and cost.
+`execute` checks the active loadout and asks Pi to write one beat in the main conversation, showing
+the prose before saving it through the guarded writer tools. Validation, evidence, continuity, and
+commit remain required. `/writer execute next` is an alias; `/writer execute all` is an explicitly
+confirmed sequence in the same conversation. Final review remains separate. Use Pi's normal
+interrupt or `/writer execute cancel` to stop, and `/writer execute status` for filesystem progress.
+Token usage and cost belong to the normal Pi session.
+
+Execution, beat editing, correction, polish, and line-edit instructions can be overridden per
+workflow under `workflow_prompts` in `writer.yaml` or `writer.override.yaml`. Omitted entries use
+the [centralized defaults](src/project/workflow-prompts.defaults.json). See the
+[template configuration reference](docs/configuration.md#workflow_prompts) for placeholders and an example.
 
 Active-manuscript prose remains guarded, but Pi's ordinary `edit` tool may update or add YAML
 frontmatter. The extension simulates the complete edit first and allows it only when the YAML is

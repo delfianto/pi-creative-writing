@@ -123,6 +123,17 @@ function environment(root: string, messages: string[]): WriterCommandEnvironment
   } as unknown as WriterCommandEnvironment;
 }
 
+test("polish command uses its configured workflow prompt", async () => {
+  const root = await project();
+  await writeFile(
+    path.join(root, "writer.override.yaml"),
+    'workflow_prompts:\n  polish: "Custom {{spec}} beat {{beat}}: {{instruction}}"\n',
+  );
+  const messages: string[] = [];
+  await writerCommandRegistry.dispatch("polish 2 tighten the reply", environment(root, messages));
+  assert.deepEqual(messages, ["Custom Specs/1.1-10-Spec.md beat 2: tighten the reply"]);
+});
+
 test("writer polish command opens and cancels a completed-beat transaction", async () => {
   const root = await project();
   const messages: string[] = [];

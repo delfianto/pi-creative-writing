@@ -53,6 +53,8 @@ execution:
   max_output_tokens: 8192
   repair_attempts: 1
 
+workflow_prompts: {}
+
 profiles:
   spec:     { contract: false, prose: false, lore: true,  proseRules: false }
   draft:    { contract: true,  prose: true,  lore: true,  proseRules: true  }
@@ -232,6 +234,45 @@ debug` show the base, available, and injected character counts. These are determ
 budgets; the displayed token count is only an estimate. The brief is added ephemerally to the
 current system prompt and is not stored as a session message.
 
+## `workflow_prompts`
+
+Command instructions are stored centrally in
+[`src/project/workflow-prompts.defaults.json`](../src/project/workflow-prompts.defaults.json).
+Override individual templates in `.pi/writer.yaml` or `writer.override.yaml` using non-empty YAML
+block strings. Each override replaces the whole template; omitted workflows retain their defaults.
+The project-local override wins for each workflow. Changes are read on the next command.
+
+| Key | Command | Required placeholders |
+|---|---|---|
+| `execute_next` | `/writer execute` or `/writer execute next` | `{{spec}}`, `{{beat}}` |
+| `execute_all` | `/writer execute all` | `{{spec}}`, `{{beat}}` (first active beat) |
+| `beat_edit` | `/writer beat edit` for an active beat | `{{spec}}`, `{{beat}}`, `{{instruction}}` |
+| `correction` | `/writer beat edit` for a passed beat | `{{spec}}`, `{{beat}}`, `{{instruction}}` |
+| `polish` | `/writer polish` | `{{spec}}`, `{{beat}}`, `{{instruction}}` |
+| `line_edit` | `/writer line-edit` | `{{spec}}`, `{{instruction}}` |
+
+```yaml
+workflow_prompts:
+  polish: |
+    Polish Beat {{beat}} of {{spec}}. Author request: {{instruction}}
+    Show the proposed changes in this conversation.
+    Read writer_get_context and use writer_apply_polish for exact localized replacements.
+    Preserve the contract, meaning, continuity, and canonical callout.
+    Record fresh acceptance evidence and required continuity, commit the correction,
+    and renew the quality gate before completion.
+    If the request needs a contract or continuity change, stop and recommend /writer beat edit.
+```
+
+`spec` is the project-relative sealed spec path, `beat` is one-based, and `instruction` is the
+author's command text. Substitution is literal and single-pass; inserted text is never evaluated
+as another template. Unknown workflows, empty values, malformed placeholders, and missing or
+unsupported placeholders are configuration errors detected before workflow mutations.
+
+Only the selected workflow template is sent. These templates control command instructions, while
+`style`, preset assets, and `profiles` still control the operation-specific writing context.
+Runtime mutation guards, sealed-spec protection, validation, and commit rules remain enforced
+regardless of the template. Tool result messages and internal error diagnostics are not templates.
+
 ## `execution`
 
 | Key | Default | Purpose |
@@ -240,9 +281,11 @@ current system prompt and is not stored as a session message.
 | `execution.max_output_tokens` | `8192` | Absolute output ceiling; the actual per-beat limit is reduced from the beat's target length. |
 | `execution.repair_attempts` | `1` | Additional calls allowed after malformed output or failed mechanical validation; only `0` or `1` is legal. |
 
-These limits apply to `/writer execute`, which does not inherit the Pi transcript, coding tools, or
-skill catalog. Provider-reported usage and cost are checkpointed in `.writer/execution.json` and
-shown by `/writer execute status`.
+These are legacy isolated-engine settings, retained for configuration compatibility and engine
+tests. They do not govern `/writer execute`, which now uses the normal Pi conversation, model
+settings, and usage tracking. The bounded writer brief still uses the `prompt` budgets above;
+those budgets do not limit the entire conversation. Existing `.writer/execution.json` files are
+historical records and are not used for foreground execution status.
 
 ## `profiles`
 

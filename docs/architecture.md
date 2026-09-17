@@ -64,7 +64,7 @@ command remains a thin diagnostic adapter rather than owning prompt compilation.
 | `*-30-Gate.md` | External reviewer plus writer recorder | Actual reviewer findings and snapshot hashes; writer tools append attempts. |
 | `*-40-Changes.md` | Extension | Append-only correction checkpoints, exact prose changes, and reset snapshots. |
 | `.writer/session.json` | Extension | Stores selected mode, spec, preset, and active execution scope for this project. |
-| `.writer/execution.json` | Extension | Latest isolated execution status, per-call estimates, provider usage, cost, and failures. |
+| `.writer/execution.json` | Legacy isolated engine | Historical isolated execution status and usage; not used by foreground execution. |
 | `Timeline.md` (configurable) | Extension-derived, author-inspectable | Compact plot continuity; never overrides manuscript canon. |
 | `.writer/timeline.json` | Extension | Machine-readable mirror used for bounded retrieval and idempotent updates. |
 | `.writer/timeline-init.json` | Extension | Resumable chapter hashes, attempts, failures, and bootstrap progress. |
@@ -236,11 +236,13 @@ The bounded brief is appended to the effective system prompt for the current int
 is not written to Pi's session. The `context` hook removes legacy hidden writer messages created by
 older versions. This prevents stale beat briefs from accumulating in later requests.
 
-`/writer execute` bypasses the conversational agent loop entirely. `WriterExecutionController`
-builds an isolated request with one private submission schema, applies its candidate through the
-existing validator and ledger functions, and records provider usage in `.writer/execution.json`.
-Each beat receives at most one initial call and one configured repair call; `execute all` rebuilds
-the request from filesystem truth after each commit.
+`/writer execute` sends a visible writing instruction to the main conversational agent loop and
+records the requested scope in `.writer/session.json`. Prose is shown in chat before it is saved
+through the guarded writer tools. The existing validator, evidence, continuity, and ledger checks
+remain authoritative. A one-beat commit terminates execution; `execute all` continues with fresh
+filesystem context until the last beat commits, then stops before review. The extension does not
+instantiate the legacy isolated execution controller or lock writer commands behind a background
+job. Normal Pi session controls and usage tracking apply.
 
 An effective system prompt that leaves zero characters for the writer brief is a blocking project
 error. The extension never proceeds with the invariant harness and instruction assets silently

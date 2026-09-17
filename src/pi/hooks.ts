@@ -18,7 +18,6 @@ import { refreshWriterStatus } from "./ui.js";
 import { guardWriterMutation } from "./mutation-guard.js";
 import { applyPresetModel } from "./preset.js";
 import { appendSystemInstruction } from "../prompt/system.js";
-import { WriterExecutionController } from "../execution/controller.js";
 
 const writerContextType = "pi-creative-writing-context";
 
@@ -35,16 +34,8 @@ export function writerFailurePrompt(message: string): string {
 export function registerWriterHooks(
   pi: ExtensionAPI,
   timelineBootstrap: TimelineBootstrapController,
-  writerExecution: WriterExecutionController,
 ): void {
   pi.on("tool_call", async (event, ctx) => {
-    if (writerExecution.isRunning(ctx.cwd) && event.toolName.startsWith("writer_"))
-      return {
-        block: true,
-        reason:
-          "An isolated writer execution is running; cancel it before using writer mutation tools.",
-        terminate: true,
-      };
     try {
       const decision = await guardWriterMutation(ctx.cwd, event.toolName, event.input);
       return decision.block ? { block: true, reason: decision.reason, terminate: true } : undefined;
@@ -205,6 +196,5 @@ export function registerWriterHooks(
 
   pi.on("session_shutdown", async () => {
     timelineBootstrap.dispose();
-    writerExecution.dispose();
   });
 }

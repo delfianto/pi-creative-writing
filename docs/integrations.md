@@ -57,11 +57,10 @@ selected scene and accepts one proposal spanning any number of its beats. The ex
 the combined candidate, then runs each changed beat through the same correction, evidence, and
 commit gates in canonical order. The command does not permit contract or semantic-continuity changes.
 
-`/writer execute` uses an extension-owned isolated call for one beat. The existing `story-spec`
-validator and ledger semantics remain authoritative, but the drafting call receives one private
-submission schema instead of the full conversational tool harness. `/writer execute next` is a
-compatibility alias; `/writer execute all` repeats isolated transactions with fresh filesystem
-context and bounded usage.
+`/writer execute` writes one beat in the main Pi conversation using the guarded writer tools.
+The existing `story-spec` validator and ledger semantics remain authoritative. Prose, revisions,
+and validation are visible to the author. `/writer execute next` is an alias; `/writer execute all`
+continues sequential transactions with refreshed filesystem context in the same conversation.
 `/writer beat edit N <instruction>` uses the same skill to distinguish a same-version repair from
 a contract revision. Passed beats can be repaired through `writer_begin_correction`; only contract
 or established continuity changes need a new sibling version folder. The new spec contains sealed

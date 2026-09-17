@@ -48,12 +48,11 @@ before the first beat. Existing manuscripts are never templated or overwritten.
 
 ### Mechanical validation and human-readable evidence
 
-`/writer execute` generates exactly one beat through an isolated request containing only bounded,
-filesystem-owned story context. It submits prose and all criterion evidence together, after which
-the extension checks canonical callouts and invokes the configured external validator. Commit still
-requires passing validation and evidence for every operational checklist item. `/writer execute
-all` repeats the same bounded transaction sequentially after explicit cost confirmation; it stops
-on the first failure and does not run final review.
+`/writer execute` writes one beat in the main conversation, showing prose before saving it through
+the guarded writer tools. Validation and criterion evidence remain visible. Commit requires passing
+the configured external validator and evidence for every operational checklist item, plus required
+continuity. `/writer execute all` confirms sequential execution in the same conversation; it stops
+on an unresolved failure or author interruption and does not run final review.
 
 ### Controlled corrections
 
@@ -153,7 +152,7 @@ writing-project/
 ├── writer.override.yaml          # optional, project-specific
 ├── .writer/
 │   ├── session.json              # extension selection state
-│   ├── execution.json            # latest isolated execution usage and progress
+│   ├── execution.json            # historical isolated execution record, if present
 │   ├── timeline.json             # machine index for derived continuity
 │   └── timeline-init.json        # resumable bootstrap checkpoint
 ├── Timeline.md                   # human-readable derived continuity index

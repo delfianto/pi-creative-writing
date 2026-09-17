@@ -42,12 +42,12 @@ export function executionCommitDisposition(
   return {
     text: result.complete
       ? continuing
-        ? `Beat ${result.beat} committed. All beat transactions passed; continue the story-spec completion pipeline before reporting completion.`
+        ? `Beat ${result.beat} committed. All beat transactions passed; stop here. Complete-target review and finalization remain separate author-requested workflows.`
         : `Beat ${result.beat} committed. The selected spec has no remaining beats; stop at the requested execute-next boundary.`
       : continuing
         ? `Beat ${result.beat} committed. Continue full execution with Beat ${result.nextBeat}: open it, refresh writer_get_context, and execute its separate transaction.`
         : `Beat ${result.beat} committed. Beat ${result.nextBeat} is pending; stop at the requested execute-next boundary.`,
-    terminate: !continuing,
+    terminate: !continuing || result.complete,
   };
 }
 

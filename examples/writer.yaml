@@ -31,11 +31,16 @@ prompt:
   max_injected_chars: 12000
   max_rule_chars: 6000
 execution:
-  # Isolated generation never replays the Pi conversation. Input is conservatively estimated with
-  # a 15% margin; output and the one-repair ceiling are exact request limits.
+  # Legacy isolated-engine limits; foreground /writer execute uses normal Pi session settings.
   max_estimated_input_tokens: 16000
   max_output_tokens: 8192
   repair_attempts: 1
+# Override individual command prompts with YAML block strings. Omitted entries use the centralized
+# defaults in src/project/workflow-prompts.defaults.json. Overrides replace the whole template.
+# Keys: execute_next, execute_all, beat_edit, correction, polish, line_edit.
+# Required placeholders: {{spec}} and {{beat}} for execution; also {{instruction}} for beat_edit,
+# correction and polish. line_edit requires only {{spec}} and {{instruction}}.
+workflow_prompts: {}
 profiles:
   spec: { contract: false, prose: false, lore: true, proseRules: false }
   draft: { contract: true, prose: true, lore: true, proseRules: true }

@@ -2,6 +2,11 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { parse } from "yaml";
 import { WriterConfigError } from "../shared/errors.js";
+import {
+  defaultWorkflowPrompts,
+  parseWorkflowPrompts,
+  type WorkflowPrompts,
+} from "./workflow-prompts.js";
 
 export type WriterMode = "brainstorm" | "spec" | "draft" | "rewrite" | "critique" | "lore";
 export type ContextOperation =
@@ -57,6 +62,7 @@ export interface WriterConfig {
   continuity: { timeline: string; maxContextChars: number; requireOnCommit: boolean };
   prompt: { maxTotalChars: number; maxInjectedChars: number; maxRuleChars: number };
   execution: WriterExecutionConfig;
+  workflowPrompts: WorkflowPrompts;
   profiles: Record<ContextOperation, PromptProfile>;
   presets: Record<string, WriterPreset>;
   spec: {
@@ -104,6 +110,7 @@ export const defaultConfig: WriterConfig = {
     repairAttempts: 1,
   },
   profiles: defaultProfiles,
+  workflowPrompts: defaultWorkflowPrompts,
   presets: {},
   spec: { requireSealed: true, validator: null, calloutType: "tip", calloutSeparator: ", " },
 };
@@ -358,6 +365,7 @@ export async function loadConfig(root: string): Promise<WriterConfig> {
       })(),
     },
     profiles: profileConfig,
+    workflowPrompts: parseWorkflowPrompts(source.workflow_prompts),
     presets: presetConfig,
     spec: {
       requireSealed:

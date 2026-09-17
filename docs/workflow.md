@@ -153,12 +153,12 @@ The checkmark means the selected sealed spec, adjacent ledger, validator, mode, 
 operation-specific prompt assets are ready. `/writer config` remains the broader audit of every
 configured path, including inactive presets.
 
-`/writer execute` runs one beat in an isolated creative-writing request and then returns control to
-the author. The request is assembled from the active sealed contract, acceptance criteria, bounded
-prose, continuity, lore, and selected prose assets. It does not replay the Pi conversation or expose
-the generic coding toolset. The extension accepts one structured candidate, invokes the configured
-`story-spec` validator, records evidence and required continuity, and commits only after every gate
-passes. One targeted repair call is allowed by default.
+`/writer execute` writes one beat in the main Pi conversation and stops after its commit. The
+author sees complete prose before it is saved, plus the tool calls for validation, evidence,
+continuity, and commit. The bounded writer brief supplies the active sealed contract and selected
+story context alongside the normal conversation. The configured `story-spec` validator and all
+commit gates remain authoritative. Revisions and diagnostics stay visible, and the author can
+interrupt or redirect writing using Pi's normal controls.
 
 `/writer execute next` remains an alias for this one-beat boundary. To deliberately run every
 remaining beat, use:
@@ -167,10 +167,12 @@ remaining beat, use:
 /writer execute all
 ```
 
-Batch execution shows its model, maximum calls, token ceilings, and estimated uncached worst-case
-cost before confirmation. It refreshes filesystem context after every commit, stops on the first
-failure, and never starts complete-target review automatically. Use `/writer execute status` for
-actual provider usage and `/writer execute cancel` to abort the active request.
+Execution of all remaining beats confirms the model and beat count, then continues sequentially in
+the same conversation, refreshing filesystem context after each commit. It stops on an unresolved
+failure and never starts complete-target review automatically. Use `/writer execute status` for
+filesystem progress and `/writer execute cancel` to interrupt writing and clear its requested scope.
+Saved prose and checkpoints remain recoverable. Usage and cost are tracked by the normal Pi session;
+the old isolated-request token ceilings do not apply.
 
 ## Reset and reimplement a spec
 
@@ -359,9 +361,9 @@ the drafting model is never treated as its own independent reviewer.
 | `/writer context` | Show the raw bounded snapshot for the active beat. |
 | `/writer prompt` | Show the resolved operation, brief, manifest, and budget information. |
 | `/writer debug [USER_INPUT]` | Dry-run the effective ephemeral interactive system prompt, optional simulated user input, resolved assets, manifest, and budgets without invoking the model. |
-| `/writer execute [next\|all]` | Execute one isolated beat by default; `next` is an alias and `all` is an explicitly confirmed batch. |
-| `/writer execute status` | Show execution progress plus actual token, cache, and cost totals. |
-| `/writer execute cancel` | Abort the active isolated request and preserve recoverable filesystem state. |
+| `/writer execute [next\|all]` | Write one beat visibly in the conversation; `next` is an alias and `all` confirms sequential execution. |
+| `/writer execute status` | Show foreground execution scope and filesystem progress. |
+| `/writer execute cancel` | Interrupt foreground writing, clear execution scope, and preserve saved story state. |
 | `/writer polish N INSTRUCTION` | Apply a recorded same-version polish, then require fresh evidence and commit. |
 | `/writer polish cancel` | Abandon the open polish transaction without changing story artifacts. |
 | `/writer line-edit INSTRUCTION` | Apply one meaning-preserving editorial pass to the complete selected scene, then reverify each changed beat. |

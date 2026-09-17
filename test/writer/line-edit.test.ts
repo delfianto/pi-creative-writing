@@ -117,6 +117,17 @@ function environment(root: string, messages: string[]): WriterCommandEnvironment
   } as unknown as WriterCommandEnvironment;
 }
 
+test("line-edit command uses its configured workflow prompt", async () => {
+  const root = await project();
+  await writeFile(
+    path.join(root, "writer.override.yaml"),
+    'workflow_prompts:\n  line_edit: "Custom {{spec}}: {{instruction}}"\n',
+  );
+  const messages: string[] = [];
+  await writerCommandRegistry.dispatch("line-edit tighten dialogue", environment(root, messages));
+  assert.deepEqual(messages, ["Custom Specs/1.1-10-Spec.md: tighten dialogue"]);
+});
+
 test("scene line-edit command opens one whole-scene editorial transaction", async () => {
   const root = await project();
   const messages: string[] = [];

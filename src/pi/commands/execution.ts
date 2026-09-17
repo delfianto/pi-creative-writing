@@ -1,6 +1,6 @@
 import path from "node:path";
 import { loadConfig } from "../../project/config.js";
-import { loadSessionState } from "../../project/session.js";
+import { loadSessionState, saveSessionState } from "../../project/session.js";
 import { openActiveBeat } from "../../workflow/beat-transaction.js";
 import { inspectExecutionReadiness } from "../../workflow/readiness.js";
 import { cancelPolishTransaction, openPolishTransaction } from "../../workflow/polish.js";
@@ -10,62 +10,21 @@ import { loadLedger, loadSpec, ledgerPathFor } from "../../workflow/spec.js";
 import { loadActiveTransaction, loadWriterStatus, renderJson } from "../../workflow/transaction.js";
 import { refreshWriterStatus } from "../ui.js";
 import { type WriterCommand } from "./types.js";
-import { estimateExecutionCost } from "../../execution/controller.js";
-import { formatExecutionManifest } from "../../execution/manifest.js";
-
-function editInstruction(spec: string, beat: number, instruction: string): string {
-  return [
-    `Use the story-spec skill and the writer harness to revise only the active Beat ${beat} of ${spec}.`,
-    `Revision request: ${instruction}`,
-    "Use writer_get_context, replace the beat only through writer_replace_active_beat, then revalidate, record fresh evidence and continuity when required, and commit.",
-    "Never use generic filesystem tools on manuscript prose, the sealed spec, or run ledger. A generic edit may change only valid YAML frontmatter while preserving the manuscript body exactly.",
-  ].join("\n");
-}
-
-function correctionInstruction(spec: string, beat: number, instruction: string): string {
-  return [
-    `Use the story-spec skill to classify the correction to ${spec}, originating at passed Beat ${beat}.`,
-    `Correction request: ${instruction}`,
-    "If the repair fulfills the unchanged contract and preserves established semantic continuity, keep this version. Call writer_begin_correction with the beat and instruction, then writer_get_context, writer_replace_active_beat, and fresh validation, acceptance evidence, continuity, and commit. Correct affected beats sequentially; renew the quality gate afterward.",
-    "Only contract or established semantic-continuity changes require the immediate next version. Create a sibling <Chapter>.<Revision> folder with -10-Spec.md and -20-Exec.md. Put project-relative base_spec, one-based affected_beats, contract_changed: true, and the change rationale in the new spec before sealing. Preserve the prior sealed spec and execution ledger.",
-    "The sealed -Spec.md is the complete materialized contract, not a patch. Copy unaffected beat contracts exactly. When contract_changed is false, every beat contract must remain exact.",
-    "The -20-Exec.md must contain every beat: affected and previously unfinished beats start pending with fresh verification, while unaffected passed beats inherit their passing validation and acceptance evidence exactly.",
-    "For a contract revision, activate only after the new spec is reviewed and sealed: call writer_activate_revision with its project-relative path. If sealing requires my decision, stop and ask for it.",
-    "Do not invent a revision format or bypass the story-spec skill. If that skill is unavailable, stop and warn me.",
-  ].join("\n");
-}
-
-function polishInstruction(spec: string, beat: number, instruction: string): string {
-  return [
-    `Polish only completed Beat ${beat} of ${spec}.`,
-    `Polish request: ${instruction}`,
-    "Call writer_get_context, then use writer_apply_polish once with exact localized old_text/new_text replacements and a concise summary.",
-    "After applying, record fresh acceptance evidence and required continuity, commit the correction, and renew the quality gate before completion.",
-    "Preserve the sealed contract, acceptance outcomes, canon, chronology, location, time, and canonical beat callout. Do not rewrite the whole beat or touch another beat.",
-    "If the request requires any contract or continuity change, stop and recommend /writer beat edit instead of applying it as polish.",
-  ].join("\n");
-}
-
-function lineEditInstruction(spec: string, instruction: string): string {
-  return [
-    `Perform one meaning-preserving line edit of the complete scene targeted by ${spec}.`,
-    `Editorial request: ${instruction}`,
-    "Call writer_get_scene_for_edit and review the entire scene before proposing changes. Preserve every sealed requirement, event, outcome, viewpoint, chronology, location, time, continuity fact, narrative ordering, and canonical beat callout.",
-    "Call writer_apply_scene_line_edit once with the complete replacement prose for every changed beat and a concise overall summary. Omit unchanged beats.",
-    "The harness will prevalidate the combined proposal and apply changed beats sequentially. For each active beat, record fresh acceptance evidence and required continuity, then commit; continue until the line-edit queue is complete, renew the quality gate, and finalize.",
-    "If the request requires a contract, plot, or established continuity change, stop and recommend /writer beat edit instead of submitting it as a line edit.",
-  ].join("\n");
-}
+import { renderWorkflowPrompt } from "../../project/workflow-prompts.js";
 
 export const executionCommands = [
   {
     path: ["execute"],
     usage: "/writer execute [next|all]",
     summary: "execute one beat by default, or explicitly run every remaining beat",
-    async execute(args, { ctx, writerExecution }) {
+    async execute(args, { ctx, pi }) {
       if (args.length > 1 || (args.length === 1 && args[0] !== "next" && args[0] !== "all"))
         throw new Error("Usage: /writer execute [next|all]");
       const scope = args[0] === "all" ? "all" : "next";
+      if (!ctx.isIdle())
+        throw new Error(
+          "Writing is already in progress in this conversation. Interrupt it before starting another execution.",
+        );
       const status = await loadWriterStatus(ctx.cwd);
       if (status.beatsComplete) {
         ctx.ui.notify(
@@ -85,39 +44,40 @@ export const executionCommands = [
         const beats = transaction.ledger.states
           .slice(transaction.beatIndex)
           .filter((state) => state !== "passed").length;
-        const estimate = estimateExecutionCost({
-          model: ctx.model,
-          beats,
-          maxEstimatedInputTokens: transaction.config.execution.maxEstimatedInputTokens,
-          maxOutputTokens: transaction.config.execution.maxOutputTokens,
-          repairAttempts: transaction.config.execution.repairAttempts,
-        });
         const confirmed = await ctx.ui.confirm(
           "Execute all remaining beats?",
           [
             `Model: ${ctx.model.provider}/${ctx.model.id}`,
             `Remaining beats: ${beats}`,
-            `Maximum model calls: ${estimate.calls}`,
-            `Per-call estimated input ceiling: ${transaction.config.execution.maxEstimatedInputTokens} tokens`,
-            `Per-call output ceiling: ${transaction.config.execution.maxOutputTokens} tokens`,
-            `Estimated uncached worst-case cost: $${estimate.cost.toFixed(4)}`,
-            "Execution stops on the first failed beat and does not run final review.",
+            "Writing and tool calls remain visible in this conversation. You can interrupt at any time.",
+            "Normal Pi conversation usage applies. Final review remains a separate workflow.",
           ].join("\n"),
         );
         if (!confirmed) return;
       }
-      await writerExecution.start(ctx, scope);
+      await saveSessionState(ctx.cwd, { ...transaction.state, executionScope: scope });
+      pi.sendUserMessage(
+        renderWorkflowPrompt(
+          transaction.config.workflowPrompts,
+          scope === "all" ? "execute_all" : "execute_next",
+          {
+            spec: path.relative(ctx.cwd, transaction.spec.path),
+            beat: transaction.beatIndex + 1,
+          },
+        ),
+      );
     },
   },
   {
     path: ["execute", "status"],
     usage: "/writer execute status",
-    summary: "show isolated writer execution progress, usage, and cost",
-    async execute(args, { ctx, writerExecution }) {
+    summary: "show foreground execution scope and filesystem progress",
+    async execute(args, { ctx }) {
       if (args.length) throw new Error("Usage: /writer execute status");
-      const manifest = await writerExecution.status(ctx.cwd);
+      const state = await loadSessionState(ctx.cwd);
+      const status = await loadWriterStatus(ctx.cwd);
       ctx.ui.notify(
-        manifest ? formatExecutionManifest(manifest) : "No writer execution recorded.",
+        `Writer execution uses the main conversation (${ctx.isIdle() ? "idle" : "active"}).\nRequested scope: ${state.executionScope ?? "none"}.\n${renderJson(status)}\nOutput and usage are available in the Pi conversation.`,
         "info",
       );
     },
@@ -125,13 +85,25 @@ export const executionCommands = [
   {
     path: ["execute", "cancel"],
     usage: "/writer execute cancel",
-    summary: "cancel the active isolated writer execution",
-    async execute(args, { ctx, writerExecution }) {
+    summary: "interrupt foreground writing and clear its execution scope",
+    async execute(args, { ctx }) {
       if (args.length) throw new Error("Usage: /writer execute cancel");
+      const state = await loadSessionState(ctx.cwd);
+      if (!state.executionScope) {
+        ctx.ui.notify(
+          "No writer execution scope is active. Use Pi's normal interrupt to stop the current response.",
+          "info",
+        );
+        return;
+      }
+      ctx.abort();
+      await ctx.waitForIdle();
+      await saveSessionState(ctx.cwd, {
+        ...(await loadSessionState(ctx.cwd)),
+        executionScope: undefined,
+      });
       ctx.ui.notify(
-        writerExecution.cancel(ctx.cwd)
-          ? "Writer execution cancellation requested."
-          : "No writer execution is running.",
+        "Writer execution stopped. Saved prose and beat checkpoints are preserved.",
         "info",
       );
     },
@@ -143,9 +115,15 @@ export const executionCommands = [
     async execute(args, { ctx, pi }) {
       const instruction = args.join(" ").trim();
       if (!instruction) throw new Error("Usage: /writer line-edit <instruction>");
+      const config = await loadConfig(ctx.cwd);
       const lineEdit = await openLineEditTransaction(ctx.cwd, instruction);
       await refreshWriterStatus(ctx);
-      pi.sendUserMessage(lineEditInstruction(lineEdit.spec, instruction));
+      pi.sendUserMessage(
+        renderWorkflowPrompt(config.workflowPrompts, "line_edit", {
+          spec: lineEdit.spec,
+          instruction,
+        }),
+      );
     },
   },
   {
@@ -170,9 +148,16 @@ export const executionCommands = [
       const instruction = args.slice(1).join(" ").trim();
       if (!Number.isSafeInteger(beat) || beat < 1 || !instruction)
         throw new Error("Usage: /writer polish <number> <instruction>");
+      const config = await loadConfig(ctx.cwd);
       const polish = await openPolishTransaction(ctx.cwd, beat, instruction);
       await refreshWriterStatus(ctx);
-      pi.sendUserMessage(polishInstruction(polish.spec, beat, instruction));
+      pi.sendUserMessage(
+        renderWorkflowPrompt(config.workflowPrompts, "polish", {
+          spec: polish.spec,
+          beat,
+          instruction,
+        }),
+      );
     },
   },
   {
@@ -234,7 +219,13 @@ export const executionCommands = [
       const beatIndex = beat - 1;
       const selected = path.relative(ctx.cwd, spec.path);
       if (ledger.states[beatIndex] === "passed") {
-        pi.sendUserMessage(correctionInstruction(selected, beat, instruction));
+        pi.sendUserMessage(
+          renderWorkflowPrompt(config.workflowPrompts, "correction", {
+            spec: selected,
+            beat,
+            instruction,
+          }),
+        );
         return;
       }
       if (ledger.activeBeat !== beatIndex)
@@ -243,7 +234,13 @@ export const executionCommands = [
         );
       if (ledger.states[beatIndex] === "pending") await openActiveBeat(ctx.cwd);
       await refreshWriterStatus(ctx);
-      pi.sendUserMessage(editInstruction(selected, beat, instruction));
+      pi.sendUserMessage(
+        renderWorkflowPrompt(config.workflowPrompts, "beat_edit", {
+          spec: selected,
+          beat,
+          instruction,
+        }),
+      );
     },
   },
 ] satisfies readonly WriterCommand[];

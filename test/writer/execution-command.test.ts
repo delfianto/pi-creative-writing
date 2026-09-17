@@ -6,6 +6,7 @@ import test from "node:test";
 import { writerCommandRegistry } from "../../src/pi/commands/registry.js";
 import { type WriterCommandEnvironment } from "../../src/pi/commands/types.js";
 import { executionCommitDisposition } from "../../src/pi/tools/transaction.js";
+import { loadSessionState } from "../../src/project/session.js";
 
 async function project(status = "pending"): Promise<string> {
   const root = await mkdtemp(path.join(os.tmpdir(), "writer-execute-"));
@@ -41,7 +42,6 @@ async function project(status = "pending"): Promise<string> {
 }
 
 function environment(root: string, messages: string[]): WriterCommandEnvironment {
-  const starts: string[] = [];
   return {
     pi: {
       sendUserMessage(message: string) {
@@ -50,6 +50,9 @@ function environment(root: string, messages: string[]): WriterCommandEnvironment
     },
     ctx: {
       cwd: root,
+      isIdle: () => true,
+      abort() {},
+      waitForIdle: async () => {},
       model: {
         provider: "test",
         id: "writer",
@@ -59,19 +62,10 @@ function environment(root: string, messages: string[]): WriterCommandEnvironment
       ui: { notify() {}, setStatus() {}, setWidget() {}, confirm: async () => true },
     },
     timelineBootstrap: {},
-    writerExecution: {
-      start(_ctx: unknown, scope: string) {
-        starts.push(scope);
-      },
-      isRunning() {
-        return false;
-      },
-      starts,
-    },
   } as unknown as WriterCommandEnvironment;
 }
 
-test("execute starts one isolated beat by default without opening it in the command", async () => {
+test("execute requests visible foreground writing without opening the beat in the command", async () => {
   const root = await project();
   const messages: string[] = [];
   const env = environment(root, messages);
@@ -80,8 +74,15 @@ test("execute starts one isolated beat by default without opening it in the comm
     await readFile(path.join(root, "Specs", "1.11.1-20-Exec.md"), "utf8"),
     /Status: pending/,
   );
-  assert.deepEqual((env.writerExecution as unknown as { starts: string[] }).starts, ["next"]);
-  assert.deepEqual(messages, []);
+  assert.equal((await loadSessionState(root)).executionScope, "next");
+  assert.equal(messages.length, 1);
+  assert.match(messages[0], /only Beat 1/);
+  assert.match(messages[0], /main conversation/);
+  assert.match(messages[0], /Show the complete beat prose in chat before saving it/);
+  assert.match(messages[0], /writer_replace_active_beat/);
+  assert.match(messages[0], /record specific evidence/);
+  assert.match(messages[0], /Stop immediately after this beat commits/);
+  await assert.rejects(readFile(path.join(root, ".writer", "execution.json")), { code: "ENOENT" });
 });
 
 test("execute next remains an alias for the one-beat boundary", async () => {
@@ -89,14 +90,124 @@ test("execute next remains an alias for the one-beat boundary", async () => {
   const messages: string[] = [];
   const env = environment(root, messages);
   await writerCommandRegistry.dispatch("execute next", env);
-  assert.deepEqual((env.writerExecution as unknown as { starts: string[] }).starts, ["next"]);
+  assert.equal((await loadSessionState(root)).executionScope, "next");
+  assert.match(messages[0], /only Beat 1/);
+});
+
+test("execution and beat edit commands use configured templates", async () => {
+  for (const [command, status, key, template] of [
+    ["execute", "pending", "execute_next", "Custom {{spec}} beat {{beat}}"],
+    ["execute all", "pending", "execute_all", "Custom {{spec}} beat {{beat}}"],
+    [
+      "beat edit 1 quieter",
+      "pending",
+      "beat_edit",
+      "Custom {{spec}} beat {{beat}}: {{instruction}}",
+    ],
+    [
+      "beat edit 1 quieter",
+      "passed",
+      "correction",
+      "Custom {{spec}} beat {{beat}}: {{instruction}}",
+    ],
+  ]) {
+    const root = await project(status);
+    await writeFile(
+      path.join(root, "writer.override.yaml"),
+      `workflow_prompts:\n  ${key}: ${JSON.stringify(template)}\n`,
+    );
+    const messages: string[] = [];
+    await writerCommandRegistry.dispatch(command, environment(root, messages));
+    assert.deepEqual(messages, [
+      `Custom Specs/1.11.1-10-Spec.md beat 1${command.startsWith("beat") ? ": quieter" : ""}`,
+    ]);
+  }
+});
+
+test("invalid workflow configuration cannot open an active beat", async () => {
+  const root = await project();
+  await writeFile(
+    path.join(root, "writer.override.yaml"),
+    'workflow_prompts:\n  beat_edit: "{{unknown}}"\n',
+  );
+  const before = await readFile(path.join(root, "Specs", "1.11.1-20-Exec.md"), "utf8");
+  await assert.rejects(
+    writerCommandRegistry.dispatch("beat edit 1 quieter", environment(root, [])),
+    /unknown placeholder/,
+  );
+  assert.equal(await readFile(path.join(root, "Specs", "1.11.1-20-Exec.md"), "utf8"), before);
 });
 
 test("execute all uses the explicit batch scope", async () => {
   const root = await project();
-  const env = environment(root, []);
+  const messages: string[] = [];
+  const env = environment(root, messages);
   await writerCommandRegistry.dispatch("execute all", env);
-  assert.deepEqual((env.writerExecution as unknown as { starts: string[] }).starts, ["all"]);
+  assert.equal((await loadSessionState(root)).executionScope, "all");
+  assert.match(messages[0], /remaining beats/);
+  assert.match(messages[0], /refresh writer_get_context from the filesystem/);
+  assert.match(messages[0], /do not start them automatically/);
+});
+
+test("declining execute all leaves session and ledger unchanged", async () => {
+  const root = await project();
+  const messages: string[] = [];
+  const env = environment(root, messages);
+  env.ctx.ui.confirm = async () => false;
+  const before = await loadSessionState(root);
+  await writerCommandRegistry.dispatch("execute all", env);
+  assert.deepEqual(await loadSessionState(root), before);
+  assert.deepEqual(messages, []);
+  assert.match(
+    await readFile(path.join(root, "Specs", "1.11.1-20-Exec.md"), "utf8"),
+    /Status: pending/,
+  );
+});
+
+test("execute refuses overlapping foreground turns without changing scope", async () => {
+  const root = await project();
+  const messages: string[] = [];
+  const env = environment(root, messages);
+  env.ctx.isIdle = () => false;
+  await assert.rejects(writerCommandRegistry.dispatch("execute", env), /Interrupt it/);
+  assert.equal((await loadSessionState(root)).executionScope, undefined);
+  assert.deepEqual(messages, []);
+});
+
+test("execute cancel interrupts the conversation and preserves saved story state", async () => {
+  const root = await project();
+  const env = environment(root, []);
+  await writerCommandRegistry.dispatch("execute", env);
+  const before = await readFile(path.join(root, "Specs", "1.11.1-20-Exec.md"), "utf8");
+  const events: string[] = [];
+  env.ctx.abort = () => {
+    events.push("abort");
+  };
+  env.ctx.waitForIdle = async () => {
+    events.push("idle");
+  };
+  await writerCommandRegistry.dispatch("execute cancel", env);
+  assert.deepEqual(events, ["abort", "idle"]);
+  assert.deepEqual(await loadSessionState(root), {
+    activeSpec: "Specs/1.11.1-10-Spec.md",
+    mode: "draft",
+  });
+  assert.equal(await readFile(path.join(root, "Specs", "1.11.1-20-Exec.md"), "utf8"), before);
+});
+
+test("execute status reports filesystem state instead of a stale isolated manifest", async () => {
+  const root = await project();
+  const env = environment(root, []);
+  await writeFile(path.join(root, ".writer", "execution.json"), '{"status":"running"}');
+  const notices: string[] = [];
+  env.ctx.ui.notify = (message) => {
+    notices.push(message);
+  };
+  await writerCommandRegistry.dispatch("execute status", env);
+  assert.match(notices[0], /main conversation \(idle\)/);
+  assert.match(notices[0], /Requested scope: none/);
+  await writerCommandRegistry.dispatch("execute", env);
+  assert.equal((await loadSessionState(root)).executionScope, "next");
 });
 
 test("commit termination follows the explicit execution scope", () => {
@@ -107,11 +218,11 @@ test("commit termination follows the explicit execution scope", () => {
   assert.match(executionCommitDisposition("next", nextBeat).text, /execute-next boundary/);
   assert.equal(
     executionCommitDisposition("all", { beat: 2, complete: true, nextBeat: null }).terminate,
-    false,
+    true,
   );
   assert.match(
     executionCommitDisposition("all", { beat: 2, complete: true, nextBeat: null }).text,
-    /completion pipeline/,
+    /review and finalization remain separate/,
   );
 });
 

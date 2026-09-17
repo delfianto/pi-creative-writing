@@ -1,7 +1,9 @@
 # Testing token-growth behavior
 
-The usage simulation exercises the complete writer execution path while replacing only the paid
-provider. Run it with:
+The legacy isolated-engine usage simulation exercises the retained engine while replacing only
+the paid provider. It does not represent the foreground `/writer execute` workflow, which uses
+normal Pi session context and usage tracking. Foreground command and scope regressions are covered
+by `test/writer/execution-command.test.ts`. Run the legacy simulation with:
 
 ```text
 bun run test:usage
@@ -28,5 +30,4 @@ output ceiling, system/schema hashes, session ID, and context-leak checks. The t
 - manifest usage, JSONL logs, ledger states, and committed beats agree.
 
 This is deliberately an end-to-end deterministic simulation, not a tokenizer or model-quality
-benchmark. Provider-reported tokens remain the final production measurement in
-`.writer/execution.json`.
+benchmark. Its provider usage is recorded in the temporary project's `.writer/execution.json`.

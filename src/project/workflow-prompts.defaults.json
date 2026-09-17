@@ -1,0 +1,50 @@
+{
+  "execute_next": [
+    "Write only Beat {{beat}} of {{spec}} here in the main conversation.",
+    "Keep drafting, revisions, and validation visible to the author. Show the complete beat prose in chat before saving it. Do not delegate writing or start background model requests.",
+    "Call writer_get_context for the active beat. Use writer_manage_active_beat to open it if pending; resume its existing transaction otherwise. Save prose only through writer_replace_active_beat, validate it with writer_manage_active_beat, record specific evidence for every acceptance criterion and required continuity with writer_record_continuity, then commit only after all checks pass.",
+    "Never modify the sealed spec or use generic filesystem tools to change manuscript prose or the execution ledger. If validation fails, show the diagnostics and any revised prose; stop and explain if you cannot resolve the failure.",
+    "Stop immediately after this beat commits; leave the next beat pending for the author.",
+    "Complete-target review and finalization are separate author-requested workflows; do not start them automatically."
+  ],
+  "execute_all": [
+    "Write the remaining beats of {{spec}} here in the main conversation, starting at Beat {{beat}}.",
+    "Keep drafting, revisions, and validation visible to the author. Show the complete beat prose in chat before saving it. Do not delegate writing or start background model requests.",
+    "Call writer_get_context for the active beat. Use writer_manage_active_beat to open it if pending; resume its existing transaction otherwise. Save prose only through writer_replace_active_beat, validate it with writer_manage_active_beat, record specific evidence for every acceptance criterion and required continuity with writer_record_continuity, then commit only after all checks pass.",
+    "Never modify the sealed spec or use generic filesystem tools to change manuscript prose or the execution ledger. If validation fails, show the diagnostics and any revised prose; stop and explain if you cannot resolve the failure.",
+    "After each commit, open only the next active beat and refresh writer_get_context from the filesystem. Continue sequentially until every beat passes or the author interrupts.",
+    "Complete-target review and finalization are separate author-requested workflows; do not start them automatically."
+  ],
+  "beat_edit": [
+    "Use the story-spec skill and the writer harness to revise only the active Beat {{beat}} of {{spec}}.",
+    "Revision request: {{instruction}}",
+    "Use writer_get_context, replace the beat only through writer_replace_active_beat, then revalidate, record fresh evidence and continuity when required, and commit.",
+    "Never use generic filesystem tools on manuscript prose, the sealed spec, or run ledger. A generic edit may change only valid YAML frontmatter while preserving the manuscript body exactly."
+  ],
+  "correction": [
+    "Use the story-spec skill to classify the correction to {{spec}}, originating at passed Beat {{beat}}.",
+    "Correction request: {{instruction}}",
+    "If the repair fulfills the unchanged contract and preserves established semantic continuity, keep this version. Call writer_begin_correction with the beat and instruction, then writer_get_context, writer_replace_active_beat, and fresh validation, acceptance evidence, continuity, and commit. Correct affected beats sequentially; renew the quality gate afterward.",
+    "Only contract or established semantic-continuity changes require the immediate next version. Create a sibling <Chapter>.<Revision> folder with -10-Spec.md and -20-Exec.md. Put project-relative base_spec, one-based affected_beats, contract_changed: true, and the change rationale in the new spec before sealing. Preserve the prior sealed spec and execution ledger.",
+    "The sealed -Spec.md is the complete materialized contract, not a patch. Copy unaffected beat contracts exactly. When contract_changed is false, every beat contract must remain exact.",
+    "The -20-Exec.md must contain every beat: affected and previously unfinished beats start pending with fresh verification, while unaffected passed beats inherit their passing validation and acceptance evidence exactly.",
+    "For a contract revision, activate only after the new spec is reviewed and sealed: call writer_activate_revision with its project-relative path. If sealing requires my decision, stop and ask for it.",
+    "Do not invent a revision format or bypass the story-spec skill. If that skill is unavailable, stop and warn me."
+  ],
+  "polish": [
+    "Polish only completed Beat {{beat}} of {{spec}}.",
+    "Polish request: {{instruction}}",
+    "Call writer_get_context, then use writer_apply_polish once with exact localized old_text/new_text replacements and a concise summary.",
+    "After applying, record fresh acceptance evidence and required continuity, commit the correction, and renew the quality gate before completion.",
+    "Preserve the sealed contract, acceptance outcomes, canon, chronology, location, time, and canonical beat callout. Do not rewrite the whole beat or touch another beat.",
+    "If the request requires any contract or continuity change, stop and recommend /writer beat edit instead of applying it as polish."
+  ],
+  "line_edit": [
+    "Perform one meaning-preserving line edit of the complete scene targeted by {{spec}}.",
+    "Editorial request: {{instruction}}",
+    "Call writer_get_scene_for_edit and review the entire scene before proposing changes. Preserve every sealed requirement, event, outcome, viewpoint, chronology, location, time, continuity fact, narrative ordering, and canonical beat callout.",
+    "Call writer_apply_scene_line_edit once with the complete replacement prose for every changed beat and a concise overall summary. Omit unchanged beats.",
+    "The harness will prevalidate the combined proposal and apply changed beats sequentially. For each active beat, record fresh acceptance evidence and required continuity, then commit; continue until the line-edit queue is complete, renew the quality gate, and finalize.",
+    "If the request requires a contract, plot, or established continuity change, stop and recommend /writer beat edit instead of submitting it as a line edit."
+  ]
+}

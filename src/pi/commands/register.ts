@@ -1,7 +1,6 @@
 import { type ExtensionAPI, type ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
 import { storySpecLabel } from "../../project/artifacts.js";
 import { TimelineBootstrapController } from "../../timeline/bootstrap/controller.js";
-import { WriterExecutionController } from "../../execution/controller.js";
 import { loadWriterStatus } from "../../workflow/transaction.js";
 import { inspectExecutionReadiness } from "../../workflow/readiness.js";
 import {
@@ -16,7 +15,6 @@ async function showWriterDashboard(
   dependencies: {
     pi: ExtensionAPI;
     timelineBootstrap: TimelineBootstrapController;
-    writerExecution: WriterExecutionController;
   },
 ): Promise<void> {
   if (!ctx.hasUI || !ctx.ui.select) {
@@ -85,38 +83,26 @@ export async function dispatchWriterCommand(
   dependencies: {
     pi: ExtensionAPI;
     timelineBootstrap: TimelineBootstrapController;
-    writerExecution: WriterExecutionController;
   },
 ): Promise<void> {
   const command = args.trim().replace(/\s+/g, " ");
-  if (
-    dependencies.writerExecution.isRunning(ctx.cwd) &&
-    command !== "execute status" &&
-    command !== "execute cancel" &&
-    command !== "status"
-  )
-    throw new Error(
-      "An isolated writer execution is running. Use /writer execute status or /writer execute cancel.",
-    );
   await writerCommandRegistry.dispatch(command, {
     pi: dependencies.pi,
     ctx,
     timelineBootstrap: dependencies.timelineBootstrap,
-    writerExecution: dependencies.writerExecution,
   });
 }
 
 export function registerWriterCommand(
   pi: ExtensionAPI,
   timelineBootstrap: TimelineBootstrapController,
-  writerExecution: WriterExecutionController,
 ): void {
   pi.registerCommand("writer", {
     description: writerCommandDescription,
     getArgumentCompletions: writerArgumentCompletions,
     handler: async (args, ctx) => {
       try {
-        const dependencies = { pi, timelineBootstrap, writerExecution };
+        const dependencies = { pi, timelineBootstrap };
         if (!args.trim()) await showWriterDashboard(ctx, dependencies);
         else await dispatchWriterCommand(args, ctx, dependencies);
       } catch (error) {
