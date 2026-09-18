@@ -2,14 +2,14 @@
   "baseUrl": "http://127.0.0.1:41705",
   "model": "auto",
   "timeoutMs": 180000,
-  "contextWindow": 16384,
-  "maxTokens": 3072,
+  "contextWindow": 32768,
+  "maxTokens": 8192,
   "temperature": 0.8,
   "topP": 0.95,
   "topK": 40,
   "minP": 0.05,
   "repeatPenalty": 1.08,
-  "thinkingBudgetTokens": 256,
+  "thinkingBudgetTokens": 512,
   "maxPromptGrowthRatio": 1.35,
   "maxPromptGrowthTokens": 1000
 }
