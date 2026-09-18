@@ -166,6 +166,13 @@ confirmed sequence in the same conversation. Final review remains separate. Use 
 interrupt or `/writer execute cancel` to stop, and `/writer execute status` for filesystem progress.
 Token usage and cost belong to the normal Pi session.
 
+Writing sessions now filter outgoing history automatically while keeping the visible conversation
+intact. Each request receives current beat context, your latest request, bounded recent discussion,
+and a small verbatim author-direction brief. Older drafts and tool output stop accumulating in the
+model's input. `/writer context status` shows the measured history and provider request sizes.
+The [conversation settings](docs/configuration.md#conversation) control budgets and pinned author
+preferences; no `/new` is needed between iterations.
+
 Execution, beat editing, correction, polish, and line-edit instructions can be overridden per
 workflow under `workflow_prompts` in `writer.yaml` or `writer.override.yaml`. Omitted entries use
 the [centralized defaults](src/project/workflow-prompts.defaults.json). See the

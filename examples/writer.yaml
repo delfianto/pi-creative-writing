@@ -19,6 +19,16 @@ style:
 context:
   recent_scenes: 2
   max_lore_chars: 24000
+conversation:
+  # Filter outgoing history while preserving the visible Pi conversation.
+  enabled: true
+  max_history_chars: 64000
+  max_author_chars: 6000
+  recent_turns: 2
+  # Serialized provider payload ceiling, including system text and tool schemas (not exact tokens).
+  max_request_chars: 160000
+  # Optional durable author preferences, included verbatim in every writing request.
+  author_notes: ""
 continuity:
   # Derived Markdown index and maximum continuity injected into a writing turn.
   timeline: Timeline.md

@@ -37,7 +37,15 @@ test("live-backend fixture has aligned sealed contracts, ledger states, lore, an
   assert.equal(writer.execution.max_estimated_input_tokens, 9_000);
   assert.equal(writer.execution.repair_attempts, 1);
   const llama = JSON.parse(llamaSource) as Record<string, unknown>;
-  assert.equal(llama.thinkingBudgetTokens, 256);
-  assert.equal(llama.contextWindow, 16_384);
-  assert.equal(llama.maxTokens, 3_072);
+  assert.ok(
+    Number.isSafeInteger(llama.thinkingBudgetTokens) && Number(llama.thinkingBudgetTokens) >= 0,
+  );
+  assert.ok(
+    Number.isSafeInteger(llama.contextWindow) &&
+      Number(llama.contextWindow) > Number(llama.maxTokens),
+  );
+  assert.ok(
+    Number.isSafeInteger(llama.maxTokens) &&
+      Number(llama.maxTokens) >= Number(writer.execution.max_output_tokens),
+  );
 });

@@ -35,6 +35,14 @@ export interface WriterExecutionConfig {
   maxOutputTokens: number;
   repairAttempts: 0 | 1;
 }
+export interface ConversationConfig {
+  enabled: boolean;
+  maxHistoryChars: number;
+  maxAuthorChars: number;
+  recentTurns: number;
+  maxRequestChars: number;
+  authorNotes: string;
+}
 const instructionSlots: Record<ContextOperation, AssetSlot[]> = {
   spec: ["spec"],
   draft: ["prose"],
@@ -62,6 +70,7 @@ export interface WriterConfig {
   continuity: { timeline: string; maxContextChars: number; requireOnCommit: boolean };
   prompt: { maxTotalChars: number; maxInjectedChars: number; maxRuleChars: number };
   execution: WriterExecutionConfig;
+  conversation: ConversationConfig;
   workflowPrompts: WorkflowPrompts;
   profiles: Record<ContextOperation, PromptProfile>;
   presets: Record<string, WriterPreset>;
@@ -110,6 +119,14 @@ export const defaultConfig: WriterConfig = {
     repairAttempts: 1,
   },
   profiles: defaultProfiles,
+  conversation: {
+    enabled: true,
+    maxHistoryChars: 64_000,
+    maxAuthorChars: 6_000,
+    recentTurns: 2,
+    maxRequestChars: 160_000,
+    authorNotes: "",
+  },
   workflowPrompts: defaultWorkflowPrompts,
   presets: {},
   spec: { requireSealed: true, validator: null, calloutType: "tip", calloutSeparator: ", " },
@@ -259,6 +276,11 @@ export async function loadConfig(root: string): Promise<WriterConfig> {
   const continuity = object(source.continuity ?? {}, "continuity");
   const prompt = object(source.prompt ?? {}, "prompt");
   const execution = object(source.execution ?? {}, "execution");
+  const conversation = object(source.conversation ?? {}, "conversation");
+  if (conversation.enabled !== undefined && typeof conversation.enabled !== "boolean")
+    throw new WriterConfigError("conversation.enabled must be a boolean.");
+  if (conversation.author_notes !== undefined && typeof conversation.author_notes !== "string")
+    throw new WriterConfigError("conversation.author_notes must be a string.");
   const spec = object(source.spec ?? {}, "spec");
   const profileConfig = profiles(source.profiles);
   const presetConfig = presets(root, source.presets);
@@ -365,6 +387,27 @@ export async function loadConfig(root: string): Promise<WriterConfig> {
       })(),
     },
     profiles: profileConfig,
+    conversation: {
+      enabled: (conversation.enabled as boolean | undefined) ?? defaultConfig.conversation.enabled,
+      maxHistoryChars: positiveNumber(
+        conversation.max_history_chars ?? defaultConfig.conversation.maxHistoryChars,
+        "conversation.max_history_chars",
+      ),
+      maxAuthorChars: number(
+        conversation.max_author_chars ?? defaultConfig.conversation.maxAuthorChars,
+        "conversation.max_author_chars",
+      ),
+      recentTurns: positiveNumber(
+        conversation.recent_turns ?? defaultConfig.conversation.recentTurns,
+        "conversation.recent_turns",
+      ),
+      maxRequestChars: positiveNumber(
+        conversation.max_request_chars ?? defaultConfig.conversation.maxRequestChars,
+        "conversation.max_request_chars",
+      ),
+      authorNotes:
+        (conversation.author_notes as string | undefined) ?? defaultConfig.conversation.authorNotes,
+    },
     workflowPrompts: parseWorkflowPrompts(source.workflow_prompts),
     presets: presetConfig,
     spec: {

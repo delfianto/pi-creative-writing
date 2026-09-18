@@ -244,6 +244,15 @@ filesystem context until the last beat commits, then stops before review. The ex
 instantiate the legacy isolated execution controller or lock writer commands behind a background
 job. Normal Pi session controls and usage tracking apply.
 
+The `context` hook selects a bounded outgoing message list without mutating the session transcript.
+Fresh filesystem beat context and bounded verbatim author directions accompany the latest request
+and complete tool-call/result groups. Successful commits form cleanup boundaries. Selection is
+deterministic and uses no model-generated memory. The `before_provider_request` hook measures the
+serialized payload and aborts oversized requests, including excess system or tool-schema content.
+Hooks abort explicitly on policy failures because Pi catches extension exceptions and could otherwise
+send the original unfiltered context. Automatic compaction is cancelled in bounded writer sessions
+to avoid a separate full-history summarization request; manual compaction remains author-controlled.
+
 An effective system prompt that leaves zero characters for the writer brief is a blocking project
 error. The extension never proceeds with the invariant harness and instruction assets silently
 absent.

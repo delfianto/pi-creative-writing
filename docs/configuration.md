@@ -38,6 +38,14 @@ context:
   recent_scenes: 2
   max_lore_chars: 24000
 
+conversation:
+  enabled: true
+  max_history_chars: 64000
+  max_author_chars: 6000
+  recent_turns: 2
+  max_request_chars: 160000
+  author_notes: ""
+
 continuity:
   timeline: Timeline.md
   max_context_chars: 10000
@@ -233,6 +241,57 @@ instead of silently omitting the writer harness and prose rules. `/writer prompt
 debug` show the base, available, and injected character counts. These are deterministic character
 budgets; the displayed token count is only an estimate. The brief is added ephemerally to the
 current system prompt and is not stored as a session message.
+
+## `conversation`
+
+An active writer spec enables automatic outgoing-history selection by default. The visible Pi
+conversation and saved transcript remain intact. No background summarizer or extra model call is
+used, and no `/new` is needed between writing iterations.
+
+| Key | Default | Purpose |
+|---|---:|---|
+| `conversation.enabled` | `true` | Enable filtering and request guards while a writer spec is selected. Set `false` to restore normal Pi history handling. |
+| `conversation.max_history_chars` | `64000` | Maximum serialized selected messages, including fresh filesystem context and author directions. |
+| `conversation.max_author_chars` | `6000` | Maximum source-text characters of older author requests carried forward verbatim. Large requests that do not fit are omitted, not partially quoted. |
+| `conversation.recent_turns` | `2` | Maximum recent user turns eligible for full history retention, including the current turn; subject to the character budget. |
+| `conversation.max_request_chars` | `160000` | Guard on the complete serialized provider payload, including system prompt, tool schemas, and message history. |
+| `conversation.author_notes` | `""` | Optional pinned author preferences, always retained verbatim within the history budget. |
+
+Every model request gets fresh filesystem context: selected spec and beat state, current beat prose,
+acceptance criteria, and relevant continuity/lore. The latest author request and latest tool exchange
+are retained intact. Other recent exchanges fit into the remaining budget, with calls and results
+kept together. A successful beat commit drops earlier transaction output from the working history.
+Failed commits do not trigger that cleanup. Superseded drafts, old file reads, and old logs remain
+in the visible conversation but need not be replayed upstream.
+
+Recent older author requests are carried as a bounded, verbatim brief, labeled as potentially
+superseded directions rather than story canon. This is not an inferred memory or a complete summary.
+Use `author_notes` for preferences that must survive indefinitely, for example:
+
+```yaml
+conversation:
+  author_notes: |
+    Keep narration in close third person.
+    Use British spelling and restrained dialogue tags.
+```
+
+The filter does not rewrite Pi's base prompt, managed instructions, or tool schemas. The complete
+payload guard accounts for their size. If the current request, required tool exchange, or fresh
+story context is too large, execution stops with an actionable error rather than silently cutting
+essential text or sending unbounded history. Whole-scene line edits may require a larger explicit
+budget than local beat work. All limits are characters; token estimates (`characters / 4`) are rough
+and provider token accounting remains authoritative, especially for non-English text and images.
+
+Automatic Pi compaction is skipped while this policy is active, because its separate summarization
+request would otherwise replay the full transcript. Manual `/compact` remains available and follows
+Pi's normal behavior. Clear the selected spec or disable this policy to restore normal automatic
+compaction. If the model's own context limit is smaller, lower these budgets accordingly.
+
+`/writer context status` shows the latest before/after history sizes, omitted-message count, retained
+author directions, pinned notes, serialized provider payload size, and any blocked-request error.
+These diagnostics are local to the current Pi session and reset on reload. The status bar also
+shows the selected history size and omitted-message count. Filesystem context is authoritative;
+references to excluded unsaved discussion may require clarification from the author.
 
 ## `workflow_prompts`
 

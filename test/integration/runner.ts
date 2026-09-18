@@ -13,7 +13,7 @@ import { WriterExecutionController } from "../../src/execution/controller.js";
 import { loadExecutionManifest } from "../../src/execution/manifest.js";
 import { loadLedger } from "../../src/workflow/spec.js";
 
-interface LlamaConfig {
+export interface LlamaConfig {
   baseUrl: string;
   model: string;
   timeoutMs: number;
@@ -97,20 +97,20 @@ function messageText(context: Context): string {
   return message.content;
 }
 
-function configuredValidator(): string {
+export function configuredValidator(): string {
   return (
     process.env.STORY_SPEC_VALIDATOR ??
     path.resolve(repositoryRoot, "../silly-agents/skills/story-spec/scripts/validate_beat.py")
   );
 }
 
-async function readConfiguration(): Promise<LlamaConfig> {
+export async function readConfiguration(): Promise<LlamaConfig> {
   return JSON.parse(
     await readFile(path.join(integrationRoot, "config", "llama.cpp.json"), "utf8"),
   ) as LlamaConfig;
 }
 
-async function prepareWorkspace(validator: string): Promise<string> {
+export async function prepareWorkspace(validator: string): Promise<string> {
   await mkdir(runsRoot, { recursive: true });
   const workspace = path.join(runsRoot, timestampSlug());
   await mkdir(workspace);
@@ -164,7 +164,7 @@ function discoverModel(payload: unknown): string {
   return id;
 }
 
-function modelDefinition(config: LlamaConfig, modelId: string): Model<"openai-completions"> {
+export function modelDefinition(config: LlamaConfig, modelId: string): Model<"openai-completions"> {
   return {
     id: modelId,
     name: path.basename(modelId),
@@ -502,7 +502,8 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch((error) => {
-  process.stderr.write(`[writer-integration] FAIL: ${(error as Error).stack ?? error}\n`);
-  process.exitCode = 1;
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url))
+  main().catch((error) => {
+    process.stderr.write(`[writer-integration] FAIL: ${(error as Error).stack ?? error}\n`);
+    process.exitCode = 1;
+  });

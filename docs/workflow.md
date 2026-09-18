@@ -363,6 +363,7 @@ the drafting model is never treated as its own independent reviewer.
 | `/writer debug [USER_INPUT]` | Dry-run the effective ephemeral interactive system prompt, optional simulated user input, resolved assets, manifest, and budgets without invoking the model. |
 | `/writer execute [next\|all]` | Write one beat visibly in the conversation; `next` is an alias and `all` confirms sequential execution. |
 | `/writer execute status` | Show foreground execution scope and filesystem progress. |
+| `/writer context status` | Inspect bounded outgoing history, retained author directions, and provider request size. |
 | `/writer execute cancel` | Interrupt foreground writing, clear execution scope, and preserve saved story state. |
 | `/writer polish N INSTRUCTION` | Apply a recorded same-version polish, then require fresh evidence and commit. |
 | `/writer polish cancel` | Abandon the open polish transaction without changing story artifacts. |

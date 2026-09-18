@@ -108,6 +108,7 @@ export function registerWriterTransactionTool(pi: ExtensionAPI): void {
           if (params.action === "validate") {
             const result = await validateActiveBeat(ctx.cwd);
             await refreshWriterStatus(ctx);
+            if (!result.validation.ok) return toolError(new Error(renderJson(result.validation)));
             return {
               content: [{ type: "text", text: renderJson(result.validation) }],
               details: result,

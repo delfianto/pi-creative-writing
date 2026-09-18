@@ -12,6 +12,7 @@ import { loadSessionState } from "../../project/session.js";
 import { loadActiveTransaction, loadWriterStatus, renderJson } from "../../workflow/transaction.js";
 import { loadPolishTransaction } from "../../workflow/polish.js";
 import { assertNoArguments, type WriterCommand } from "./types.js";
+import { getConversationDiagnostics } from "../conversation.js";
 
 const usages = {
   init: "/writer init",
@@ -55,6 +56,22 @@ function formatDebugYaml(
 }
 
 export const projectCommands = [
+  {
+    path: ["context", "status"],
+    usage: "/writer context status",
+    summary: "inspect outgoing history size, author directions, and provider request size",
+    async execute(args, { ctx }) {
+      assertNoArguments(args, "/writer context status");
+      ctx.ui.notify(
+        renderJson(
+          getConversationDiagnostics(ctx) ?? {
+            message: "No bounded writer request recorded in this Pi session yet.",
+          },
+        ),
+        "info",
+      );
+    },
+  },
   {
     path: ["init"],
     usage: usages.init,

@@ -32,6 +32,7 @@ const completionValues = [
   "polish cancel",
   "status",
   "config",
+  "context status",
   "debug",
   "spec",
   "spec clear",

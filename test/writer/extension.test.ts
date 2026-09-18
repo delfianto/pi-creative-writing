@@ -93,7 +93,15 @@ test("entry point registers one command, guarded tools, and lifecycle hooks", ()
   );
   assert.deepEqual(
     [...registered.hooks.keys()],
-    ["tool_call", "before_agent_start", "context", "session_start", "session_shutdown"],
+    [
+      "tool_call",
+      "before_agent_start",
+      "session_before_compact",
+      "context",
+      "before_provider_request",
+      "session_start",
+      "session_shutdown",
+    ],
   );
 });
 

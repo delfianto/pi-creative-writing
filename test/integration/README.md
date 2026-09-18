@@ -1,5 +1,64 @@
 # Local llama.cpp integration
 
+## Foreground conversation and context budgets
+
+```sh
+LLAMA_CPP_URL=http://127.0.0.1:8080 bun run test:integration:foreground
+# Run only the two no-generation budget probes through the real Pi SDK:
+LLAMA_CPP_URL=http://127.0.0.1:8080 bun run test:integration:foreground --guards-only
+# Also stress quoted dialogue edits (some local chat templates misparse escaped tool arguments):
+LLAMA_CPP_URL=http://127.0.0.1:8080 bun run test:integration:foreground --dialogue-stress
+```
+
+This suite uses a real Pi SDK session, the production writer extension, real slash commands,
+the production OpenAI-compatible provider adapter, and the configured `story-spec` validator.
+It discovers the server's loaded model; set `LLAMA_CPP_MODEL` to select an exact ID. It defaults
+to port 8080, independently of the legacy runner's configured endpoint. No global Pi settings,
+credentials, or user story files are modified; every run has an isolated workspace and agent directory.
+
+The default scenario performs three `/writer execute` turns followed by seven `/writer polish 1`
+operations in one continuous session. `WRITER_POLISH_TURNS=1` gives a shorter smoke run; the full
+default exercises ten live writing operations. If the model ends a turn with prose but has not
+committed, the runner sends at most two explicit author continuation messages, recorded in
+`foreground-continuations.jsonl` and counted in the summary. It never performs the model's tool
+work for it. Each phase allows at most 24 provider calls in total and uses `timeoutMs` from
+`config/llama.cpp.json`. Failures retain artifacts and exit nonzero.
+The budget probes run first so they are checked even if a later model-generated workflow fails.
+`--guards-only` labels the summary accordingly and does not count as a full workflow pass.
+The default context-growth scenario requests short unquoted narrative edits. `--dialogue-stress`
+alternates those with dialogue-tag edits to test quote escaping in the model/server tool-call
+format. It uses identical budget and workflow assertions and reports its own scenario name;
+malformed arguments are not repaired or bypassed by the runner.
+
+Assertions cover:
+
+- A seeded visible transcript of more than 800,000 characters remains in Pi's session while its
+  obsolete-draft canary never appears in any outgoing request.
+- Real tool-call/result pairs remain valid, pinned author preferences remain present, and each
+  request stays within the test's 32,000-character history / 80,000-character payload limits.
+- Every draft commits one beat with the real validator and criterion evidence. Every polish
+  changes Beat 1, revalidates it, commits, and leaves Beats 2 and 3 byte-for-byte unchanged.
+- The sealed spec digest remains unchanged, and all beats finish passed.
+- Server-reported prompt usage plus the output allowance fits the configured model window.
+  Polish prompt growth stays within `maxPromptGrowthRatio` / `maxPromptGrowthTokens` relative to
+  the first polish phase, regardless of accumulated visible history.
+- Oversized author-input and complete-provider-payload probes abort without a dispatchable request.
+
+The runner emulates an author interruption immediately after each successful polish commit. It
+does not fabricate an independent quality review or claim finalization. Prose and evidence are
+model-generated, so mechanical success is not a claim of literary quality.
+
+Artifacts under the printed workspace's `.writer/` include `foreground-summary.json`,
+`foreground-usage.json`, `foreground-requests.jsonl` (full outgoing payloads and filter diagnostics),
+`foreground-messages.jsonl`, `foreground-tools.jsonl`, `blocked-requests.jsonl`, and the real Pi
+session in `sessions/`. Inspect `maxProviderPromptTokens` in the summary for measured usage;
+character-based token estimates are not used as the provider measurement. Sampling settings come
+from `config/llama.cpp.json`. The runner queries `/props` and uses the smaller of the configured and
+server context windows, caps output at one quarter of that window, and explicitly disables template
+thinking to match the foreground Pi session's `thinkingLevel: off`.
+
+## Legacy isolated engine
+
 This fixture runs the real isolated writer controller against an OpenAI-compatible llama.cpp server.
 It is intentionally excluded from `bun test`: the test needs a live model, takes tens of seconds,
 and produces nondeterministic prose.
@@ -31,6 +90,6 @@ Inspect these retained artifacts after a run:
 - `scenes/01-midnight-laundromat.md` — the resulting manuscript
 
 Pass `--clean` or set `WRITER_INTEGRATION_CLEAN=1` to delete a successful run. Failed runs are always
-retained. `thinking_budget_tokens` is capped at 256 in `config/llama.cpp.json`; this gives a
+retained. `thinking_budget_tokens` uses the configured allowance in `config/llama.cpp.json`; this gives a
 reasoning-heavy roleplay finetune a small planning allowance without letting hidden reasoning consume
 the entire beat output budget.

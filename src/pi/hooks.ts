@@ -18,8 +18,7 @@ import { refreshWriterStatus } from "./ui.js";
 import { guardWriterMutation } from "./mutation-guard.js";
 import { applyPresetModel } from "./preset.js";
 import { appendSystemInstruction } from "../prompt/system.js";
-
-const writerContextType = "pi-creative-writing-context";
+import { registerConversationHooks } from "./conversation.js";
 
 export function writerFailurePrompt(message: string): string {
   return [
@@ -164,18 +163,7 @@ export function registerWriterHooks(
     }
   });
 
-  pi.on("context", async (event) => {
-    const hasLegacyContext = event.messages.some(
-      (message) => (message as { customType?: string }).customType === writerContextType,
-    );
-    if (!hasLegacyContext) return;
-    return {
-      messages: event.messages.filter((message) => {
-        const candidate = message as { customType?: string };
-        return candidate.customType !== writerContextType;
-      }),
-    };
-  });
+  registerConversationHooks(pi);
 
   pi.on("session_start", async (_event, ctx) => {
     try {
