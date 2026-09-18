@@ -63,7 +63,38 @@ function groups(messages: Message[]): Group[] {
     result.push({ start: i, end, messages: bundled, committed });
     i = end;
   }
-  return result;
+  // Signed reasoning belongs to the complete turn, not just the latest tool pair.
+  // In particular, Gemini's sequential calls (including OpenRouter reasoning_details)
+  // must be replayed together. Never prune a commit or a budget-sized hole into one.
+  const turns: Group[][] = [];
+  for (const group of result) {
+    if (!turns.length || group.messages[0].role === "user") turns.push([]);
+    turns.at(-1)!.push(group);
+  }
+  return turns.flatMap((turn) => {
+    const signed = turn.some((group) =>
+      group.messages.some(
+        (message) =>
+          message.role === "assistant" &&
+          message.content.some((part) =>
+            part.type === "thinking"
+              ? Boolean(part.thinkingSignature)
+              : part.type === "text"
+                ? Boolean(part.textSignature)
+                : part.type === "toolCall" && Boolean(part.thoughtSignature),
+          ),
+      ),
+    );
+    if (!signed) return turn;
+    return [
+      {
+        start: turn[0].start,
+        end: turn.at(-1)!.end,
+        messages: turn.flatMap((group) => group.messages),
+        committed: turn.some((group) => group.committed),
+      },
+    ];
+  });
 }
 
 function userText(message: Message): string {
@@ -112,7 +143,7 @@ export function selectWriterHistory(
   ];
   if (serializedChars(output([])) > config.maxHistoryChars)
     throw new Error(
-      "The current request, latest tool exchange, and working context exceed conversation.max_history_chars. Narrow the current input or raise that budget; no history was deleted.",
+      "The current request, required tool exchanges (including complete signed turns), and working context exceed conversation.max_history_chars. Start a new author turn or raise that budget; no history was deleted.",
     );
   const commit = bundled.findLast((group) => group.committed);
   const users = messages.flatMap((message, index) => (message.role === "user" ? [index] : []));

@@ -15,6 +15,7 @@
     "test:usage": "WRITER_USAGE_VERBOSE=1 bun test test/writer/execution-usage-simulation.test.ts",
     "test:integration:llama": "bun run test/integration/runner.ts",
     "test:integration:foreground": "bun run test/integration/foreground.ts",
+    "test:integration:gemini": "bun run test/integration/gemini.ts",
     "check": "bunx tsc --noEmit",
     "lint": "oxlint src test",
     "format": "oxfmt --write src test",

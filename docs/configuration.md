@@ -269,6 +269,12 @@ kept together. A successful beat commit drops earlier transaction output from th
 Failed commits do not trigger that cleanup. Superseded drafts, old file reads, and old logs remain
 in the visible conversation but need not be replayed upstream.
 
+Turns carrying signed reasoning (including native Gemini signatures and OpenRouter reasoning
+details) are retained or omitted as a whole. A commit cannot discard earlier steps within an active
+signed turn. If that turn exceeds the history budget, start a new author turn or explicitly raise
+the budget; the filter never strips signatures to bypass provider validation. See
+[Google's signature replay requirements](https://ai.google.dev/gemini-api/docs/thought-signatures).
+
 Recent older author requests are carried as a bounded, verbatim brief, labeled as potentially
 superseded directions rather than story canon. This is not an inferred memory or a complete summary.
 Use `author_notes` for preferences that must survive indefinitely, for example:

@@ -57,6 +57,25 @@ from `config/llama.cpp.json`. The runner queries `/props` and uses the smaller o
 server context windows, caps output at one quarter of that window, and explicitly disables template
 thinking to match the foreground Pi session's `thinkingLevel: off`.
 
+## Gemini signature replay
+
+```sh
+bun run test:integration:gemini
+bun run test:integration:gemini --openrouter --high
+```
+
+These opt-in live tests default to Gemini 3.8 Flash. Google uses `GEMINI_API_KEY` or the ignored
+`gemini.test.key` file (`GEMINI_KEY_FILE` overrides its path). OpenRouter uses `OPENROUTER_API_KEY`
+or the API key in Pi's `auth.json`. Set `GEMINI_MODEL` to change the model, or
+`GEMINI_SERVICE_TIER=inherit` to test without the default Flex selection.
+
+The test generates two signed tool steps and synthetic commit receipts, then replays the same
+history without request policy, with policy, and with writer history filtering. It asserts that
+filtering retains the full signed turn and metadata. No manuscript is loaded or modified, and no
+tool executes. Output contains statuses only, never keys, signatures, or payloads. Provider errors
+(including 400 signature errors, 503 capacity errors, and timeouts) fail the test rather than being
+silently retried with signatures removed. Each run makes five billable requests if all steps pass.
+
 ## Legacy isolated engine
 
 This fixture runs the real isolated writer controller against an OpenAI-compatible llama.cpp server.

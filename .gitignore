@@ -4,4 +4,5 @@
 .writer/
 dist/
 node_modules/
+gemini.test.key
 test/integration/.runs/

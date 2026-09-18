@@ -25,6 +25,78 @@ const result = (id: string, text: string, isError = false): Message => ({
 });
 const config = defaultConfig.conversation;
 
+for (const provider of ["google", "openrouter"] as const) {
+  const signedCall = (id: string, commit = false): Message => {
+    const message = assistant("", [
+      {
+        id,
+        name: commit ? "writer_manage_active_beat" : "read",
+        arguments: commit ? { action: "commit" } : {},
+      },
+    ]);
+    if (message.role !== "assistant") throw new Error("Expected assistant");
+    message.provider = provider;
+    message.model = provider === "google" ? "gemini-3.8-flash" : "google/gemini-3.8-flash";
+    if (provider === "google") {
+      const call = message.content.find((part) => part.type === "toolCall")!;
+      call.thoughtSignature = "opaque-native-signature";
+    } else {
+      message.content.unshift({
+        type: "thinking",
+        thinking: "",
+        thinkingSignature: JSON.stringify([
+          {
+            type: "reasoning.encrypted",
+            data: "opaque-router-signature",
+            id,
+            format: "google-gemini-v1",
+          },
+        ]),
+      });
+    }
+    return message;
+  };
+
+  test(`${provider}: commit retains every signed step in the active turn without rewriting metadata`, () => {
+    const history = [
+      user("Execute all beats"),
+      signedCall("read"),
+      result("read", "PRIOR_STEP"),
+      signedCall("commit", true),
+      {
+        ...result("commit", "Committed"),
+        details: { beat: 1, complete: false, nextBeat: 2 },
+      } as Message,
+    ];
+    const before = JSON.stringify(history);
+    const selected = selectWriterHistory(history, config, "Beat 2 pending");
+    assert.deepEqual(selected.messages.slice(1), history);
+    assert.equal(JSON.stringify(history), before);
+    assertPairs(selected.messages);
+  });
+
+  test(`${provider}: a budget cannot silently remove an earlier signed tool step`, () => {
+    const history = [
+      user("Continue"),
+      signedCall("large"),
+      result("large", "x".repeat(70_000)),
+      signedCall("small"),
+      result("small", "small result"),
+    ];
+    assert.throws(() => selectWriterHistory(history, config, "context"), /complete signed turns/);
+    // A new author turn permits dropping the entire old chain, never a partial chain.
+    history.push(user("Continue from the filesystem"));
+    const selected = selectWriterHistory(history, config, "context");
+    assert.equal(
+      selected.messages.some(
+        (message) => message.role === "assistant" || message.role === "toolResult",
+      ),
+      false,
+    );
+    assertPairs(selected.messages);
+  });
+}
+
 function assertPairs(messages: Message[]) {
   const pending = new Set<string>();
   for (const message of messages) {
