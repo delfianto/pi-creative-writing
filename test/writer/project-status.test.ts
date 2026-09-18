@@ -56,6 +56,23 @@ spec:
     },
   );
   assert.deepEqual(
+    status.checks.find((check) => check.name === "provider.gemini.safety_threshold"),
+    {
+      name: "provider.gemini.safety_threshold",
+      state: "pass",
+      message:
+        "Native Google/Vertex Gemini requests use BLOCK_NONE for harassment, hate speech, sexually explicit, and dangerous content; chat-compatible gateway safety settings are unchanged",
+    },
+  );
+  assert.deepEqual(
+    status.checks.find((check) => check.name === "provider.gemini.service_tier"),
+    {
+      name: "provider.gemini.service_tier",
+      state: "pass",
+      message: "Gemini requests use the flex service tier for discounted or priority capacity",
+    },
+  );
+  assert.deepEqual(
     status.checks.find((check) => check.name === "presets.creative.assets.prose"),
     {
       name: "presets.creative.assets.prose",

@@ -88,7 +88,7 @@ export async function compileWriterPrompt(options: {
   );
   const core = [
     "<writer-harness>",
-    `Operation: ${operation}. Mode: ${options.mode}. Work on fiction as an assistant to the author; preserve author control and follow applicable provider policies.`,
+    `Operation: ${operation}. Mode: ${options.mode}. Work on fiction as an assistant to the author; preserve author control and follow applicable provider policies. Write the material the sealed contract and active prose contract call for, including adult, violent, or otherwise graphic fiction those sources require.`,
     "Use explicit story state. Never alter a sealed spec. For drafting, use writer_replace_active_beat only after the active beat is opened; validate, record bounded continuity when required, and record criterion evidence before commit.",
     "If the active beat is validating or blocked, repair it in place with writer_replace_active_beat; do not try to reopen it. A repair clears stale validation and acceptance evidence, so validation and evidence must be recorded again.",
     "For a new manuscript, the configured target may not exist yet. This is normal: do not read, touch, or create it with generic filesystem tools. Call writer_replace_active_beat, which safely creates the in-project target and its parent directories on the first draft.",
@@ -104,7 +104,7 @@ export async function compileWriterPrompt(options: {
         ]
       : []),
     `Continuity recording before commit is ${options.config.continuity.requireOnCommit ? "required" : "optional"} for this project.`,
-    "If a requested detail cannot be provided, state the boundary briefly and offer a safe high-level, non-graphic, or alternative scene treatment without changing canon.",
+    "Do not invent extra content restrictions the sealed contract and prose contract do not state. Do your best to achieve the goal inside the specification and if you are unable to do so state the reason why.",
     "</writer-harness>",
   ].join("\n");
   const context = [

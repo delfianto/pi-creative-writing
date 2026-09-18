@@ -1,6 +1,12 @@
 import path from "node:path";
 import { type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { loadConfig } from "../project/config.js";
+import { defaultConfig, loadConfig } from "../project/config.js";
+import {
+  applyGeminiRequestPolicy,
+  vertexServiceTierHeaders,
+  type GeminiRequestPolicy,
+} from "../project/gemini-request.js";
+import { applyGeminiSafetySettings, isGeminiModelId } from "../project/gemini-safety.js";
 import { loadSessionState } from "../project/session.js";
 import { assembleContext } from "../prompt/context.js";
 import { selectWriterHistory, serializedChars } from "../prompt/history.js";
@@ -109,18 +115,47 @@ export function registerConversationHooks(pi: ExtensionAPI): void {
     }
   });
 
+  pi.on("before_provider_headers", async (event, ctx) => {
+    if (ctx.model?.provider !== "google-vertex" || !isGeminiModelId(ctx.model.id)) return;
+    let policy: GeminiRequestPolicy = defaultConfig.provider.gemini;
+    try {
+      policy = (await loadConfig(ctx.cwd)).provider.gemini;
+    } catch {
+      policy = defaultConfig.provider.gemini;
+    }
+    const headers = vertexServiceTierHeaders(policy.serviceTier);
+    if (!headers) return;
+    for (const [name, value] of Object.entries(headers)) {
+      const present = Object.keys(event.headers).some(
+        (existing) => existing.toLowerCase() === name.toLowerCase(),
+      );
+      if (!present) event.headers[name] = value;
+    }
+  });
+
   pi.on("before_provider_request", async (event, ctx) => {
+    let policy: GeminiRequestPolicy = defaultConfig.provider.gemini;
+    try {
+      policy = (await loadConfig(ctx.cwd)).provider.gemini;
+    } catch {
+      policy = defaultConfig.provider.gemini;
+    }
+    const payload = applyGeminiRequestPolicy(event.payload, policy);
     try {
       const state = await loadSessionState(ctx.cwd);
-      if (!state.activeSpec) return;
+      if (!state.activeSpec) return payload === event.payload ? undefined : payload;
       const config = await loadConfig(ctx.cwd);
-      if (!config.conversation.enabled) return;
-      const payloadChars = serializedChars(event.payload);
+      if (!config.conversation.enabled) return payload === event.payload ? undefined : payload;
+      const payloadChars = serializedChars(payload);
       diagnostics.set(key(ctx), {
         ...diagnostics.get(key(ctx)),
         payloadChars,
         estimatedPayloadTokens: Math.ceil(payloadChars / 4),
         requestLimit: config.conversation.maxRequestChars,
+        geminiSafetyThreshold: policy.safetyThreshold,
+        geminiSafetyApplied:
+          applyGeminiSafetySettings(event.payload, policy.safetyThreshold) !== event.payload,
+        geminiServiceTier: policy.serviceTier,
       });
       if (payloadChars > config.conversation.maxRequestChars)
         throw new Error(
@@ -128,6 +163,8 @@ export function registerConversationHooks(pi: ExtensionAPI): void {
         );
     } catch (error) {
       stop(ctx, error);
+      return;
     }
+    return payload === event.payload ? undefined : payload;
   });
 }

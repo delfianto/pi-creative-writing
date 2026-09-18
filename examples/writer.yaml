@@ -45,6 +45,15 @@ execution:
   max_estimated_input_tokens: 16000
   max_output_tokens: 8192
   repair_attempts: 1
+provider:
+  gemini:
+    # BLOCK_NONE disables adjustable probability blocking on native Google/Vertex.
+    # Chat-compatible gateways retain their own settings. inherit leaves provider defaults.
+    # Model refusals and non-adjustable blocks still apply.
+    safety_threshold: BLOCK_NONE
+    # flex is 50% of standard Gemini rates on OpenRouter, Google AI Studio, and Vertex.
+    # Expect extra latency; inherit or standard leaves the provider's tier selection unchanged.
+    service_tier: flex
 # Override individual command prompts with YAML block strings. Omitted entries use the centralized
 # defaults in src/project/workflow-prompts.defaults.json. Overrides replace the whole template.
 # Keys: execute_next, execute_all, beat_edit, correction, polish, line_edit.

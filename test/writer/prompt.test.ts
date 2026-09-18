@@ -37,6 +37,10 @@ test("compiles a bounded, source-cited writer brief", async () => {
   assert.match(result.text, /Mode: draft/);
   assert.match(result.text, /Avoid purple prose/);
   assert.match(result.text, /\[\[Mara\]\] arrives/);
+  assert.match(result.text, /adult, violent, or otherwise graphic fiction/);
+  assert.match(result.text, /Do not invent extra content restrictions/);
+  assert.match(result.text, /Do your best to achieve the goal inside the specification/);
+  assert.doesNotMatch(result.text, /non-graphic/);
   assert.ok(result.sources.includes("prose.md"));
   assert.ok(result.estimatedTokens > 0);
 });

@@ -17,6 +17,18 @@ authoritative than the model's recollection.
 
 ## Main features
 
+### Gemini safety and Flex routing
+
+Interactive turns, isolated execution, and timeline bootstrap rewrite Gemini requests so the four
+adjustable harm categories use `BLOCK_NONE` by default on native Google/Vertex, and request the Flex
+capacity tier (about 50% of standard rates). Native Google SDK payloads get `config.safetySettings`
+and `config.serviceTier`; native Vertex also sends Flex PayGo headers; OpenRouter Gemini payloads
+get `service_tier`; their safety fields are left to the gateway. Explicit thresholds require
+native Google/Vertex. Flex trades latency and availability for that discount.
+Set `provider.gemini.service_tier: inherit` to keep the provider's existing tier selection, or
+`provider.gemini.safety_threshold: inherit` to leave safety filters at provider defaults. Google's
+non-adjustable core-harm blocks and model refusals still apply.
+
 ### Project-local operation
 
 Pi is launched from the writing project. Configuration, state, specs, lore, and manuscript paths

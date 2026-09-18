@@ -3,6 +3,18 @@ import path from "node:path";
 import { parse } from "yaml";
 import { WriterConfigError } from "../shared/errors.js";
 import {
+  defaultGeminiServiceTier,
+  geminiServiceTiers,
+  isGeminiServiceTier,
+  type GeminiServiceTier,
+} from "./gemini-request.js";
+import {
+  defaultGeminiSafetyThreshold,
+  geminiSafetyThresholds,
+  isGeminiSafetyThreshold,
+  type GeminiSafetyThreshold,
+} from "./gemini-safety.js";
+import {
   defaultWorkflowPrompts,
   parseWorkflowPrompts,
   type WorkflowPrompts,
@@ -43,6 +55,9 @@ export interface ConversationConfig {
   maxRequestChars: number;
   authorNotes: string;
 }
+export interface WriterProviderConfig {
+  gemini: { safetyThreshold: GeminiSafetyThreshold; serviceTier: GeminiServiceTier };
+}
 const instructionSlots: Record<ContextOperation, AssetSlot[]> = {
   spec: ["spec"],
   draft: ["prose"],
@@ -71,6 +86,7 @@ export interface WriterConfig {
   prompt: { maxTotalChars: number; maxInjectedChars: number; maxRuleChars: number };
   execution: WriterExecutionConfig;
   conversation: ConversationConfig;
+  provider: WriterProviderConfig;
   workflowPrompts: WorkflowPrompts;
   profiles: Record<ContextOperation, PromptProfile>;
   presets: Record<string, WriterPreset>;
@@ -126,6 +142,12 @@ export const defaultConfig: WriterConfig = {
     recentTurns: 2,
     maxRequestChars: 160_000,
     authorNotes: "",
+  },
+  provider: {
+    gemini: {
+      safetyThreshold: defaultGeminiSafetyThreshold,
+      serviceTier: defaultGeminiServiceTier,
+    },
   },
   workflowPrompts: defaultWorkflowPrompts,
   presets: {},
@@ -257,6 +279,36 @@ function presets(root: string, value: unknown): Record<string, WriterPreset> {
       ];
     }),
   );
+}
+
+function parseGeminiSafetyThreshold(raw: unknown): GeminiSafetyThreshold {
+  if (raw === undefined) return defaultGeminiSafetyThreshold;
+  if (raw === null) return "inherit";
+  if (!isGeminiSafetyThreshold(raw))
+    throw new WriterConfigError(
+      `provider.gemini.safety_threshold must be one of: ${geminiSafetyThresholds.join(", ")}, or null.`,
+    );
+  return raw;
+}
+
+function parseGeminiServiceTier(raw: unknown): GeminiServiceTier {
+  if (raw === undefined) return defaultGeminiServiceTier;
+  if (raw === null) return "inherit";
+  if (!isGeminiServiceTier(raw))
+    throw new WriterConfigError(
+      `provider.gemini.service_tier must be one of: ${geminiServiceTiers.join(", ")}, or null.`,
+    );
+  return raw;
+}
+
+function providerConfig(value: unknown): WriterProviderConfig {
+  const gemini = object(object(value ?? {}, "provider").gemini ?? {}, "provider.gemini");
+  return {
+    gemini: {
+      safetyThreshold: parseGeminiSafetyThreshold(gemini.safety_threshold),
+      serviceTier: parseGeminiServiceTier(gemini.service_tier),
+    },
+  };
 }
 
 export async function loadConfig(root: string): Promise<WriterConfig> {
@@ -408,6 +460,7 @@ export async function loadConfig(root: string): Promise<WriterConfig> {
       authorNotes:
         (conversation.author_notes as string | undefined) ?? defaultConfig.conversation.authorNotes,
     },
+    provider: providerConfig(source.provider),
     workflowPrompts: parseWorkflowPrompts(source.workflow_prompts),
     presets: presetConfig,
     spec: {

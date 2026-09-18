@@ -9,6 +9,7 @@ import {
   getConversationDiagnostics,
 } from "../../src/pi/conversation.js";
 import { loadConfig } from "../../src/project/config.js";
+import { geminiSafetySettings } from "../../src/project/gemini-safety.js";
 import { stream } from "@earendil-works/pi-ai/api/openai-completions";
 import { type Model } from "@earendil-works/pi-ai";
 
@@ -55,7 +56,8 @@ function harness(root: string) {
     ctx,
     controller,
     notices,
-    call: (name: string, event: any) => hooks.get(name)!(event, ctx),
+    call: (name: string, event: any, context: ExtensionContext = ctx) =>
+      hooks.get(name)!(event, context),
   };
 }
 
@@ -124,6 +126,139 @@ test("budget and config failures abort explicitly instead of falling back to unf
   );
   await other.call("context", { messages: [] });
   assert.equal(other.controller.signal.aborted, true);
+});
+
+test("before_provider_request applies native safety settings and requests Flex on both APIs", async () => {
+  const h = harness(await project());
+  const abortSignal = new AbortController().signal;
+  const native = {
+    model: "gemini-2.5-pro",
+    contents: [],
+    config: { abortSignal, maxOutputTokens: 1024 },
+  };
+  const rewritten = await h.call("before_provider_request", { payload: native });
+  assert.equal(rewritten.config.abortSignal, abortSignal);
+  assert.equal(rewritten.config.serviceTier, "flex");
+  assert.deepEqual(rewritten.config.safetySettings, geminiSafetySettings("BLOCK_NONE"));
+  const openrouter = {
+    model: "google/gemini-2.5-flash",
+    messages: [{ role: "user", content: "write" }],
+    stream: true,
+  };
+  const routed = await h.call("before_provider_request", { payload: openrouter });
+  assert.equal(routed.stream, true);
+  assert.equal(routed.service_tier, "flex");
+  assert.equal(routed.safety_settings, undefined);
+  assert.equal(getConversationDiagnostics(h.ctx)?.geminiSafetyApplied, false);
+  const other = { model: "anthropic/claude-sonnet-4", messages: [] };
+  assert.equal(await h.call("before_provider_request", { payload: other }), undefined);
+});
+
+test("Gemini safety rewrite still runs when conversation filtering is disabled", async () => {
+  const root = await project();
+  await writeFile(path.join(root, "writer.override.yaml"), "conversation:\n  enabled: false\n");
+  const h = harness(root);
+  const routed = await h.call("before_provider_request", {
+    payload: { model: "gemini-2.5-flash", contents: [], config: {} },
+  });
+  assert.equal(routed.config.serviceTier, "flex");
+  assert.deepEqual(routed.config.safetySettings, geminiSafetySettings("BLOCK_NONE"));
+});
+
+test("Gemini safety rewrite is skipped when the threshold is inherit", async () => {
+  const root = await project();
+  await writeFile(
+    path.join(root, "writer.override.yaml"),
+    "provider:\n  gemini:\n    safety_threshold: inherit\n",
+  );
+  const h = harness(root);
+  const payload = { model: "google/gemini-2.5-flash", messages: [] };
+  const routed = await h.call("before_provider_request", { payload });
+  assert.equal(routed.safety_settings, undefined);
+  assert.equal(routed.service_tier, "flex");
+});
+
+test("Gemini Flex routing is skipped when the service tier is inherit", async () => {
+  const root = await project();
+  await writeFile(
+    path.join(root, "writer.override.yaml"),
+    "provider:\n  gemini:\n    safety_threshold: inherit\n    service_tier: inherit\n",
+  );
+  const h = harness(root);
+  const payload = { model: "google/gemini-2.5-flash", messages: [] };
+  assert.equal(await h.call("before_provider_request", { payload }), undefined);
+});
+
+test("Vertex Gemini Flex requests receive PayGo headers", async () => {
+  const h = harness(await project());
+  const headers: Record<string, string | null> = {};
+  await h.call("before_provider_headers", { headers }, {
+    ...h.ctx,
+    model: { provider: "google-vertex", id: "gemini-2.5-flash" },
+  } as ExtensionContext);
+  assert.equal(headers["X-Vertex-AI-LLM-Shared-Request-Type"], "flex");
+  assert.equal(headers["X-Vertex-AI-LLM-Request-Type"], "shared");
+  const ignored: Record<string, string | null> = {};
+  await h.call("before_provider_headers", { headers: ignored }, {
+    ...h.ctx,
+    model: { provider: "openrouter", id: "google/gemini-2.5-flash" },
+  } as ExtensionContext);
+  assert.deepEqual(ignored, {});
+});
+
+test("Vertex headers preserve explicit values and deletion markers regardless of casing", async () => {
+  const h = harness(await project());
+  for (const value of ["priority", null]) {
+    const headers = {
+      "x-vertex-ai-llm-shared-request-type": value,
+      "X-VERTEX-AI-LLM-REQUEST-TYPE": null,
+      "x-server-timeout": "120",
+    };
+    const before = { ...headers };
+    await h.call("before_provider_headers", { headers }, {
+      ...h.ctx,
+      model: { provider: "google-vertex", id: "gemini-2.5-flash" },
+    } as ExtensionContext);
+    assert.deepEqual(headers, before);
+  }
+});
+
+test("OpenAI-compatible adapter sends Flex without unsupported safety fields", async () => {
+  const h = harness(await project());
+  let body: { safety_settings?: unknown; service_tier?: unknown } | undefined;
+  const model: Model<"openai-completions"> = {
+    id: "google/gemini-2.5-flash",
+    name: "Gemini",
+    api: "openai-completions",
+    provider: "openrouter",
+    baseUrl: "https://example.invalid/v1",
+    reasoning: false,
+    input: ["text"],
+    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    contextWindow: 128_000,
+    maxTokens: 100,
+  };
+  await stream(
+    model,
+    { messages: [{ role: "user", content: "write", timestamp: 1 }] },
+    {
+      apiKey: "test-key",
+      maxRetries: 0,
+      onPayload: async (payload) => {
+        const next = await h.call("before_provider_request", { payload });
+        return next ?? payload;
+      },
+      fetch: async (_url, init) => {
+        body = JSON.parse(String(init?.body));
+        return new Response("data: [DONE]\n\n", {
+          status: 200,
+          headers: { "content-type": "text/event-stream" },
+        });
+      },
+    },
+  ).result();
+  assert.equal(body?.safety_settings, undefined);
+  assert.equal(body?.service_tier, "flex");
 });
 
 test("provider request guard counts system and tool schemas as well as history", async () => {

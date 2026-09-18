@@ -8,9 +8,10 @@ The model is a candidate-prose and analysis engine. It does not own canon, the a
 state transitions, validation results, or the acceptance ledger. Those facts are reconstructed from
 files for every command or tool call.
 
-Pi owns `AGENTS.md` discovery, loaded skills, provider policy, and conversation context. During an
-active writer operation, a selected `system` asset may replace Pi's base system prompt for that
-turn. The extension reconstructs Pi-managed project context and skills after the replacement, then
+Pi owns `AGENTS.md` discovery, loaded skills, and conversation context. The extension rewrites
+native Google/Vertex Gemini payloads to configure adjustable safety filters; model refusals and non-adjustable
+core-harm blocks remain with the provider. During an active writer operation, a selected `system`
+asset may replace Pi's base system prompt for that turn. The extension reconstructs Pi-managed project context and skills after the replacement, then
 injects one bounded `<writer-harness>` message during Pi's `before_agent_start` event. Dynamic story
 state is never appended to the system prompt. Pi may load instruction files from both an enclosing
 vault and the nested writing project; see [Pi context files and selective skills](pi-context.md) for
@@ -24,7 +25,7 @@ module lives with the capability that owns it:
 
 | Area | Modules | Responsibility |
 |---|---|---|
-| Project state | `project/config.ts`, `workspace.ts`, `session.ts`, `audit.ts`, `spec-discovery.ts` | Resolve project-relative configuration, persistent selections, workspace readiness, and available specs. |
+| Project state | `project/config.ts`, `gemini-safety.ts`, `gemini-request.ts`, `workspace.ts`, `session.ts`, `audit.ts`, `spec-discovery.ts` | Resolve project-relative configuration, persistent selections, workspace readiness, Gemini request safety and Flex-tier policy, and available specs. |
 | Writing workflow | `workflow/spec.ts`, `transaction.ts`, `state-machine.ts`, `markers.ts`, `draft.ts`, `validation.ts` | Enforce sealed contracts, ledger transitions, canonical manuscript addressing, guarded writes, and mechanical validation. |
 | Prompt assembly | `prompt/compiler.ts`, `context.ts`, `operation.ts`, `system.ts`, `turn.ts` | Select an operation, apply base-prompt replacement, and compile bounded, source-cited context and supplemental instruction assets. |
 | Timeline domain | `timeline/model.ts`, `discovery.ts`, `continuity.ts`, `retrieval.ts`, `audit.ts`, `repository.ts`, `render.ts` | Normalize, incrementally update, persist, query, render, and audit derived continuity without depending on command routing. |
@@ -247,8 +248,14 @@ job. Normal Pi session controls and usage tracking apply.
 The `context` hook selects a bounded outgoing message list without mutating the session transcript.
 Fresh filesystem beat context and bounded verbatim author directions accompany the latest request
 and complete tool-call/result groups. Successful commits form cleanup boundaries. Selection is
-deterministic and uses no model-generated memory. The `before_provider_request` hook measures the
-serialized payload and aborts oversized requests, including excess system or tool-schema content.
+deterministic and uses no model-generated memory. The `before_provider_request` hook rewrites Gemini payloads so adjustable safety
+filters use the configured threshold (default `BLOCK_NONE`) on native Google/Vertex and so Flex capacity is requested
+(default `service_tier: flex`) on native Google/Vertex SDK requests and OpenRouter's
+OpenAI-compatible body. Chat-compatible safety fields are left unchanged because gateways do not
+share a documented safety-settings contract. Vertex Flex also requires `before_provider_headers` to set
+`X-Vertex-AI-LLM-Shared-Request-Type`. The same hook then measures the serialized payload and
+aborts oversized requests, including excess system or tool-schema content. Isolated timeline and
+execution `complete()` calls pass the same rewriter as `onPayload` and Vertex Flex headers.
 Hooks abort explicitly on policy failures because Pi catches extension exceptions and could otherwise
 send the original unfiltered context. Automatic compaction is cancelled in bounded writer sessions
 to avoid a separate full-history summarization request; manual compaction remains author-controlled.

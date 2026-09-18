@@ -9,6 +9,7 @@ import {
   validateActiveBeat,
 } from "../workflow/beat-transaction.js";
 import { invalidateBeatVerification, transitionLedgerBeat } from "../workflow/spec.js";
+import { isolatedGeminiRequestOptions } from "../project/gemini-request.js";
 import { loadActiveTransaction } from "../workflow/transaction.js";
 import { recordBeatContinuity } from "../timeline/continuity.js";
 import { parseBeatCandidate, writerSubmitBeatTool } from "./candidate.js";
@@ -119,6 +120,10 @@ export async function executeActiveBeat(options: {
           toolChoice: "auto",
           cacheRetention: "short",
           sessionId: sessionId(options.ctx.cwd, transaction.spec.path),
+          ...isolatedGeminiRequestOptions(
+            options.model.provider,
+            transaction.config.provider.gemini,
+          ),
         },
       );
     } catch (error) {

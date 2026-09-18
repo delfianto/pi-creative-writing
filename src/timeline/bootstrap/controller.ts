@@ -1,5 +1,6 @@
 import { type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { loadConfig } from "../../project/config.js";
+import { isolatedGeminiRequestOptions } from "../../project/gemini-request.js";
 import { auditTimeline } from "../audit.js";
 import { createPiTimelineAnalyzer } from "./analyzer.js";
 import { runTimelineBootstrap } from "./service.js";
@@ -59,6 +60,7 @@ export class TimelineBootstrapController {
     const analyzer = await this.dependencies.createAnalyzer({
       model: ctx.model,
       modelRegistry: ctx.modelRegistry,
+      ...isolatedGeminiRequestOptions(ctx.model.provider, config.provider.gemini),
     });
     const controller = new AbortController();
     const job: TimelineBootstrapJob = { controller, completion: Promise.resolve() };

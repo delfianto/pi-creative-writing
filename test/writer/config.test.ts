@@ -23,6 +23,38 @@ test("uses defaults when writer.yaml is absent", async () => {
     maxContextChars: 10_000,
     requireOnCommit: false,
   });
+  assert.deepEqual(config.provider, {
+    gemini: { safetyThreshold: "BLOCK_NONE", serviceTier: "flex" },
+  });
+});
+
+test("loads and validates Gemini safety thresholds", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
+  await mkdir(path.join(root, ".pi"));
+  const configPath = path.join(root, ".pi", "writer.yaml");
+  await writeFile(configPath, "provider:\n  gemini:\n    safety_threshold: OFF\n");
+  assert.equal((await loadConfig(root)).provider.gemini.safetyThreshold, "OFF");
+  await writeFile(configPath, "provider:\n  gemini:\n    safety_threshold: inherit\n");
+  assert.equal((await loadConfig(root)).provider.gemini.safetyThreshold, "inherit");
+  await writeFile(configPath, "provider:\n  gemini:\n    safety_threshold: null\n");
+  assert.equal((await loadConfig(root)).provider.gemini.safetyThreshold, "inherit");
+  await writeFile(configPath, "provider:\n  gemini:\n    safety_threshold: BLOCK_EVERYTHING\n");
+  await assert.rejects(() => loadConfig(root), /provider\.gemini\.safety_threshold must be one of/);
+});
+
+test("loads and validates Gemini service tiers", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
+  await mkdir(path.join(root, ".pi"));
+  const configPath = path.join(root, ".pi", "writer.yaml");
+  await writeFile(configPath, "provider:\n  gemini:\n    service_tier: priority\n");
+  assert.equal((await loadConfig(root)).provider.gemini.serviceTier, "priority");
+  assert.equal((await loadConfig(root)).provider.gemini.safetyThreshold, "BLOCK_NONE");
+  await writeFile(configPath, "provider:\n  gemini:\n    service_tier: inherit\n");
+  assert.equal((await loadConfig(root)).provider.gemini.serviceTier, "inherit");
+  await writeFile(configPath, "provider:\n  gemini:\n    service_tier: null\n");
+  assert.equal((await loadConfig(root)).provider.gemini.serviceTier, "inherit");
+  await writeFile(configPath, "provider:\n  gemini:\n    service_tier: turbo\n");
+  await assert.rejects(() => loadConfig(root), /provider\.gemini\.service_tier must be one of/);
 });
 
 test("loads and validates isolated execution limits", async () => {
