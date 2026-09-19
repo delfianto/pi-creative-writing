@@ -139,6 +139,22 @@ test("loads and validates the OpenRouter service tier override", async () => {
   await assert.rejects(() => loadConfig(root), /provider\.gemini\.or_service_tier must be one of/);
 });
 
+test("loads and validates the writer log level", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
+  await mkdir(path.join(root, ".pi"));
+  const configPath = path.join(root, ".pi", "writer.yaml");
+  await writeFile(configPath, "logs:\n  level: full\n");
+  assert.equal((await loadConfig(root)).logs.level, "full");
+  await writeFile(configPath, "logs:\n  level: off\n");
+  assert.equal((await loadConfig(root)).logs.level, "off");
+  await writeFile(configPath, "logs:\n  level: null\n");
+  assert.equal((await loadConfig(root)).logs.level, "errors");
+  await writeFile(configPath, "logs: {}\n");
+  assert.equal((await loadConfig(root)).logs.level, "errors");
+  await writeFile(configPath, "logs:\n  level: verbose\n");
+  await assert.rejects(() => loadConfig(root), /logs\.level must be one of/);
+});
+
 test("loads and validates isolated execution limits", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
   await mkdir(path.join(root, ".pi"));

@@ -10,9 +10,15 @@ import {
 } from "../workflow/beat-transaction.js";
 import { invalidateBeatVerification, transitionLedgerBeat } from "../workflow/spec.js";
 import { isolatedGeminiRequestOptions } from "../project/gemini-request.js";
+import { writeWriterLog } from "../project/logs.js";
 import { loadActiveTransaction } from "../workflow/transaction.js";
 import { recordBeatContinuity } from "../timeline/continuity.js";
-import { parseBeatCandidate, writerSubmitBeatTool } from "./candidate.js";
+import {
+  isRefusalError,
+  parseBeatCandidate,
+  refusalErrorPrefix,
+  writerSubmitBeatTool,
+} from "./candidate.js";
 import { buildExecutionPrompt } from "./prompt.js";
 import {
   type WriterBeatCandidate,
@@ -99,13 +105,40 @@ export async function executeActiveBeat(options: {
   transaction = await loadActiveTransaction(options.ctx.cwd);
   const beat = transaction.beatIndex + 1;
   const attempts = 1 + transaction.config.execution.repairAttempts;
+  const logLevel = transaction.config.logs.level;
+  const logModel = `${options.model.provider}/${options.model.id}`;
   let repair: { diagnostics: string[]; priorOutput?: string } | undefined;
   let overInputBudget = false;
+  const logAttempt = async (attempt: WriterExecutionAttempt, payload?: unknown): Promise<void> => {
+    await writeWriterLog(options.ctx.cwd, logLevel, {
+      event: "execution-attempt",
+      severity: attempt.outcome === "candidate" ? "info" : "error",
+      fields: {
+        beat: attempt.beat,
+        attempt: attempt.attempt,
+        outcome: attempt.outcome,
+        model: logModel,
+      },
+      error: attempt.error,
+      usage: attempt.usage
+        ? {
+            input: attempt.usage.input + attempt.usage.cacheRead + attempt.usage.cacheWrite,
+            output: attempt.usage.output,
+            total: attempt.usage.totalTokens,
+          }
+        : undefined,
+      payload,
+    });
+  };
   for (let index = 0; index < attempts; index++) {
     throwIfAborted(options.signal);
     const prompt = await buildExecutionPrompt(options.ctx.cwd, repair);
     const maxOutputTokens = Math.min(prompt.maxOutputTokens, options.model.maxTokens);
     let response;
+    const isolated = isolatedGeminiRequestOptions(
+      options.model.provider,
+      transaction.config.provider.gemini,
+    );
     try {
       response = await options.ctx.modelRegistry.complete(
         options.model,
@@ -120,24 +153,30 @@ export async function executeActiveBeat(options: {
           toolChoice: "auto",
           cacheRetention: "short",
           sessionId: sessionId(options.ctx.cwd, transaction.spec.path),
-          ...isolatedGeminiRequestOptions(
-            options.model.provider,
-            transaction.config.provider.gemini,
-          ),
+          onPayload: (payload: unknown) => {
+            const next = isolated.onPayload(payload);
+            void writeWriterLog(options.ctx.cwd, logLevel, {
+              event: "request",
+              severity: "info",
+              fields: { kind: "execution", beat, model: logModel },
+              payload: next,
+            });
+            return next;
+          },
+          ...(isolated.headers ? { headers: isolated.headers } : {}),
         },
       );
     } catch (error) {
-      await options.onAttempt(
-        {
-          beat,
-          attempt: index + 1,
-          estimatedInputTokens: prompt.estimatedInputTokens,
-          maxOutputTokens,
-          outcome: "error",
-          error: (error as Error).message,
-        },
-        prompt.omittedSources,
-      );
+      const attempt: WriterExecutionAttempt = {
+        beat,
+        attempt: index + 1,
+        estimatedInputTokens: prompt.estimatedInputTokens,
+        maxOutputTokens,
+        outcome: "error",
+        error: (error as Error).message,
+      };
+      await options.onAttempt(attempt, prompt.omittedSources);
+      await logAttempt(attempt);
       throw error;
     }
     overInputBudget ||=
@@ -145,18 +184,17 @@ export async function executeActiveBeat(options: {
       transaction.config.execution.maxEstimatedInputTokens;
     if (response.stopReason === "error" || response.stopReason === "aborted") {
       const message = response.errorMessage ?? `Writer generation ${response.stopReason}.`;
-      await options.onAttempt(
-        {
-          beat,
-          attempt: index + 1,
-          estimatedInputTokens: prompt.estimatedInputTokens,
-          maxOutputTokens,
-          usage: response.usage,
-          outcome: "error",
-          error: message,
-        },
-        prompt.omittedSources,
-      );
+      const attempt: WriterExecutionAttempt = {
+        beat,
+        attempt: index + 1,
+        estimatedInputTokens: prompt.estimatedInputTokens,
+        maxOutputTokens,
+        usage: response.usage,
+        outcome: "error",
+        error: message,
+      };
+      await options.onAttempt(attempt, prompt.omittedSources);
+      await logAttempt(attempt, response);
       throw new Error(message);
     }
     let candidate;
@@ -168,22 +206,26 @@ export async function executeActiveBeat(options: {
       );
     } catch (error) {
       const message = (error as Error).message;
-      await options.onAttempt(
-        {
-          beat,
-          attempt: index + 1,
-          estimatedInputTokens: prompt.estimatedInputTokens,
-          maxOutputTokens,
-          usage: response.usage,
-          outcome: "invalid-output",
-          error: message,
-        },
-        prompt.omittedSources,
-      );
+      const refused = isRefusalError(error);
+      const attempt: WriterExecutionAttempt = {
+        beat,
+        attempt: index + 1,
+        estimatedInputTokens: prompt.estimatedInputTokens,
+        maxOutputTokens,
+        usage: response.usage,
+        outcome: refused ? "refused" : "invalid-output",
+        error: message,
+      };
+      await options.onAttempt(attempt, prompt.omittedSources);
+      await logAttempt(attempt, response);
       repair = { diagnostics: [message], priorOutput: priorOutput(response) };
       if (index + 1 === attempts) {
         await blockValidatingBeat(options.ctx.cwd);
-        throw new Error(`Beat ${beat} produced invalid structured output: ${message}`);
+        throw new Error(
+          refused
+            ? `Beat ${beat} was refused by the model: ${message.slice(refusalErrorPrefix.length + 2, refusalErrorPrefix.length + 202)}`
+            : `Beat ${beat} produced invalid structured output: ${message}`,
+        );
       }
       continue;
     }
@@ -207,18 +249,17 @@ export async function executeActiveBeat(options: {
     }
     if (!validation.ok) {
       const diagnostics = [...validation.errors, ...validation.warnings];
-      await options.onAttempt(
-        {
-          beat,
-          attempt: index + 1,
-          estimatedInputTokens: prompt.estimatedInputTokens,
-          maxOutputTokens,
-          usage: response.usage,
-          outcome: "validation-failed",
-          error: diagnostics.join(" | ") || validation.status,
-        },
-        prompt.omittedSources,
-      );
+      const attempt: WriterExecutionAttempt = {
+        beat,
+        attempt: index + 1,
+        estimatedInputTokens: prompt.estimatedInputTokens,
+        maxOutputTokens,
+        usage: response.usage,
+        outcome: "validation-failed",
+        error: diagnostics.join(" | ") || validation.status,
+      };
+      await options.onAttempt(attempt, prompt.omittedSources);
+      await logAttempt(attempt);
       repair = { diagnostics };
       if (index + 1 === attempts) {
         await blockValidatingBeat(options.ctx.cwd);
@@ -226,17 +267,16 @@ export async function executeActiveBeat(options: {
       }
       continue;
     }
-    await options.onAttempt(
-      {
-        beat,
-        attempt: index + 1,
-        estimatedInputTokens: prompt.estimatedInputTokens,
-        maxOutputTokens,
-        usage: response.usage,
-        outcome: "candidate",
-      },
-      prompt.omittedSources,
-    );
+    const successAttempt: WriterExecutionAttempt = {
+      beat,
+      attempt: index + 1,
+      estimatedInputTokens: prompt.estimatedInputTokens,
+      maxOutputTokens,
+      usage: response.usage,
+      outcome: "candidate",
+    };
+    await options.onAttempt(successAttempt, prompt.omittedSources);
+    await logAttempt(successAttempt);
     throwIfAborted(options.signal);
     const committed = await commitActiveBeat(options.ctx.cwd);
     return { beat, complete: committed.complete, repaired: index > 0, overInputBudget };

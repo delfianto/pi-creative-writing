@@ -32,6 +32,15 @@ filters at provider defaults (`safety_threshold_value` picks the threshold when 
 `provider.gemini.or_service_tier: inherit` to keep OpenRouter's tier selection. Google's
 non-adjustable core-harm blocks and model refusals still apply.
 
+### Writer logs and refusal classification
+
+Failures (stream errors, model refusals, invalid outputs, validation failures) append readable
+entries with usage and the failed request payload to `.pi/logs/writer-YYYY-MM-DD.log`;
+`logs.level` controls the volume (`off`, `errors` by default, `attempts`, `full` for full request
+dumps). A text-only response with refusal phrasing and no tool call is classified as a `refused`
+attempt — a sampled model decision, distinct from `invalid-output` — and the execution repair
+loop re-samples it.
+
 ### Project-local operation
 
 Pi is launched from the writing project. Configuration, state, specs, lore, and manuscript paths

@@ -1,4 +1,10 @@
-import { Type, type AssistantMessage, type Tool, type ToolCall } from "@earendil-works/pi-ai";
+import {
+  Type,
+  type AssistantMessage,
+  type TextContent,
+  type Tool,
+  type ToolCall,
+} from "@earendil-works/pi-ai";
 import { type WriterBeatCandidate, type WriterContinuityCandidate } from "./types.js";
 
 const stringArray = () => Type.Array(Type.String());
@@ -93,6 +99,35 @@ function continuity(value: unknown): WriterContinuityCandidate | undefined {
   };
 }
 
+// Model-level refusals arrive as a text-only assistant message (no tool call). They are
+// sampled, not decided: the same prompt can pass or refuse depending on the generation
+// sample, so they surface as repairable attempt failures, not hard errors.
+const refusalPatterns: RegExp[] = [
+  /\b(?:i\s+(?:cannot|can't|can\s+not|will\s+not)|i(?:'m|am)\s+unable\s+to)\s+(?:fulfil\w*|comply|assist|help|generate|create|produce|write|perform|engage|provide|continue)\b/i,
+  /(?:against|violates?)\s+(?:my|the|our)\s+(?:safety|usage|content)\s+(?:guidelines|policies?|policy)/i,
+  /(?:safety|content)\s+(?:guidelines|policies?|filters?|systems?)\s+(?:prevent|prohibit|block|do(?:es)?\s+not\s+(?:allow|permit))\b/i,
+  /under my safety (?:guidelines|policies?)/i,
+];
+
+/** Returns an excerpt of the refusal text when the response is a text-only model refusal. */
+export function detectRefusal(response: AssistantMessage): string | undefined {
+  const hasToolCall = response.content.some((block) => block.type === "toolCall");
+  if (hasToolCall) return undefined;
+  const text = response.content
+    .filter((block): block is TextContent => block.type === "text")
+    .map((block) => block.text)
+    .join("\n");
+  if (!text.trim()) return undefined;
+  if (!refusalPatterns.some((pattern) => pattern.test(text))) return undefined;
+  return text.replace(/\s+/g, " ").trim().slice(0, 160);
+}
+
+export const refusalErrorPrefix = "Model refused the beat request";
+
+export function isRefusalError(error: unknown): boolean {
+  return error instanceof Error && error.message.startsWith(refusalErrorPrefix);
+}
+
 export function parseBeatCandidate(
   response: AssistantMessage,
   criteriaCount: number,
@@ -101,10 +136,15 @@ export function parseBeatCandidate(
   const calls = response.content.filter(
     (item): item is ToolCall => item.type === "toolCall" && item.name === writerSubmitBeatTool.name,
   );
-  if (calls.length !== 1)
+  if (calls.length !== 1) {
+    if (calls.length === 0) {
+      const refusal = detectRefusal(response);
+      if (refusal) throw new Error(`${refusalErrorPrefix}: "${refusal}"`);
+    }
     throw new Error(
       `Expected exactly one ${writerSubmitBeatTool.name} call; received ${calls.length}.`,
     );
+  }
   const args = record(calls[0].arguments, writerSubmitBeatTool.name);
   exactKeys(
     args,

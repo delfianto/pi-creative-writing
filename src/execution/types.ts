@@ -32,7 +32,7 @@ export interface WriterExecutionAttempt {
   estimatedInputTokens: number;
   maxOutputTokens: number;
   usage?: Usage;
-  outcome: "candidate" | "invalid-output" | "validation-failed" | "error";
+  outcome: "candidate" | "invalid-output" | "refused" | "validation-failed" | "error";
   error?: string;
 }
 

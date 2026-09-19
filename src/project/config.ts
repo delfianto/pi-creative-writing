@@ -10,6 +10,12 @@ import {
   type GeminiServiceTier,
 } from "./gemini-request.js";
 import {
+  defaultWriterLogLevel,
+  isWriterLogLevel,
+  writerLogLevels,
+  type WriterLogLevel,
+} from "./logs.js";
+import {
   defaultGeminiSafetyThreshold,
   geminiSafetyThresholds,
   isGeminiSafetyThreshold,
@@ -95,6 +101,7 @@ export interface WriterConfig {
   execution: WriterExecutionConfig;
   conversation: ConversationConfig;
   provider: WriterProviderConfig;
+  logs: { level: WriterLogLevel };
   workflowPrompts: WorkflowPrompts;
   profiles: Record<ContextOperation, PromptProfile>;
   presets: Record<string, WriterPreset>;
@@ -158,6 +165,7 @@ export const defaultConfig: WriterConfig = {
       openrouterServiceTier: defaultGeminiOpenrouterServiceTier,
     },
   },
+  logs: { level: defaultWriterLogLevel },
   workflowPrompts: defaultWorkflowPrompts,
   presets: {},
   spec: { requireSealed: true, validator: null, calloutType: "tip", calloutSeparator: ", " },
@@ -369,6 +377,14 @@ function providerConfig(value: unknown): WriterProviderConfig {
   };
 }
 
+function logsConfig(value: unknown): { level: WriterLogLevel } {
+  const logs = object(value ?? {}, "logs");
+  const level = logs.level ?? defaultWriterLogLevel;
+  if (!isWriterLogLevel(level))
+    throw new WriterConfigError(`logs.level must be one of: ${writerLogLevels.join(", ")}.`);
+  return { level };
+}
+
 export async function loadConfig(root: string): Promise<WriterConfig> {
   const configPath = path.join(root, ".pi", "writer.yaml");
   const overridePath = path.join(root, "writer.override.yaml");
@@ -519,6 +535,7 @@ export async function loadConfig(root: string): Promise<WriterConfig> {
         (conversation.author_notes as string | undefined) ?? defaultConfig.conversation.authorNotes,
     },
     provider: providerConfig(source.provider),
+    logs: logsConfig(source.logs),
     workflowPrompts: parseWorkflowPrompts(source.workflow_prompts),
     presets: presetConfig,
     spec: {

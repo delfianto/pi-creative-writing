@@ -102,6 +102,7 @@ test("entry point registers one command, guarded tools, and lifecycle hooks", ()
       "context",
       "before_provider_headers",
       "before_provider_request",
+      "message_end",
       "session_start",
       "session_shutdown",
     ],

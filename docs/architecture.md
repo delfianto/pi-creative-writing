@@ -25,7 +25,7 @@ module lives with the capability that owns it:
 
 | Area | Modules | Responsibility |
 |---|---|---|
-| Project state | `project/config.ts`, `gemini-safety.ts`, `gemini-request.ts`, `workspace.ts`, `session.ts`, `audit.ts`, `spec-discovery.ts` | Resolve project-relative configuration, persistent selections, workspace readiness, Gemini request safety and Flex-tier policy, and available specs. |
+| Project state | `project/config.ts`, `gemini-safety.ts`, `gemini-request.ts`, `logs.ts`, `workspace.ts`, `session.ts`, `audit.ts`, `spec-discovery.ts` | Resolve project-relative configuration, persistent selections, workspace readiness, Gemini request safety and route-scoped service-tier policy, writer logs, and available specs. |
 | Writing workflow | `workflow/spec.ts`, `transaction.ts`, `state-machine.ts`, `markers.ts`, `draft.ts`, `validation.ts` | Enforce sealed contracts, ledger transitions, canonical manuscript addressing, guarded writes, and mechanical validation. |
 | Prompt assembly | `prompt/compiler.ts`, `context.ts`, `operation.ts`, `system.ts`, `turn.ts` | Select an operation, apply base-prompt replacement, and compile bounded, source-cited context and supplemental instruction assets. |
 | Timeline domain | `timeline/model.ts`, `discovery.ts`, `continuity.ts`, `retrieval.ts`, `audit.ts`, `repository.ts`, `render.ts` | Normalize, incrementally update, persist, query, render, and audit derived continuity without depending on command routing. |

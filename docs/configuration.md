@@ -426,6 +426,21 @@ case-insensitively, including Pi's explicit `null` deletion markers. The same re
 unchanged. `/writer config` reports the effective values. An older OpenRouter-only Flex extension
 is redundant once this package is loaded; disable it to avoid double-handling.
 
+## `logs`
+
+The writer keeps readable daily logs under `.pi/logs` (`writer-YYYY-MM-DD.log`, one line per
+event, plus JSON request dumps under `.pi/logs/requests/`). Logging never blocks or fails the
+writer flow.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `logs.level` | `errors` | `off` logs nothing. `errors` logs failures: stream errors, model refusals, invalid outputs, validation failures, request-guard aborts — with usage, the provider error text, and the failed request dumped as JSON. `attempts` also logs every isolated execution attempt and conversation request summary. `full` additionally dumps every provider request payload as JSON. |
+
+Model refusals (a text-only response with no `writer_submit_beat` call and refusal phrasing) are
+classified as `refused` attempts, distinct from `invalid-output`, and carry the refusal excerpt in
+the attempt error. Refusals are sampled model decisions, not filter blocks: the same prompt can
+pass or refuse across attempts, so repair attempts genuinely help.
+
 ## `profiles`
 
 Profiles decide which story context classes an operation may receive. Omitted operations or flags

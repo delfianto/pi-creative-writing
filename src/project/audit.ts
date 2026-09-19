@@ -82,6 +82,14 @@ export async function inspectProject(root: string): Promise<ProjectStatus> {
           ? "Gemini service tier left at provider defaults"
           : `Gemini service tiers: direct Google/Vertex requests use ${serviceTier}, OpenRouter-routed requests use ${openrouterServiceTier}; other chat-compatible gateways are never sent a tier`,
     });
+    checks.push({
+      name: "logs.level",
+      state: "pass",
+      message:
+        config.logs.level === "off"
+          ? "Writer logs disabled"
+          : `Writer logs capture ${config.logs.level === "errors" ? "failures" : config.logs.level === "attempts" ? "every execution attempt" : "every request and response payload"} in .pi/logs`,
+    });
   } catch (error) {
     checks.push({
       name: "configuration",

@@ -10,6 +10,7 @@ import {
   type GeminiRequestPolicy,
 } from "../project/gemini-request.js";
 import { applyGeminiSafetySettings, isGeminiModelId } from "../project/gemini-safety.js";
+import { writeWriterLog } from "../project/logs.js";
 import { loadSessionState } from "../project/session.js";
 import { selectWriterHistory, serializedChars } from "../prompt/history.js";
 import { loadLedger, loadSpec, ledgerPathFor, loadLedgerBeatCheckpoint } from "../workflow/spec.js";
@@ -156,10 +157,17 @@ export function registerConversationHooks(pi: ExtensionAPI): void {
     }
     const provider = ctx.model?.provider;
     const payload = applyGeminiRequestPolicy(event.payload, policy, provider);
+    let logLevel = defaultConfig.logs.level;
+    try {
+      logLevel = (await loadConfig(ctx.cwd)).logs.level;
+    } catch {
+      // Config errors surface through the writer context flow below.
+    }
     try {
       const state = await loadSessionState(ctx.cwd);
       if (!state.activeSpec) return payload === event.payload ? undefined : payload;
       const config = await loadConfig(ctx.cwd);
+      logLevel = config.logs.level;
       if (!config.conversation.enabled) return payload === event.payload ? undefined : payload;
       const payloadChars = serializedChars(payload);
       const route = geminiRequestRoute(event.payload, provider);
@@ -181,14 +189,66 @@ export function registerConversationHooks(pi: ExtensionAPI): void {
             provider,
           ) !== event.payload,
       });
-      if (payloadChars > config.conversation.maxRequestChars)
-        throw new Error(
+      void writeWriterLog(ctx.cwd, logLevel, {
+        event: "request",
+        severity: "info",
+        fields: {
+          kind: "conversation",
+          route,
+          model: provider && ctx.model ? `${provider}/${ctx.model.id}` : undefined,
+        },
+        payload,
+      });
+      if (payloadChars > config.conversation.maxRequestChars) {
+        const error = new Error(
           `Serialized provider request is ${payloadChars} characters, above conversation.max_request_chars (${config.conversation.maxRequestChars}). Inspect /writer context status; reduce current input, system assets, or tool output, or explicitly raise the budget.`,
         );
+        await writeWriterLog(ctx.cwd, logLevel, {
+          event: "request-guard",
+          severity: "error",
+          fields: {
+            route,
+            model: provider && ctx.model ? `${provider}/${ctx.model.id}` : undefined,
+            payloadChars,
+            limit: config.conversation.maxRequestChars,
+          },
+          error: error.message,
+          payload,
+        });
+        throw error;
+      }
     } catch (error) {
       stop(ctx, error);
       return;
     }
     return payload === event.payload ? undefined : payload;
+  });
+
+  pi.on("message_end", async (event, ctx) => {
+    const message = event.message;
+    if (message?.role !== "assistant" || message.stopReason !== "error") return;
+    let logLevel = defaultConfig.logs.level;
+    try {
+      logLevel = (await loadConfig(ctx.cwd)).logs.level;
+    } catch {
+      return;
+    }
+    await writeWriterLog(ctx.cwd, logLevel, {
+      event: "stream-error",
+      severity: "error",
+      fields: {
+        model: `${message.provider}/${message.model}`,
+        rawStopReason: message.rawStopReason ?? null,
+        responseId: message.responseId ?? null,
+      },
+      error: message.errorMessage,
+      usage: message.usage
+        ? {
+            input: message.usage.input + message.usage.cacheRead + message.usage.cacheWrite,
+            output: message.usage.output,
+            total: message.usage.totalTokens,
+          }
+        : undefined,
+    });
   });
 }
