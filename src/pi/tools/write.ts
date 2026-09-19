@@ -83,7 +83,10 @@ export function registerWriterWriteTools(pi: ExtensionAPI): void {
       description:
         "Submit the complete visible prose for the active beat with evidence for every acceptance criterion and optional continuity. The harness opens a pending beat when needed, writes only that canonical beat, validates it mechanically, records all evidence and continuity sequentially, and commits only when every gate passes.",
       parameters: Type.Object({
-        location: Type.String(),
+        location: Type.String({
+          description:
+            "Scene location for the canonical callout. It must be non-empty, single-line, and must not contain the configured callout separator.",
+        }),
         time: Type.String({ description: "Scene time in 24-hour HH:MM format." }),
         prose: Type.String({ description: "Complete beat prose without its canonical callout." }),
         evidence: evidence(),

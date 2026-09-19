@@ -1,0 +1,9 @@
+call,beat,repair,prompt_tokens,cached_tokens,uncached_input_tokens,output_tokens,total_tokens,latency_ms,finish_reason
+1,1,false,2194,690,1504,1337,3531,19960,tool_calls
+2,2,false,2848,690,2158,1489,4337,22447,tool_calls
+3,3,false,3014,690,2324,1349,4363,20379,tool_calls
+4,4,false,2368,690,1678,1279,3647,19158,tool_calls
+5,5,false,2814,690,2124,1427,4241,21509,tool_calls
+6,6,false,2397,690,1707,1287,3684,19165,tool_calls
+7,7,false,2096,690,1406,1502,3598,22024,tool_calls
+8,8,false,2655,690,1965,1392,4047,20869,tool_calls

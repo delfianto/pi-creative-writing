@@ -20,22 +20,42 @@ test("live-backend fixture has aligned sealed contracts, ledger states, lore, an
     readdir(path.join(root, "lore")),
     access(path.join(root, "runner.ts")),
   ]);
-  assert.equal(path.relative(root, spec.target), "scenes/01-midnight-laundromat.md");
+  assert.equal(path.relative(root, spec.target), "scenes/01-bell-under-ash.md");
   assert.deepEqual(
-    await Promise.all([0, 1, 2].map((index) => loadBeatTargetWords(specPath, index))),
-    [180, 220, 190],
+    await Promise.all(
+      Array.from({ length: 8 }, (_, index) => loadBeatTargetWords(specPath, index)),
+    ),
+    Array.from({ length: 8 }, () => 500),
   );
-  assert.deepEqual(ledger.states, ["pending", "pending", "pending"]);
+  assert.equal(
+    (
+      await Promise.all(
+        Array.from({ length: 8 }, (_, index) => loadBeatTargetWords(specPath, index)),
+      )
+    ).reduce((sum, words) => sum + words, 0),
+    4_000,
+  );
+  assert.deepEqual(
+    ledger.states,
+    Array.from({ length: 8 }, () => "pending"),
+  );
   assert.equal([...source.matchAll(/^### Beat \d+:/gm)].length, ledger.states.length);
   const referencedLore = new Set(
     [...source.matchAll(/\[\[([^\]|]+)/g)].map((match) => `${match[1]}.md`),
   );
+  assert.equal(referencedLore.size, 14, "Fixture should exercise every linked lore category");
   assert.deepEqual([...referencedLore].sort(), loreEntries.sort());
 
   const writer = parse(writerSource) as Record<string, Record<string, unknown>>;
   assert.equal(writer.spec.validator, "__STORY_SPEC_VALIDATOR__");
   assert.equal(writer.execution.max_estimated_input_tokens, 9_000);
   assert.equal(writer.execution.repair_attempts, 1);
+  assert.deepEqual(writer.profiles.draft, {
+    contract: true,
+    prose: true,
+    lore: true,
+    proseRules: true,
+  });
   const llama = JSON.parse(llamaSource) as Record<string, unknown>;
   assert.ok(
     Number.isSafeInteger(llama.thinkingBudgetTokens) && Number(llama.thinkingBudgetTokens) >= 0,

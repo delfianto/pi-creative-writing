@@ -12,26 +12,29 @@ style:
     - config/prose.md
 
 context:
-  recent_scenes: 1
-  max_lore_chars: 8000
+  recent_scenes: 2
+  max_lore_chars: 12000
 
 continuity:
   timeline: Timeline.md
-  max_context_chars: 4000
+  max_context_chars: 6000
   require_on_commit: false
 
 prompt:
-  max_total_chars: 20000
-  max_injected_chars: 10000
-  max_rule_chars: 3000
+  max_total_chars: 32000
+  max_injected_chars: 20000
+  max_rule_chars: 4000
 
 execution:
   max_estimated_input_tokens: 9000
   max_output_tokens: 3072
   repair_attempts: 1
 
+profiles:
+  draft: { contract: true, prose: true, lore: true, proseRules: true }
+
 spec:
   require_sealed: true
   validator: __STORY_SPEC_VALIDATOR__
   callout_type: tip
-  callout_separator: ", "
+  callout_separator: " — "

@@ -1,0 +1,8 @@
+call,phase,input_tokens,cache_read_tokens,cache_write_tokens,prompt_tokens,output_tokens,total_tokens,stop_reason
+1,oversized-author-request,0,0,0,0,0,0,error
+2,oversized-provider-request,0,0,0,0,0,0,aborted
+3,draft-1,5375,157,0,5532,1701,7233,stop
+4,draft-1,3485,3883,0,7368,1700,9068,stop
+5,draft-1,3659,3767,0,7426,1183,8609,stop
+6,draft-1,2992,3767,0,6759,1175,7934,stop
+7,draft-1,2861,3735,0,6596,1175,7771,stop

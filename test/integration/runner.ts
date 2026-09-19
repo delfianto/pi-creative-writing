@@ -76,9 +76,48 @@ interface ProviderTrace {
   timings?: Record<string, number>;
 }
 
+function csvCell(value: string | number | boolean): string {
+  const text = String(value);
+  return /[",\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
+
+function usageCsv(traces: ProviderTrace[]): string {
+  return [
+    [
+      "call",
+      "beat",
+      "repair",
+      "prompt_tokens",
+      "cached_tokens",
+      "uncached_input_tokens",
+      "output_tokens",
+      "total_tokens",
+      "latency_ms",
+      "finish_reason",
+    ].join(","),
+    ...traces.map((trace) =>
+      [
+        trace.call,
+        trace.beat,
+        trace.repair,
+        trace.providerPromptTokens,
+        trace.providerCachedTokens,
+        Math.max(0, trace.providerPromptTokens - trace.providerCachedTokens),
+        trace.providerOutputTokens,
+        trace.providerTotalTokens,
+        trace.latencyMs,
+        trace.finishReason,
+      ]
+        .map(csvCell)
+        .join(","),
+    ),
+  ].join("\n");
+}
+
 const integrationRoot = path.dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = path.resolve(integrationRoot, "../..");
 const runsRoot = path.join(integrationRoot, ".runs");
+const totalBeats = 8;
 const hash = (value: string): string =>
   createHash("sha256").update(value).digest("hex").slice(0, 16);
 
@@ -354,8 +393,14 @@ async function validateRun(options: {
     manifest.status === "complete",
     `Execution ${manifest.status}: ${manifest.error ?? "unknown failure"}`,
   );
-  invariant(manifest.completedBeats.length === 3, "Execution did not commit all three beats.");
-  invariant(options.traces.length <= 6, "Execution exceeded the one-repair-per-beat call ceiling.");
+  invariant(
+    manifest.completedBeats.length === totalBeats,
+    `Execution did not commit all ${totalBeats} beats.`,
+  );
+  invariant(
+    options.traces.length <= totalBeats * 2,
+    "Execution exceeded the one-repair-per-beat call ceiling.",
+  );
   invariant(
     options.traces.every((trace) => trace.messageCount === 1 && trace.toolCount === 1),
     "A provider request was not an isolated single-turn, single-tool request.",
@@ -380,7 +425,7 @@ async function validateRun(options: {
     "A provider response did not finish with a bounded tool call.",
   );
   const initial = options.traces.filter((trace) => !trace.repair);
-  invariant(initial.length === 3, "Expected exactly one initial request per beat.");
+  invariant(initial.length === totalBeats, "Expected exactly one initial request per beat.");
   const baseline = initial[0].providerPromptTokens;
   const growthLimit = Math.max(
     Math.ceil(baseline * options.config.maxPromptGrowthRatio),
@@ -396,12 +441,12 @@ async function validateRun(options: {
     "Not every ledger beat passed.",
   );
   const manuscript = await readFile(
-    path.join(options.workspace, "scenes", "01-midnight-laundromat.md"),
+    path.join(options.workspace, "scenes", "01-bell-under-ash.md"),
     "utf8",
   );
   invariant(
-    [...manuscript.matchAll(/^> \[!tip\]/gm)].length === 3,
-    "Manuscript does not contain exactly three canonical beat markers.",
+    [...manuscript.matchAll(/^> \[!tip\]/gm)].length === totalBeats,
+    `Manuscript does not contain exactly ${totalBeats} canonical beat markers.`,
   );
   const summary = {
     passed: true,
@@ -437,7 +482,7 @@ async function validateRun(options: {
     })),
     trace: path.join(options.workspace, ".writer", "llama-provider.jsonl"),
     rawResponses: path.join(options.workspace, ".writer", "llama-responses.jsonl"),
-    manuscript: path.join(options.workspace, "scenes", "01-midnight-laundromat.md"),
+    manuscript: path.join(options.workspace, "scenes", "01-bell-under-ash.md"),
   };
   await writeFile(
     path.join(options.workspace, ".writer", "integration-summary.json"),
@@ -494,6 +539,16 @@ async function main(): Promise<void> {
     await fetchMetrics(config.baseUrl),
     "utf8",
   );
+  const csv = `${usageCsv(traces)}\n`;
+  const workspaceCsv = path.join(workspace, ".writer", "llama-usage.csv");
+  const requestedCsv = process.env.WRITER_ISOLATED_USAGE_CSV
+    ? path.resolve(process.env.WRITER_ISOLATED_USAGE_CSV)
+    : undefined;
+  if (requestedCsv) await mkdir(path.dirname(requestedCsv), { recursive: true });
+  await Promise.all([
+    writeFile(workspaceCsv, csv, "utf8"),
+    ...(requestedCsv ? [writeFile(requestedCsv, csv, "utf8")] : []),
+  ]);
   const summary = await validateRun({ workspace, traces, config, modelId });
   process.stdout.write(`[writer-integration] PASS\n${JSON.stringify(summary, null, 2)}\n`);
   if (process.argv.includes("--clean") || process.env.WRITER_INTEGRATION_CLEAN === "1") {

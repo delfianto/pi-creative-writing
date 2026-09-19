@@ -28,7 +28,12 @@ import {
 } from "./runner.js";
 
 const sentinel = "OBSOLETE_DRAFT_MUST_NOT_REACH_PROVIDER";
+const totalBeats = 8;
 const hash = (text: string) => createHash("sha256").update(text).digest("hex");
+const csvCell = (value: string | number) => {
+  const text = String(value);
+  return /[",\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+};
 const emptyUsage = {
   input: 0,
   output: 0,
@@ -122,7 +127,7 @@ export async function runForeground(): Promise<void> {
   const logRoot = path.join(workspace, ".writer");
   const specPath = path.join(workspace, "spec", "01.1-10-Spec.md");
   const ledgerPath = path.join(workspace, "spec", "01.1-20-Exec.md");
-  const manuscriptPath = path.join(workspace, "scenes", "01-midnight-laundromat.md");
+  const manuscriptPath = path.join(workspace, "scenes", "01-bell-under-ash.md");
   const sealedDigest = hash(await readFile(specPath, "utf8"));
   const overridePath = path.join(workspace, "writer.override.yaml");
   const policy = {
@@ -131,7 +136,7 @@ export async function runForeground(): Promise<void> {
     recent_turns: 2,
     max_request_chars: 80000,
     author_notes:
-      "AUTHOR_PREFERENCE_CANARY: Keep close third person through Nara; preserve Seli's agency.",
+      "AUTHOR_PREFERENCE_CANARY: Keep close third person through Asha; preserve informed consent and shared agency.",
   };
   await writeFile(overridePath, stringify({ conversation: policy }));
   const agentDir = path.join(workspace, ".pi-agent");
@@ -151,12 +156,19 @@ export async function runForeground(): Promise<void> {
   let toolErrors = 0;
   let settled = 0;
   let expectedAbort = false;
+  let forcedToolName: string | undefined;
+  let lastToolError: string | undefined;
   let session: AgentSession | undefined;
   const requests: Array<Record<string, unknown>> = [];
   const responses: Array<{
+    call: number;
     phase: string;
+    inputTokens: number;
+    cacheReadTokens: number;
+    cacheWriteTokens: number;
     promptTokens: number;
     outputTokens: number;
+    totalTokens: number;
     stopReason: string;
   }> = [];
   const phases: Array<Record<string, unknown>> = [];
@@ -182,6 +194,8 @@ export async function runForeground(): Promise<void> {
         thinking_budget_tokens: 0,
         chat_template_kwargs: { enable_thinking: false },
       });
+      if (forcedToolName)
+        payload.tool_choice = { type: "function", function: { name: forcedToolName } };
       if (ctx.signal?.aborted) {
         await log("blocked-requests.jsonl", {
           phase,
@@ -230,9 +244,14 @@ export async function runForeground(): Promise<void> {
       if (event.message.role === "assistant") {
         const { usage, stopReason } = event.message;
         const row = {
+          call: responses.length + 1,
           phase,
+          inputTokens: usage.input,
+          cacheReadTokens: usage.cacheRead,
+          cacheWriteTokens: usage.cacheWrite,
           promptTokens: usage.input + usage.cacheRead + usage.cacheWrite,
           outputTokens: usage.output,
+          totalTokens: usage.totalTokens,
           stopReason,
         };
         responses.push(row);
@@ -251,6 +270,7 @@ export async function runForeground(): Promise<void> {
       }
     });
     pi.on("tool_result", async (event, ctx) => {
+      if (event.toolName === forcedToolName) forcedToolName = undefined;
       await log("foreground-tools.jsonl", {
         phase,
         tool: event.toolName,
@@ -259,9 +279,15 @@ export async function runForeground(): Promise<void> {
         content: event.content,
       });
       if (event.isError) toolErrors++;
+      if (event.isError) {
+        lastToolError = JSON.stringify(event.content).slice(0, 800);
+        expectedAbort = true;
+        ctx.abort();
+      }
       if (
-        event.toolName === "writer_manage_active_beat" &&
-        event.input.action === "commit" &&
+        ((event.toolName === "writer_manage_active_beat" && event.input.action === "commit") ||
+          event.toolName === "writer_submit_active_beat" ||
+          event.toolName === "writer_complete_active_beat") &&
         !event.isError &&
         isCommitReceipt(event.details)
       ) {
@@ -356,6 +382,14 @@ export async function runForeground(): Promise<void> {
         let instruction = command;
         while (true) {
           const beforeSettled = settled;
+          forcedToolName =
+            continuations === 0
+              ? undefined
+              : phase.startsWith("draft-")
+                ? "writer_submit_active_beat"
+                : phase.startsWith("polish-")
+                  ? "writer_apply_polish"
+                  : undefined;
           await session!.prompt(instruction);
           // Slash commands enqueue sendUserMessage asynchronously; wait for the resulting
           // agent run to settle, not merely for the command handler to return while idle.
@@ -363,12 +397,12 @@ export async function runForeground(): Promise<void> {
             await new Promise((resolve) => setTimeout(resolve, 25));
           await session!.waitForIdle();
           if (failure) throw failure;
-          if (!expectCommit || commits !== beforeCommits || continuations === 2) break;
+          if (!expectCommit || commits !== beforeCommits || continuations === 4) break;
           // Model-generated prose may end a normal conversational turn before its tool work.
           // Exercise an explicit author follow-up, never silently execute tools for the model.
-          instruction =
-            'Continue the requested beat transaction now, without starting another beat. Read the current checkpoint first. If prose is not saved, save it through the appropriate writer tool. Use writer_manage_active_beat with action="validate" if needed, then action="accept" only for criteria without evidence. Record continuity if required and missing. Finally call writer_manage_active_beat with {"action":"commit"}. Do not call writer_finalize: that is a different operation, not a beat commit. A word-count warning with ok=true is not a hard failure. Do not repeat unchanged prose writes or already recorded evidence. Stop after the beat commit; final review is outside this test.';
+          instruction = `Continue the requested beat transaction now, without starting another beat. ${lastToolError ? `The previous tool call failed: ${lastToolError} ` : ""}Read the current checkpoint and reuse the prose already drafted in this conversation. If prose has not been saved, call writer_submit_active_beat exactly once with location, time, prose, required continuity, and a top-level evidence array containing one {criterion, evidence} object for every numbered acceptance criterion. If prose was already saved or polished, finish it once through writer_complete_active_beat with the same complete evidence array and continuity. A word-count warning with ok=true is not a hard failure. Stop after the beat commit; final review is outside this test.`;
           continuations++;
+          lastToolError = undefined;
           await log("foreground-continuations.jsonl", {
             phase,
             continuation: continuations,
@@ -409,12 +443,12 @@ export async function runForeground(): Promise<void> {
       summary.passed = true;
       return;
     }
-    for (let beat = 1; beat <= 3; beat++) {
+    for (let beat = 1; beat <= totalBeats; beat++) {
       await run("/writer execute", `draft-${beat}`, true);
       const ledger = await loadLedger(ledgerPath);
       assert.deepEqual(
         ledger.states,
-        [1, 2, 3].map((index) => (index <= beat ? "passed" : "pending")),
+        Array.from({ length: totalBeats }, (_, index) => (index < beat ? "passed" : "pending")),
       );
     }
     const requestsAtDraft = requests.length;
@@ -429,7 +463,7 @@ export async function runForeground(): Promise<void> {
       );
       const after = findBeatSpans(await readFile(manuscriptPath, "utf8"));
       assert.notEqual(after.get(1)?.prose, before.get(1)?.prose, "Polish did not change Beat 1");
-      for (const beat of [2, 3])
+      for (let beat = 2; beat <= totalBeats; beat++)
         assert.equal(
           after.get(beat)?.prose,
           before.get(beat)?.prose,
@@ -474,6 +508,10 @@ export async function runForeground(): Promise<void> {
       polishCalls: requests.length - requestsAtDraft,
       maxProviderPromptTokens: Math.max(...successful.map((row) => row.promptTokens)),
       providerPromptTokens: successful.reduce((n, row) => n + row.promptTokens, 0),
+      providerInputTokens: successful.reduce((n, row) => n + row.inputTokens, 0),
+      providerCacheReadTokens: successful.reduce((n, row) => n + row.cacheReadTokens, 0),
+      providerCacheWriteTokens: successful.reduce((n, row) => n + row.cacheWriteTokens, 0),
+      providerOutputTokens: successful.reduce((n, row) => n + row.outputTokens, 0),
       polishGrowthLimit: growthLimit,
       transcriptChars: transcript.length,
       budgetProbesPassed: true,
@@ -482,12 +520,50 @@ export async function runForeground(): Promise<void> {
     summary.error = (error as Error).stack;
     throw error;
   } finally {
+    const usageCsv = [
+      [
+        "call",
+        "phase",
+        "input_tokens",
+        "cache_read_tokens",
+        "cache_write_tokens",
+        "prompt_tokens",
+        "output_tokens",
+        "total_tokens",
+        "stop_reason",
+      ].join(","),
+      ...responses.map((row) =>
+        [
+          row.call,
+          row.phase,
+          row.inputTokens,
+          row.cacheReadTokens,
+          row.cacheWriteTokens,
+          row.promptTokens,
+          row.outputTokens,
+          row.totalTokens,
+          row.stopReason,
+        ]
+          .map(csvCell)
+          .join(","),
+      ),
+    ].join("\n");
+    const workspaceCsv = path.join(logRoot, "foreground-usage.csv");
+    const requestedCsv = process.env.WRITER_USAGE_CSV
+      ? path.resolve(process.env.WRITER_USAGE_CSV)
+      : undefined;
+    if (requestedCsv) await mkdir(path.dirname(requestedCsv), { recursive: true });
+    await Promise.all([
+      writeFile(workspaceCsv, `${usageCsv}\n`),
+      ...(requestedCsv ? [writeFile(requestedCsv, `${usageCsv}\n`)] : []),
+    ]);
     Object.assign(summary, {
       commits,
       toolErrors,
       calls: requests.length,
       responseCount: responses.length,
       maxObservedPromptTokens: Math.max(0, ...responses.map((row) => row.promptTokens)),
+      usageCsv: requestedCsv ?? workspaceCsv,
       lastDiagnostics: lastContext ? getConversationDiagnostics(lastContext) : undefined,
     });
     await writeFile(

@@ -1,0 +1,4 @@
+scenario,status,model,beats_committed,provider_calls,prompt_tokens,cached_tokens,uncached_input_tokens,output_tokens,total_tokens,min_prompt_tokens,max_prompt_tokens,latency_ms,notes
+foreground_budget_guards,passed,G4-MeroMero-26B-A4B-Q4_K_M.gguf,0,0,0,0,0,0,0,0,0,0,"Oversized author input and serialized request were blocked before dispatch"
+foreground_batch_workflow,failed,G4-MeroMero-26B-A4B-Q4_K_M.gguf,0,5,33681,15309,18372,6934,40615,5532,7426,0,"Gemma rendered forced writer_submit_active_beat calls as plain text; hard retry limit stopped the phase"
+isolated_eight_beat_generation,passed,G4-MeroMero-26B-A4B-Q4_K_M.gguf,8,8,20386,5520,14866,11062,31448,2096,3014,165511,"All eight beats committed with no repairs; generated manuscript has 3922 words including markers"

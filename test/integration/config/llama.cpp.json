@@ -10,6 +10,6 @@
   "minP": 0.05,
   "repeatPenalty": 1.08,
   "thinkingBudgetTokens": 512,
-  "maxPromptGrowthRatio": 1.35,
-  "maxPromptGrowthTokens": 1000
+  "maxPromptGrowthRatio": 2,
+  "maxPromptGrowthTokens": 2000
 }

@@ -11,7 +11,8 @@ LLAMA_CPP_URL=http://127.0.0.1:8080 bun run test:integration:foreground --dialog
 ```
 
 This suite uses a real Pi SDK session, the production writer extension, real slash commands,
-the production OpenAI-compatible provider adapter, and the configured `story-spec` validator.
+the production OpenAI-compatible provider adapter, and the configured `story-spec` validator. The
+checked-in fixture is an eight-beat, 4,000-word fantasy chapter backed by fourteen linked lore files.
 It discovers the server's loaded model; set `LLAMA_CPP_MODEL` to select an exact ID. It defaults
 to port 8080, independently of the legacy runner's configured endpoint. No global Pi settings,
 credentials, or user story files are modified; every run has an isolated workspace and agent directory.
@@ -49,7 +50,7 @@ does not fabricate an independent quality review or claim finalization. Prose an
 model-generated, so mechanical success is not a claim of literary quality.
 
 Artifacts under the printed workspace's `.writer/` include `foreground-summary.json`,
-`foreground-usage.json`, `foreground-requests.jsonl` (full outgoing payloads and filter diagnostics),
+`foreground-usage.json`, `foreground-usage.csv`, `foreground-requests.jsonl` (full outgoing payloads and filter diagnostics),
 `foreground-messages.jsonl`, `foreground-tools.jsonl`, `blocked-requests.jsonl`, and the real Pi
 session in `sessions/`. Inspect `maxProviderPromptTokens` in the summary for measured usage;
 character-based token estimates are not used as the provider measurement. Sampling settings come
@@ -94,19 +95,21 @@ The runner resolves the sibling `silly-agents` story-spec validator automaticall
 `STORY_SPEC_VALIDATOR=/absolute/path/to/validate_beat.py` for another checkout layout.
 
 Each run copies `lore/`, `scenes/`, `spec/`, and `config/` into `.runs/<timestamp>/`; the tracked
-sealed spec is never changed. A successful run must commit all three beats with no more than one
+sealed spec is never changed. A successful run must commit all eight beats with no more than one
 repair each, keep every provider prompt below 9,000 tokens, keep initial prompt growth within the
 configured bound, preserve a stable system prompt and tool schema, and finish every response with a
-bounded tool call.
+bounded tool call. The extensive fixture permits up to 2× prompt growth because different beats
+deliberately link different amounts of lore.
 
 Inspect these retained artifacts after a run:
 
 - `.writer/integration-summary.json` — aggregate calls, tokens, repairs, latency, and outcomes
 - `.writer/llama-provider.jsonl` — one compact telemetry record per request
+- `.writer/llama-usage.csv` — per-request prompt, cache, output, total-token, and latency data
 - `.writer/llama-responses.jsonl` — raw backend responses for tool/reasoning diagnosis
 - `.writer/llama-metrics-{before,after}.txt` — llama.cpp Prometheus snapshots
 - `.writer/execution.json` — the harness's authoritative attempt manifest
-- `scenes/01-midnight-laundromat.md` — the resulting manuscript
+- `scenes/01-bell-under-ash.md` — the resulting manuscript
 
 Pass `--clean` or set `WRITER_INTEGRATION_CLEAN=1` to delete a successful run. Failed runs are always
 retained. `thinking_budget_tokens` uses the configured allowance in `config/llama.cpp.json`; this gives a
