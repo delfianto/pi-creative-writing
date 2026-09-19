@@ -64,23 +64,23 @@ export async function inspectProject(root: string): Promise<ProjectStatus> {
   try {
     config = await loadConfig(root);
     checks.push({ name: "configuration", state: "pass", message: "configuration is valid" });
-    const threshold = config.provider.gemini.safetyThreshold;
+    const safety = config.provider.gemini.safety;
     checks.push({
       name: "provider.gemini.safety_threshold",
       state: "pass",
-      message:
-        threshold === "inherit"
-          ? "Gemini safety filters left at provider defaults"
-          : `Native Google/Vertex Gemini requests use ${threshold} for harassment, hate speech, sexually explicit, and dangerous content; chat-compatible gateway safety settings are unchanged`,
+      message: !safety.enabled
+        ? "Gemini safety filters left at provider defaults"
+        : `Native Google/Vertex Gemini requests use ${safety.threshold} for harassment, hate speech, sexually explicit, and dangerous content; chat-compatible gateway safety settings are unchanged`,
     });
     const serviceTier = config.provider.gemini.serviceTier;
+    const openrouterServiceTier = config.provider.gemini.openrouterServiceTier;
     checks.push({
       name: "provider.gemini.service_tier",
       state: "pass",
       message:
-        serviceTier === "inherit" || serviceTier === "standard"
+        serviceTier === "inherit" && openrouterServiceTier === "inherit"
           ? "Gemini service tier left at provider defaults"
-          : `Gemini requests use the ${serviceTier} service tier for discounted or priority capacity`,
+          : `Gemini service tiers: direct Google/Vertex requests use ${serviceTier}, OpenRouter-routed requests use ${openrouterServiceTier}; other chat-compatible gateways are never sent a tier`,
     });
   } catch (error) {
     checks.push({

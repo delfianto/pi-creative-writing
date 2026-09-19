@@ -69,7 +69,8 @@ spec:
     {
       name: "provider.gemini.service_tier",
       state: "pass",
-      message: "Gemini requests use the flex service tier for discounted or priority capacity",
+      message:
+        "Gemini service tiers: direct Google/Vertex requests use inherit, OpenRouter-routed requests use flex; other chat-compatible gateways are never sent a tier",
     },
   );
   assert.deepEqual(

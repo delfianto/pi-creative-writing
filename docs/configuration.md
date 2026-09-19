@@ -63,8 +63,10 @@ execution:
 
 provider:
   gemini:
-    safety_threshold: BLOCK_NONE
-    service_tier: flex
+    safety_threshold: true
+    safety_threshold_value: BLOCK_NONE
+    service_tier: inherit
+    or_service_tier: flex
 
 workflow_prompts: {}
 
@@ -368,21 +370,42 @@ See [Google's safety settings](https://ai.google.dev/gemini-api/docs/safety-sett
 
 | Key | Default | Meaning |
 |---|---|---|
-| `provider.gemini.safety_threshold` | `BLOCK_NONE` | Adjustable threshold for harassment, hate speech, sexually explicit, and dangerous content. Applies to native Google/Vertex and OpenRouter Gemini requests; other chat-compatible gateways keep their own settings. |
-| `provider.gemini.service_tier` | `flex` | Capacity tier used to cut Gemini token cost. `flex` is 50% of standard rates. |
+| `provider.gemini.safety_threshold` | `true` | Boolean toggle: inject writer-owned safety settings into Gemini requests. |
+| `provider.gemini.safety_threshold_value` | `BLOCK_NONE` | Threshold used when the toggle is true: harassment, hate speech, sexually explicit, and dangerous content. |
+| `provider.gemini.service_tier` | `inherit` | Capacity tier for direct Google/Vertex Gemini requests. |
+| `provider.gemini.or_service_tier` | `flex` | Capacity tier for OpenRouter-routed Gemini requests (OpenRouter forwards it to Google). |
 
-Safety legal values are `BLOCK_NONE`, `OFF`, `BLOCK_ONLY_HIGH`, `BLOCK_MEDIUM_AND_ABOVE`,
-`BLOCK_LOW_AND_ABOVE`, and `inherit`. Service-tier legal values are `flex`, `priority`,
-`standard`, and `inherit`. `null` is accepted as `inherit` for either key.
+Safety threshold legal values are `BLOCK_NONE`, `OFF`, `BLOCK_ONLY_HIGH`, `BLOCK_MEDIUM_AND_ABOVE`,
+and `BLOCK_LOW_AND_ABOVE`. Service-tier legal values are `flex`, `priority`, `standard`, and
+`inherit`; `null` is accepted as `inherit` for every tier key. Legacy configs that set
+`safety_threshold` to a threshold string still work: the string enables the toggle with that value,
+while `inherit` or `null` disables it.
 
-`flex` requests discounted capacity on supported Gemini models through OpenRouter and native
-Google/Vertex, with variable latency and best-effort availability. The harness does not retry on
-standard capacity when Flex is unavailable. `priority` costs more for lower latency. `standard`
-and `inherit` leave the provider's existing tier selection unchanged. Actual billing depends on
-the served tier. See [Google Flex](https://ai.google.dev/gemini-api/docs/generate-content/flex-inference)
-and [OpenRouter service tiers](https://openrouter.ai/docs/guides/features/service-tiers).
+The safety toggle applies to direct Google/Vertex requests (`config.safetySettings`) and to
+OpenRouter's documented top-level `safety_settings` pass-through. Other chat-compatible gateways
+keep their own safety settings.
 
-The rewriter detects the payload shape rather than the Pi provider name:
+Service tiers are route-scoped because the endpoints differ:
+
+- `service_tier` governs the native Google Generative AI / Vertex SDK shape
+  (`contents` + `config`). `inherit` (the default) matches Google's documented default of
+  standard. Direct `flex` requests discounted capacity with 1–15 minute queue targets and
+  best-effort availability: when Flex capacity is full the API returns `503 UNAVAILABLE` and
+  never falls back to standard, so pin `flex` only on keys with Flex capacity. The harness sends
+  the documented `X-Server-Timeout: 600` patience hint for direct Flex requests.
+- `or_service_tier` governs OpenRouter-routed
+  Gemini requests via top-level `service_tier`; OpenRouter validates and forwards it (Flex served
+  at its own upstream), which is why the default differs from the direct route.
+- Other chat-compatible gateways are never sent a tier: their contracts are undocumented, and a
+  silently dropped tier is indistinguishable from a silently lost discount.
+
+`priority` costs more for lower latency; `standard` explicitly pins the standard tier. Actual
+billing depends on the served tier reported in `usageMetadata.serviceTier`. See
+[Google Flex](https://ai.google.dev/gemini-api/docs/generate-content/flex-inference),
+[Google Priority](https://ai.google.dev/gemini-api/docs/priority-inference), and
+[OpenRouter service tiers](https://openrouter.ai/docs/guides/features/service-tiers).
+
+The rewriter detects the payload shape and provider before applying policy:
 
 - native Google Generative AI SDK requests (`contents` + `config`) receive `config.safetySettings`
   and `config.serviceTier`;
@@ -392,10 +415,9 @@ The rewriter detects the payload shape rather than the Pi provider name:
   receive top-level `service_tier` and top-level `safety_settings`, the envelope OpenRouter
   forwards to Google (mirroring SillyTavern's pass-through, including the civic-integrity
   category);
-- other OpenAI-compatible Gemini requests receive top-level `service_tier` only: their
-  chat endpoints do not share a documented safety-settings contract, so safety fields are
-  left unchanged and native Google/Vertex is the only path with explicit thresholds there.
-  Google's `extra_body` feature envelope is not a portable parameter.
+- every other chat-compatible Gemini request is left completely unchanged: those gateways share
+  no documented safety-settings or service-tier contract. Google's `extra_body` feature envelope
+  is not a portable parameter.
 
 Existing `service_tier` / `serviceTier` values are left unchanged so a later payload rewrite cannot
 override an explicit request. Interactive Vertex header defaults preserve existing headers

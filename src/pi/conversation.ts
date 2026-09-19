@@ -3,6 +3,9 @@ import { type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-cod
 import { defaultConfig, loadConfig } from "../project/config.js";
 import {
   applyGeminiRequestPolicy,
+  applyGeminiServiceTier,
+  directServiceTierHeaders,
+  geminiRequestRoute,
   vertexServiceTierHeaders,
   type GeminiRequestPolicy,
 } from "../project/gemini-request.js";
@@ -122,14 +125,19 @@ export function registerConversationHooks(pi: ExtensionAPI): void {
   });
 
   pi.on("before_provider_headers", async (event, ctx) => {
-    if (ctx.model?.provider !== "google-vertex" || !isGeminiModelId(ctx.model.id)) return;
+    const provider = ctx.model?.provider;
+    if ((provider !== "google-vertex" && provider !== "google") || !isGeminiModelId(ctx.model?.id))
+      return;
     let policy: GeminiRequestPolicy = defaultConfig.provider.gemini;
     try {
       policy = (await loadConfig(ctx.cwd)).provider.gemini;
     } catch {
       policy = defaultConfig.provider.gemini;
     }
-    const headers = vertexServiceTierHeaders(policy.serviceTier);
+    const headers =
+      provider === "google-vertex"
+        ? vertexServiceTierHeaders(policy.serviceTier)
+        : directServiceTierHeaders(policy.serviceTier);
     if (!headers) return;
     for (const [name, value] of Object.entries(headers)) {
       const present = Object.keys(event.headers).some(
@@ -146,22 +154,32 @@ export function registerConversationHooks(pi: ExtensionAPI): void {
     } catch {
       policy = defaultConfig.provider.gemini;
     }
-    const payload = applyGeminiRequestPolicy(event.payload, policy);
+    const provider = ctx.model?.provider;
+    const payload = applyGeminiRequestPolicy(event.payload, policy, provider);
     try {
       const state = await loadSessionState(ctx.cwd);
       if (!state.activeSpec) return payload === event.payload ? undefined : payload;
       const config = await loadConfig(ctx.cwd);
       if (!config.conversation.enabled) return payload === event.payload ? undefined : payload;
       const payloadChars = serializedChars(payload);
+      const route = geminiRequestRoute(event.payload, provider);
       diagnostics.set(key(ctx), {
         ...diagnostics.get(key(ctx)),
         payloadChars,
         estimatedPayloadTokens: Math.ceil(payloadChars / 4),
         requestLimit: config.conversation.maxRequestChars,
-        geminiSafetyThreshold: policy.safetyThreshold,
+        geminiRoute: route,
+        geminiSafetyThreshold: policy.safety.enabled ? policy.safety.threshold : "inherit",
         geminiSafetyApplied:
-          applyGeminiSafetySettings(event.payload, policy.safetyThreshold) !== event.payload,
+          applyGeminiSafetySettings(event.payload, policy.safety, provider) !== event.payload,
         geminiServiceTier: policy.serviceTier,
+        geminiOpenrouterServiceTier: policy.openrouterServiceTier,
+        geminiServiceTierApplied:
+          applyGeminiServiceTier(
+            event.payload,
+            route === "openrouter" ? policy.openrouterServiceTier : policy.serviceTier,
+            provider,
+          ) !== event.payload,
       });
       if (payloadChars > config.conversation.maxRequestChars)
         throw new Error(

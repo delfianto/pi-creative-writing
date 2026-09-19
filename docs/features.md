@@ -20,13 +20,16 @@ authoritative than the model's recollection.
 ### Gemini safety and Flex routing
 
 Interactive turns, isolated execution, and timeline bootstrap rewrite Gemini requests so the four
-adjustable harm categories use `BLOCK_NONE` by default on native Google/Vertex, and request the Flex
-capacity tier (about 50% of standard rates). Native Google SDK payloads get `config.safetySettings`
-and `config.serviceTier`; native Vertex also sends Flex PayGo headers; OpenRouter Gemini payloads
-get `service_tier`; their safety fields are left to the gateway. Explicit thresholds require
-native Google/Vertex. Flex trades latency and availability for that discount.
-Set `provider.gemini.service_tier: inherit` to keep the provider's existing tier selection, or
-`provider.gemini.safety_threshold: inherit` to leave safety filters at provider defaults. Google's
+adjustable harm categories use `BLOCK_NONE` by default on native Google/Vertex, and so service
+tiers are requested per route. Native Google SDK payloads get `config.safetySettings` and
+`config.serviceTier`; native Vertex also sends Flex PayGo headers; OpenRouter Gemini payloads get
+top-level `service_tier` and `safety_settings`, both of which OpenRouter forwards to Google. Other
+chat-compatible gateways are left untouched. Flex trades latency and availability for a 50%
+discount; direct Flex requires a key with Flex capacity (otherwise Google returns `503
+UNAVAILABLE` with no fallback to standard), so `service_tier` defaults to `inherit` while
+OpenRouter defaults to `flex`. Set `provider.gemini.safety_threshold: false` to leave safety
+filters at provider defaults (`safety_threshold_value` picks the threshold when it is `true`), and
+`provider.gemini.or_service_tier: inherit` to keep OpenRouter's tier selection. Google's
 non-adjustable core-harm blocks and model refusals still apply.
 
 ### Project-local operation

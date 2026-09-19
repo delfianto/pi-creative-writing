@@ -4,7 +4,6 @@ export const geminiHarmCategories = [
   "HARM_CATEGORY_SEXUALLY_EXPLICIT",
   "HARM_CATEGORY_DANGEROUS_CONTENT",
 ] as const;
-
 // OpenRouter forwards top-level snake_case `safety_settings` to Google for its Gemini
 // models and also accepts the civic-integrity category there.
 export const geminiPassthroughHarmCategories = [
@@ -27,6 +26,14 @@ export const geminiSafetyThresholds = [
 export type GeminiHarmCategory = (typeof geminiHarmCategories)[number];
 export type GeminiPassthroughHarmCategory = (typeof geminiPassthroughHarmCategories)[number];
 export type GeminiSafetyThreshold = (typeof geminiSafetyThresholds)[number];
+/** A concrete Google threshold; `inherit` is config syntax for the safety toggle, not a value. */
+export type GeminiSafetyThresholdValue = Exclude<GeminiSafetyThreshold, "inherit">;
+export interface GeminiSafetyPolicy {
+  /** Whether writer-owned safetySettings are injected into Gemini requests at all. */
+  enabled: boolean;
+  /** Threshold used when `enabled` is true. */
+  threshold: GeminiSafetyThresholdValue;
+}
 export type GeminiSafetySetting = {
   category: GeminiHarmCategory;
   threshold: Exclude<GeminiSafetyThreshold, "inherit">;
@@ -36,16 +43,14 @@ export type GeminiPassthroughSafetySetting = {
   threshold: Exclude<GeminiSafetyThreshold, "inherit">;
 };
 
-export const defaultGeminiSafetyThreshold: GeminiSafetyThreshold = "BLOCK_NONE";
+export const defaultGeminiSafetyThreshold: GeminiSafetyThresholdValue = "BLOCK_NONE";
 
-export function geminiSafetySettings(
-  threshold: Exclude<GeminiSafetyThreshold, "inherit">,
-): GeminiSafetySetting[] {
+export function geminiSafetySettings(threshold: GeminiSafetyThresholdValue): GeminiSafetySetting[] {
   return geminiHarmCategories.map((category) => ({ category, threshold }));
 }
 
 export function geminiPassthroughSafetySettings(
-  threshold: Exclude<GeminiSafetyThreshold, "inherit">,
+  threshold: GeminiSafetyThresholdValue,
 ): GeminiPassthroughSafetySetting[] {
   return geminiPassthroughHarmCategories.map((category) => ({ category, threshold }));
 }
@@ -87,12 +92,11 @@ export { isRecord as isGeminiPayloadRecord };
 
 export function applyGeminiSafetySettings(
   payload: unknown,
-  threshold: GeminiSafetyThreshold,
+  safety: GeminiSafetyPolicy,
   provider?: string,
 ): unknown {
-  if (threshold === "inherit" || !isRecord(payload) || !isGeminiModelId(payload.model))
-    return payload;
-  const settings = geminiSafetySettings(threshold);
+  if (!safety.enabled || !isRecord(payload) || !isGeminiModelId(payload.model)) return payload;
+  const settings = geminiSafetySettings(safety.threshold);
   if (isNativeGooglePayload(payload)) {
     if (sameSettings(payload.config.safetySettings, settings)) return payload;
     return {
@@ -105,7 +109,7 @@ export function applyGeminiSafetySettings(
   // only the native Google/Vertex SDK shape supports this policy there.
   if (isOpenAICompatPayload(payload) && isGeminiSafetyPassthroughProvider(provider)) {
     if (payload.safety_settings != null) return payload;
-    return { ...payload, safety_settings: geminiPassthroughSafetySettings(threshold) };
+    return { ...payload, safety_settings: geminiPassthroughSafetySettings(safety.threshold) };
   }
   return payload;
 }

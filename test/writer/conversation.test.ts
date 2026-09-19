@@ -9,7 +9,10 @@ import {
   getConversationDiagnostics,
 } from "../../src/pi/conversation.js";
 import { loadConfig } from "../../src/project/config.js";
-import { geminiSafetySettings } from "../../src/project/gemini-safety.js";
+import {
+  geminiPassthroughSafetySettings,
+  geminiSafetySettings,
+} from "../../src/project/gemini-safety.js";
 import { stream } from "@earendil-works/pi-ai/api/openai-completions";
 import { type Model } from "@earendil-works/pi-ai";
 
@@ -152,7 +155,7 @@ test("budget and config failures abort explicitly instead of falling back to unf
   assert.equal(other.controller.signal.aborted, true);
 });
 
-test("before_provider_request applies native safety settings and requests Flex on both APIs", async () => {
+test("before_provider_request scopes safety settings and service tiers by route", async () => {
   const h = harness(await project());
   const abortSignal = new AbortController().signal;
   const native = {
@@ -162,18 +165,24 @@ test("before_provider_request applies native safety settings and requests Flex o
   };
   const rewritten = await h.call("before_provider_request", { payload: native });
   assert.equal(rewritten.config.abortSignal, abortSignal);
-  assert.equal(rewritten.config.serviceTier, "flex");
+  assert.equal(rewritten.config.serviceTier, undefined);
   assert.deepEqual(rewritten.config.safetySettings, geminiSafetySettings("BLOCK_NONE"));
   const openrouter = {
     model: "google/gemini-2.5-flash",
     messages: [{ role: "user", content: "write" }],
     stream: true,
   };
-  const routed = await h.call("before_provider_request", { payload: openrouter });
+  const routed = await h.call("before_provider_request", { payload: openrouter }, {
+    ...h.ctx,
+    model: { provider: "openrouter", id: "google/gemini-2.5-flash" },
+  } as ExtensionContext);
   assert.equal(routed.stream, true);
   assert.equal(routed.service_tier, "flex");
-  assert.equal(routed.safety_settings, undefined);
-  assert.equal(getConversationDiagnostics(h.ctx)?.geminiSafetyApplied, false);
+  assert.deepEqual(routed.safety_settings, geminiPassthroughSafetySettings("BLOCK_NONE"));
+  const diagnostics = getConversationDiagnostics(h.ctx);
+  assert.equal(diagnostics?.geminiRoute, "openrouter");
+  assert.equal(diagnostics?.geminiSafetyApplied, true);
+  assert.equal(diagnostics?.geminiServiceTierApplied, true);
   const other = { model: "anthropic/claude-sonnet-4", messages: [] };
   assert.equal(await h.call("before_provider_request", { payload: other }), undefined);
 });
@@ -185,7 +194,7 @@ test("Gemini safety rewrite still runs when conversation filtering is disabled",
   const routed = await h.call("before_provider_request", {
     payload: { model: "gemini-2.5-flash", contents: [], config: {} },
   });
-  assert.equal(routed.config.serviceTier, "flex");
+  assert.equal(routed.config.serviceTier, undefined);
   assert.deepEqual(routed.config.safetySettings, geminiSafetySettings("BLOCK_NONE"));
 });
 
@@ -197,16 +206,19 @@ test("Gemini safety rewrite is skipped when the threshold is inherit", async () 
   );
   const h = harness(root);
   const payload = { model: "google/gemini-2.5-flash", messages: [] };
-  const routed = await h.call("before_provider_request", { payload });
+  const routed = await h.call("before_provider_request", { payload }, {
+    ...h.ctx,
+    model: { provider: "openrouter", id: "google/gemini-2.5-flash" },
+  } as ExtensionContext);
   assert.equal(routed.safety_settings, undefined);
   assert.equal(routed.service_tier, "flex");
 });
 
-test("Gemini Flex routing is skipped when the service tier is inherit", async () => {
+test("Gemini Flex routing is skipped when every service tier is inherit", async () => {
   const root = await project();
   await writeFile(
     path.join(root, "writer.override.yaml"),
-    "provider:\n  gemini:\n    safety_threshold: inherit\n    service_tier: inherit\n",
+    "provider:\n  gemini:\n    safety_threshold: inherit\n    service_tier: inherit\n    or_service_tier: inherit\n",
   );
   const h = harness(root);
   const payload = { model: "google/gemini-2.5-flash", messages: [] };
@@ -214,7 +226,12 @@ test("Gemini Flex routing is skipped when the service tier is inherit", async ()
 });
 
 test("Vertex Gemini Flex requests receive PayGo headers", async () => {
-  const h = harness(await project());
+  const root = await project();
+  await writeFile(
+    path.join(root, "writer.override.yaml"),
+    "provider:\n  gemini:\n    service_tier: flex\n",
+  );
+  const h = harness(root);
   const headers: Record<string, string | null> = {};
   await h.call("before_provider_headers", { headers }, {
     ...h.ctx,
@@ -222,12 +239,39 @@ test("Vertex Gemini Flex requests receive PayGo headers", async () => {
   } as ExtensionContext);
   assert.equal(headers["X-Vertex-AI-LLM-Shared-Request-Type"], "flex");
   assert.equal(headers["X-Vertex-AI-LLM-Request-Type"], "shared");
+  assert.equal(headers["X-Server-Timeout"], "600");
   const ignored: Record<string, string | null> = {};
   await h.call("before_provider_headers", { headers: ignored }, {
     ...h.ctx,
     model: { provider: "openrouter", id: "google/gemini-2.5-flash" },
   } as ExtensionContext);
   assert.deepEqual(ignored, {});
+});
+
+test("direct Google Gemini Flex requests receive the server timeout header", async () => {
+  const root = await project();
+  await writeFile(
+    path.join(root, "writer.override.yaml"),
+    "provider:\n  gemini:\n    service_tier: flex\n",
+  );
+  const h = harness(root);
+  const headers: Record<string, string | null> = {};
+  await h.call("before_provider_headers", { headers }, {
+    ...h.ctx,
+    model: { provider: "google", id: "gemini-3.8-flash" },
+  } as ExtensionContext);
+  assert.equal(headers["X-Server-Timeout"], "600");
+  assert.equal(headers["X-Vertex-AI-LLM-Shared-Request-Type"], undefined);
+  const inherited: Record<string, string | null> = {};
+  await writeFile(
+    path.join(root, "writer.override.yaml"),
+    "provider:\n  gemini:\n    service_tier: inherit\n",
+  );
+  await h.call("before_provider_headers", { headers: inherited }, {
+    ...h.ctx,
+    model: { provider: "google", id: "gemini-3.8-flash" },
+  } as ExtensionContext);
+  assert.deepEqual(inherited, {});
 });
 
 test("Vertex headers preserve explicit values and deletion markers regardless of casing", async () => {
@@ -247,7 +291,7 @@ test("Vertex headers preserve explicit values and deletion markers regardless of
   }
 });
 
-test("OpenAI-compatible adapter sends Flex without unsupported safety fields", async () => {
+test("OpenAI-compatible adapter sends the OpenRouter tier and safety envelope", async () => {
   const h = harness(await project());
   let body: { safety_settings?: unknown; service_tier?: unknown } | undefined;
   const model: Model<"openai-completions"> = {
@@ -269,7 +313,10 @@ test("OpenAI-compatible adapter sends Flex without unsupported safety fields", a
       apiKey: "test-key",
       maxRetries: 0,
       onPayload: async (payload) => {
-        const next = await h.call("before_provider_request", { payload });
+        const next = await h.call("before_provider_request", { payload }, {
+          ...h.ctx,
+          model: { provider: "openrouter", id: "google/gemini-2.5-flash" },
+        } as ExtensionContext);
         return next ?? payload;
       },
       fetch: async (_url, init) => {
@@ -281,7 +328,7 @@ test("OpenAI-compatible adapter sends Flex without unsupported safety fields", a
       },
     },
   ).result();
-  assert.equal(body?.safety_settings, undefined);
+  assert.deepEqual(body?.safety_settings, geminiPassthroughSafetySettings("BLOCK_NONE"));
   assert.equal(body?.service_tier, "flex");
 });
 

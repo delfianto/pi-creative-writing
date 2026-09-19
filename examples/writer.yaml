@@ -43,14 +43,22 @@ prompt:
   max_rule_chars: 6000
 provider:
   gemini:
-    # BLOCK_NONE/OFF disables adjustable probability blocking on native Google/Vertex.
-    # OpenRouter forwards the same settings to Google for its Gemini models. Other
-    # chat-compatible gateways retain their own settings. inherit leaves provider defaults.
-    # Model refusals and non-adjustable blocks (e.g. PROHIBITED_CONTENT) still apply.
-    safety_threshold: BLOCK_NONE
-    # flex is 50% of standard Gemini rates on OpenRouter, Google AI Studio, and Vertex.
-    # Expect extra latency; inherit or standard leaves the provider's tier selection unchanged.
-    service_tier: flex
+    # Boolean toggle for writer-owned safety settings. safety_threshold_value picks the
+    # threshold (BLOCK_NONE, OFF, BLOCK_ONLY_HIGH, BLOCK_MEDIUM_AND_ABOVE, BLOCK_LOW_AND_ABOVE)
+    # applied to native Google/Vertex requests (config.safetySettings) and to OpenRouter's
+    # documented top-level safety_settings pass-through. Other chat-compatible gateways keep
+    # their own settings. Model refusals and non-adjustable blocks (e.g. PROHIBITED_CONTENT)
+    # still apply.
+    safety_threshold: true
+    safety_threshold_value: BLOCK_NONE
+    # Service tiers are route-scoped. service_tier governs direct Google/Vertex requests:
+    # flex is 50% of standard rates with 1-15 minute queue targets and best-effort
+    # availability, and a full Flex pool returns 503 with no fallback to standard, so pin it
+    # only on keys with Flex capacity. inherit (the default) leaves the provider's tier
+    # selection unchanged. or_service_tier governs OpenRouter-routed Gemini requests and is
+    # genuinely forwarded by OpenRouter to Google.
+    service_tier: inherit
+    or_service_tier: flex
 profiles:
   spec: { contract: false, prose: false, lore: true, proseRules: false }
   draft: { contract: true, prose: false, lore: false, proseRules: true }

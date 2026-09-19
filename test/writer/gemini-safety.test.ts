@@ -53,8 +53,9 @@ test("native Google adapter serializes safety and Flex into the actual HTTP body
         maxRetries: 0,
         onPayload: (payload) =>
           applyGeminiRequestPolicy(payload, {
-            safetyThreshold: "BLOCK_NONE",
+            safety: { enabled: true, threshold: "BLOCK_NONE" },
             serviceTier: "flex",
+            openrouterServiceTier: "flex",
           }),
       },
     ).result();
@@ -77,7 +78,10 @@ test("rewrites native Google and Vertex SDK payloads without dropping abortSigna
     contents: [{ role: "user", parts: [{ text: "write" }] }],
     config: { abortSignal, systemInstruction: "author" },
   };
-  const next = applyGeminiSafetySettings(payload, "BLOCK_NONE") as typeof payload & {
+  const next = applyGeminiSafetySettings(payload, {
+    enabled: true,
+    threshold: "BLOCK_NONE",
+  }) as typeof payload & {
     config: { safetySettings: unknown };
   };
   assert.notEqual(next, payload);
@@ -93,8 +97,14 @@ test("leaves unrouted chat-compatible Gemini payloads to the gateway", () => {
     stream: true,
     temperature: 0.8,
   };
-  assert.equal(applyGeminiSafetySettings(payload, "BLOCK_NONE"), payload);
-  assert.equal(applyGeminiSafetySettings(payload, "BLOCK_NONE", "openai"), payload);
+  assert.equal(
+    applyGeminiSafetySettings(payload, { enabled: true, threshold: "BLOCK_NONE" }),
+    payload,
+  );
+  assert.equal(
+    applyGeminiSafetySettings(payload, { enabled: true, threshold: "BLOCK_NONE" }, "openai"),
+    payload,
+  );
 });
 
 test("passes safety settings through OpenRouter's documented Gemini envelope", () => {
@@ -104,7 +114,11 @@ test("passes safety settings through OpenRouter's documented Gemini envelope", (
     stream: true,
     temperature: 0.8,
   };
-  const next = applyGeminiSafetySettings(payload, "OFF", "openrouter") as typeof payload & {
+  const next = applyGeminiSafetySettings(
+    payload,
+    { enabled: true, threshold: "OFF" },
+    "openrouter",
+  ) as typeof payload & {
     safety_settings: { category: string; threshold: string }[];
   };
   assert.notEqual(next, payload);
@@ -126,8 +140,11 @@ test("does not inject or replace vendor fields in Google-compatible chat request
     extra_body: { google: { cached_content: "cachedContents/test" } },
     safety_settings: [{ category: "HARM_CATEGORY_HATE_SPEECH", threshold: "BLOCK_ONLY_HIGH" }],
   };
-  assert.equal(applyGeminiSafetySettings(payload, "OFF"), payload);
-  assert.equal(applyGeminiSafetySettings(payload, "OFF", "openrouter"), payload);
+  assert.equal(applyGeminiSafetySettings(payload, { enabled: true, threshold: "OFF" }), payload);
+  assert.equal(
+    applyGeminiSafetySettings(payload, { enabled: true, threshold: "OFF" }, "openrouter"),
+    payload,
+  );
 });
 
 test("leaves non-Gemini payloads and inherit mode unchanged", () => {
@@ -138,10 +155,22 @@ test("leaves non-Gemini payloads and inherit mode unchanged", () => {
     contents: [],
     config: {},
   };
-  assert.equal(applyGeminiSafetySettings(openai, "BLOCK_NONE"), openai);
-  assert.equal(applyGeminiSafetySettings(claude, "BLOCK_NONE"), claude);
-  assert.equal(applyGeminiSafetySettings("not-a-payload", "BLOCK_NONE"), "not-a-payload");
-  assert.equal(applyGeminiSafetySettings(gemini, "inherit"), gemini);
+  assert.equal(
+    applyGeminiSafetySettings(openai, { enabled: true, threshold: "BLOCK_NONE" }),
+    openai,
+  );
+  assert.equal(
+    applyGeminiSafetySettings(claude, { enabled: true, threshold: "BLOCK_NONE" }),
+    claude,
+  );
+  assert.equal(
+    applyGeminiSafetySettings("not-a-payload", { enabled: true, threshold: "BLOCK_NONE" }),
+    "not-a-payload",
+  );
+  assert.equal(
+    applyGeminiSafetySettings(gemini, { enabled: false, threshold: "BLOCK_NONE" }),
+    gemini,
+  );
 });
 
 test("does not clone a payload that already has the requested settings", () => {
@@ -150,13 +179,19 @@ test("does not clone a payload that already has the requested settings", () => {
     contents: [],
     config: { safetySettings: settings },
   };
-  assert.equal(applyGeminiSafetySettings(payload, "BLOCK_NONE"), payload);
+  assert.equal(
+    applyGeminiSafetySettings(payload, { enabled: true, threshold: "BLOCK_NONE" }),
+    payload,
+  );
   const routed = {
     model: "google/gemini-2.5-flash",
     messages: [],
     safety_settings: geminiPassthroughSafetySettings("BLOCK_NONE"),
   };
-  assert.equal(applyGeminiSafetySettings(routed, "BLOCK_NONE", "openrouter"), routed);
+  assert.equal(
+    applyGeminiSafetySettings(routed, { enabled: true, threshold: "BLOCK_NONE" }, "openrouter"),
+    routed,
+  );
 });
 
 test("timeline analyzer applies the rewriter on isolated complete payloads", async () => {
@@ -210,7 +245,11 @@ test("timeline analyzer applies the rewriter on isolated complete payloads", asy
       },
     } as never,
     onPayload: (payload) =>
-      applyGeminiRequestPolicy(payload, { safetyThreshold: "BLOCK_NONE", serviceTier: "flex" }),
+      applyGeminiRequestPolicy(payload, {
+        safety: { enabled: true, threshold: "BLOCK_NONE" },
+        serviceTier: "flex",
+        openrouterServiceTier: "flex",
+      }),
   });
   await analyzer({
     kind: "source",

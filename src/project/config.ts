@@ -3,6 +3,7 @@ import path from "node:path";
 import { parse } from "yaml";
 import { WriterConfigError } from "../shared/errors.js";
 import {
+  defaultGeminiOpenrouterServiceTier,
   defaultGeminiServiceTier,
   geminiServiceTiers,
   isGeminiServiceTier,
@@ -12,7 +13,7 @@ import {
   defaultGeminiSafetyThreshold,
   geminiSafetyThresholds,
   isGeminiSafetyThreshold,
-  type GeminiSafetyThreshold,
+  type GeminiSafetyThresholdValue,
 } from "./gemini-safety.js";
 import {
   defaultWorkflowPrompts,
@@ -56,7 +57,14 @@ export interface ConversationConfig {
   authorNotes: string;
 }
 export interface WriterProviderConfig {
-  gemini: { safetyThreshold: GeminiSafetyThreshold; serviceTier: GeminiServiceTier };
+  gemini: {
+    safety: {
+      enabled: boolean;
+      threshold: GeminiSafetyThresholdValue;
+    };
+    serviceTier: GeminiServiceTier;
+    openrouterServiceTier: GeminiServiceTier;
+  };
 }
 const instructionSlots: Record<ContextOperation, AssetSlot[]> = {
   spec: ["spec"],
@@ -145,8 +153,9 @@ export const defaultConfig: WriterConfig = {
   },
   provider: {
     gemini: {
-      safetyThreshold: defaultGeminiSafetyThreshold,
+      safety: { enabled: true, threshold: defaultGeminiSafetyThreshold },
       serviceTier: defaultGeminiServiceTier,
+      openrouterServiceTier: defaultGeminiOpenrouterServiceTier,
     },
   },
   workflowPrompts: defaultWorkflowPrompts,
@@ -281,14 +290,53 @@ function presets(root: string, value: unknown): Record<string, WriterPreset> {
   );
 }
 
-function parseGeminiSafetyThreshold(raw: unknown): GeminiSafetyThreshold {
-  if (raw === undefined) return defaultGeminiSafetyThreshold;
-  if (raw === null) return "inherit";
-  if (!isGeminiSafetyThreshold(raw))
+/**
+ * Legacy `safety_threshold` accepted the threshold enum (or `inherit`/null) directly;
+ * the modern schema is a boolean toggle plus `safety_threshold_value`. Map the legacy
+ * string onto the toggle so existing vaults keep their behavior.
+ */
+function parseGeminiSafety(gemini: Record<string, unknown>): {
+  enabled: boolean;
+  threshold: GeminiSafetyThresholdValue;
+} {
+  const rawToggle = gemini.safety_threshold;
+  const rawValue = gemini.safety_threshold_value;
+  const thresholdValue = (() => {
+    if (rawValue === undefined || rawValue === null) return undefined;
+    if (!isGeminiSafetyThreshold(rawValue) || rawValue === "inherit")
+      throw new WriterConfigError(
+        `provider.gemini.safety_threshold_value must be one of: ${geminiSafetyThresholds.filter((value) => value !== "inherit").join(", ")}.`,
+      );
+    return rawValue;
+  })();
+  if (rawToggle === undefined) {
+    if (rawValue !== undefined)
+      throw new WriterConfigError(
+        "provider.gemini.safety_threshold_value requires provider.gemini.safety_threshold to be a boolean.",
+      );
+    return { enabled: true, threshold: defaultGeminiSafetyThreshold };
+  }
+  if (typeof rawToggle === "boolean") {
+    return { enabled: rawToggle, threshold: thresholdValue ?? defaultGeminiSafetyThreshold };
+  }
+  // Legacy string form: an explicit threshold enables injection, `inherit`/null disables it.
+  if (rawToggle === null) {
+    if (thresholdValue !== undefined)
+      throw new WriterConfigError(
+        "provider.gemini.safety_threshold must be a boolean when safety_threshold_value is set.",
+      );
+    return { enabled: false, threshold: thresholdValue ?? defaultGeminiSafetyThreshold };
+  }
+  if (!isGeminiSafetyThreshold(rawToggle))
     throw new WriterConfigError(
-      `provider.gemini.safety_threshold must be one of: ${geminiSafetyThresholds.join(", ")}, or null.`,
+      `provider.gemini.safety_threshold must be true or false, one of: ${geminiSafetyThresholds.join(", ")}, or null.`,
     );
-  return raw;
+  if (thresholdValue !== undefined)
+    throw new WriterConfigError(
+      "provider.gemini.safety_threshold must be a boolean when safety_threshold_value is set.",
+    );
+  if (rawToggle === "inherit") return { enabled: false, threshold: defaultGeminiSafetyThreshold };
+  return { enabled: true, threshold: rawToggle };
 }
 
 function parseGeminiServiceTier(raw: unknown): GeminiServiceTier {
@@ -301,12 +349,22 @@ function parseGeminiServiceTier(raw: unknown): GeminiServiceTier {
   return raw;
 }
 
+function parseGeminiOpenrouterServiceTier(raw: unknown): GeminiServiceTier {
+  if (raw === undefined || raw === null) return defaultGeminiOpenrouterServiceTier;
+  if (!isGeminiServiceTier(raw))
+    throw new WriterConfigError(
+      `provider.gemini.or_service_tier must be one of: ${geminiServiceTiers.join(", ")}, or null.`,
+    );
+  return raw;
+}
+
 function providerConfig(value: unknown): WriterProviderConfig {
   const gemini = object(object(value ?? {}, "provider").gemini ?? {}, "provider.gemini");
   return {
     gemini: {
-      safetyThreshold: parseGeminiSafetyThreshold(gemini.safety_threshold),
+      safety: parseGeminiSafety(gemini),
       serviceTier: parseGeminiServiceTier(gemini.service_tier),
+      openrouterServiceTier: parseGeminiOpenrouterServiceTier(gemini.or_service_tier),
     },
   };
 }

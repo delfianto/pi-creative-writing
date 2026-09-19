@@ -252,12 +252,13 @@ Fresh workflow state, checkpoint status, and bounded verbatim author directions 
 latest request and complete tool-call/result groups. Story contract, prose, lore, and continuity
 remain in the operation-filtered system brief instead of being duplicated in history. Successful commits form cleanup boundaries. Selection is
 deterministic and uses no model-generated memory. The `before_provider_request` hook rewrites Gemini payloads so adjustable safety
-filters use the configured threshold (default `BLOCK_NONE`) on native Google/Vertex and so Flex capacity is requested
-(default `service_tier: flex`) on native Google/Vertex SDK requests and OpenRouter's
-OpenAI-compatible body. OpenRouter additionally forwards top-level `safety_settings` to Google for
-its Gemini models; other chat-compatible safety fields are left unchanged because those gateways do not
-share a documented safety-settings contract. Vertex Flex also requires `before_provider_headers` to set
-`X-Vertex-AI-LLM-Shared-Request-Type`. The same hook then measures the serialized payload and
+filters use the configured threshold (default `BLOCK_NONE`) on native Google/Vertex and OpenRouter's
+OpenAI-compatible body, and so service tiers are requested per route: direct Google/Vertex SDK
+requests carry `config.serviceTier` (default `inherit`), OpenRouter requests carry top-level
+`service_tier` (default `flex`, which OpenRouter forwards to Google), and other chat-compatible
+gateways are left untouched because they share no documented contract. OpenRouter additionally forwards top-level `safety_settings` to Google for
+its Gemini models. Vertex Flex also requires `before_provider_headers` to set
+`X-Vertex-AI-LLM-Shared-Request-Type`, and direct Flex sends `X-Server-Timeout: 600`. The same hook then measures the serialized payload and
 aborts oversized requests, including excess system or tool-schema content. Isolated timeline and
 execution `complete()` calls pass the same rewriter as `onPayload` and Vertex Flex headers.
 Hooks abort explicitly on policy failures because Pi catches extension exceptions and could otherwise
