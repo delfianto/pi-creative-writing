@@ -61,25 +61,49 @@ function harness(root: string) {
   };
 }
 
-test("context hook refreshes filesystem prose on every request without altering story files", async () => {
+test("context hook retains fresh workflow state without duplicating story context", async () => {
   const root = await project();
   const h = harness(root);
   const ledgerPath = path.join(root, "Specs", "1.1-20-Exec.md");
   const before = await readFile(ledgerPath, "utf8");
   const messages = [{ role: "user", content: "Polish this", timestamp: 1 }];
   const output = await h.call("context", { messages });
-  assert.match(JSON.stringify(output), /CURRENT_FILE_PROSE/);
+  assert.doesNotMatch(JSON.stringify(output), /CURRENT_FILE_PROSE/);
   await writeFile(
     path.join(root, "Scenes", "1.md"),
     "> [!tip] Gate, 08:00\n\nUPDATED_FILE_PROSE\n",
   );
   const refreshed = await h.call("context", { messages });
-  assert.match(JSON.stringify(refreshed), /UPDATED_FILE_PROSE/);
+  assert.doesNotMatch(JSON.stringify(refreshed), /UPDATED_FILE_PROSE/);
   assert.doesNotMatch(JSON.stringify(refreshed), /CURRENT_FILE_PROSE/);
   assert.equal(await readFile(ledgerPath, "utf8"), before);
   assert.equal(messages.length, 1);
   assert.equal(h.controller.signal.aborted, false);
   assert.equal(getConversationDiagnostics(h.ctx)?.blocked, false);
+});
+
+test("context hook keeps only the latest transient writer context for an active project", async () => {
+  const h = harness(await project());
+  const output = await h.call("context", {
+    messages: [
+      { role: "user", content: "Draft", timestamp: 1 },
+      {
+        role: "custom",
+        customType: "pi-creative-writing-context",
+        content: "STALE_WRITER_CONTEXT",
+        timestamp: 2,
+      },
+      {
+        role: "custom",
+        customType: "pi-creative-writing-context",
+        content: "CURRENT_WRITER_CONTEXT",
+        timestamp: 3,
+      },
+    ],
+  });
+  const text = JSON.stringify(output);
+  assert.match(text, /CURRENT_WRITER_CONTEXT/);
+  assert.doesNotMatch(text, /STALE_WRITER_CONTEXT/);
 });
 
 test("disabled and inactive writer sessions leave normal Pi history untouched", async () => {

@@ -14,7 +14,7 @@ manuscript:
 style:
   system: .pi/SYSTEM.md
   append_system: .pi/APPEND_SYSTEM.md
-  # Prose contracts and writing rules. Keep each focused; they are compiled per turn.
+  # Static writing instructions. These are cacheable and included only when proseRules is true.
   rules: []
 context:
   recent_scenes: 2
@@ -36,15 +36,11 @@ continuity:
   # When true, a validating beat needs a current writer_record_continuity capsule before commit.
   require_on_commit: false
 prompt:
-  # Approximate character budgets; `/writer prompt` exposes the effective result.
+  # Combined budgets for stable writer instructions and transient beat context.
+  # `/writer prompt` exposes the effective result.
   max_total_chars: 40000
   max_injected_chars: 12000
   max_rule_chars: 6000
-execution:
-  # Legacy isolated-engine limits; foreground /writer execute uses normal Pi session settings.
-  max_estimated_input_tokens: 16000
-  max_output_tokens: 8192
-  repair_attempts: 1
 provider:
   gemini:
     # BLOCK_NONE disables adjustable probability blocking on native Google/Vertex.
@@ -54,26 +50,15 @@ provider:
     # flex is 50% of standard Gemini rates on OpenRouter, Google AI Studio, and Vertex.
     # Expect extra latency; inherit or standard leaves the provider's tier selection unchanged.
     service_tier: flex
-# Override individual command prompts with YAML block strings. Omitted entries use the centralized
-# defaults in src/project/workflow-prompts.defaults.json. Overrides replace the whole template.
-# Keys: execute_next, execute_all, beat_edit, correction, polish, line_edit.
-# Required placeholders: {{spec}} and {{beat}} for execution; also {{instruction}} for beat_edit,
-# correction and polish. line_edit requires only {{spec}} and {{instruction}}.
-workflow_prompts: {}
 profiles:
   spec: { contract: false, prose: false, lore: true, proseRules: false }
-  draft: { contract: true, prose: true, lore: true, proseRules: true }
+  draft: { contract: true, prose: false, lore: false, proseRules: true }
   validate: { contract: true, prose: true, lore: false, proseRules: false }
   accept: { contract: true, prose: true, lore: false, proseRules: false }
   commit: { contract: true, prose: false, lore: false, proseRules: false }
   review: { contract: true, prose: true, lore: true, proseRules: true }
   polish: { contract: true, prose: true, lore: true, proseRules: true }
   line-edit: { contract: true, prose: true, lore: true, proseRules: true }
-# A preset is a loadout: operations select slots, and the active preset resolves slots to files.
-# Omit unused asset slots, or set them to null or an empty string; they are skipped.
-# A project-root writer.override.yaml may override any mapping value. Lists replace; preset asset
-# slots merge, and null or empty slots remove inherited assets.
-presets: {}
 spec:
   require_sealed: true
   # The script may be absolute or project-relative. The story-spec validator understands the same

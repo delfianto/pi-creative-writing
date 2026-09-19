@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { loadConfig, resolvePromptAssets } from "../../src/project/config.js";
+import { defaultConfig, loadConfig, resolvePromptAssets } from "../../src/project/config.js";
 import { loadWorkspace } from "../../src/project/workspace.js";
 
 test("uses defaults when writer.yaml is absent", async () => {
@@ -22,6 +22,12 @@ test("uses defaults when writer.yaml is absent", async () => {
     timeline: "Timeline.md",
     maxContextChars: 10_000,
     requireOnCommit: false,
+  });
+  assert.deepEqual(config.profiles.draft, {
+    contract: true,
+    prose: false,
+    lore: false,
+    proseRules: true,
   });
   assert.deepEqual(config.provider, {
     gemini: { safetyThreshold: "BLOCK_NONE", serviceTier: "flex" },
@@ -233,6 +239,21 @@ test("rejects configured paths that are absolute or escape the project", async (
     () => loadConfig(root),
     /manuscript\.template must stay within the project directory/,
   );
+});
+
+test("proseRules disables global style rules without removing preset prose instructions", async () => {
+  const config = {
+    ...defaultConfig,
+    style: { ...defaultConfig.style, rules: ["global.md"] },
+    profiles: {
+      ...defaultConfig.profiles,
+      draft: { ...defaultConfig.profiles.draft, proseRules: false },
+    },
+    presets: { focused: { assets: { prose: "preset-prose.md" } } },
+  };
+  assert.deepEqual(resolvePromptAssets(config, "focused", "draft").instructions, [
+    "preset-prose.md",
+  ]);
 });
 
 test("loads project-relative continuity settings", async () => {

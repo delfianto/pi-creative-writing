@@ -83,6 +83,8 @@ test("entry point registers one command, guarded tools, and lifecycle hooks", ()
       "writer_begin_correction",
       "writer_manage_active_beat",
       "writer_activate_revision",
+      "writer_submit_active_beat",
+      "writer_complete_active_beat",
       "writer_apply_scene_line_edit",
       "writer_apply_polish",
       "writer_record_continuity",
@@ -256,7 +258,7 @@ PROJECT_AGENT_MARKER
       },
     },
     observed.ctx as unknown as ExtensionContext,
-  )) as { systemPrompt: string };
+  )) as { systemPrompt: string; message: { content: string } };
   assert.doesNotMatch(result.systemPrompt, /VAULT_AGENT_MARKER/);
   assert.match(result.systemPrompt, /PROJECT_AGENT_MARKER/);
 });
@@ -273,7 +275,7 @@ test("prompt hook replaces Pi's base prompt with the preset system asset", async
   await Promise.all([
     writeFile(
       path.join(root, ".pi", "writer.yaml"),
-      "style:\n  rules: [.pi/global-prose.md]\npresets:\n  precise:\n    assets:\n      system: .pi/preset-system.md\n      append: .pi/preset-append.md\n",
+      "style:\n  rules: [.pi/global-prose.md]\nprofiles:\n  draft:\n    prose: true\npresets:\n  precise:\n    assets:\n      system: .pi/preset-system.md\n      append: .pi/preset-append.md\n",
     ),
     writeFile(
       path.join(root, ".pi", "preset-system.md"),
@@ -311,7 +313,7 @@ test("prompt hook replaces Pi's base prompt with the preset system asset", async
       },
     },
     observed.ctx as unknown as ExtensionContext,
-  )) as { systemPrompt: string };
+  )) as { systemPrompt: string; message: { content: string } };
   assert.doesNotMatch(result.systemPrompt, /PI_BASE_SYSTEM/);
   assert.match(result.systemPrompt, /^PRESET_SYSTEM_MARKER/);
   assert.match(
@@ -323,7 +325,8 @@ test("prompt hook replaces Pi's base prompt with the preset system asset", async
   assert.match(result.systemPrompt, /PROJECT_AGENT_MARKER/);
   assert.match(result.systemPrompt, /GLOBAL_PROSE_MARKER/);
   assert.match(result.systemPrompt, /<writer-harness>/);
-  assert.match(result.systemPrompt, /PRECEDING BEAT/);
+  assert.doesNotMatch(result.systemPrompt, /PRECEDING BEAT/);
+  assert.match(result.message.content, /PRECEDING BEAT/);
 
   await writeFile(
     path.join(root, "Specs", "1.1-20-Exec.md"),
@@ -356,12 +359,17 @@ test("prompt hook replaces Pi's base prompt with the preset system asset", async
   assert.match(debug, /userPrompt: revise the arrival/);
   assert.match(
     debug,
-    /effectiveSystemPrompt:\n\s+delivery: system\n\s+chars: \d+\n\s+containsWriterHarness: true\n\s+containsBeatProse: true/,
+    /stableSystemPrompt:\n\s+delivery: system\n\s+chars: \d+\n\s+containsWriterHarness: true\n\s+containsBeatProse: false/,
   );
   assert.match(
     debug,
-    /\n\n# ={40,}\n# EFFECTIVE SYSTEM PROMPT — WRITER BRIEF IS EPHEMERAL AND NOT STORED IN SESSION HISTORY\n# ={40,}\nsystemPrompt:/,
+    /transientWriterContext:\n\s+delivery: hidden custom message converted by Pi to user-role context\n\s+chars: \d+\n\s+containsWriterHarness: false\n\s+containsBeatProse: true/,
   );
+  assert.match(
+    debug,
+    /\n\n# ={40,}\n# STABLE SYSTEM PROMPT — CACHEABLE FOR THE ACTIVE OPERATION AND LOADOUT\n# ={40,}\nsystemPrompt:/,
+  );
+  assert.match(debug, /# TRANSIENT WRITER CONTEXT — REFRESHED FROM FILES FOR THIS TURN/);
   assert.match(
     debug,
     /\n\n# ={40,}\n# SIMULATED USER PROMPT — OPTIONAL DEBUG INPUT; NO MODEL TURN WAS SENT\n# ={40,}\nuserPrompt:/,
@@ -397,7 +405,7 @@ test("debug previews system composition without an active spec", async () => {
   assert.match(debug, /containsWriterHarness: false/);
   assert.match(debug, /containsBeatProse: false/);
   assert.match(debug, /systemPrompt: \|-?\n  SYSTEM_WITHOUT_SPEC/);
-  assert.doesNotMatch(debug, /contextMessage:/);
+  assert.match(debug, /contextMessage: ""/);
 });
 
 test("context hook removes all legacy transient writer context messages", async () => {

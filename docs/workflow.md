@@ -154,8 +154,9 @@ operation-specific prompt assets are ready. `/writer config` remains the broader
 configured path, including inactive presets.
 
 `/writer execute` writes one beat in the main Pi conversation and stops after its commit. The
-author sees complete prose before it is saved, plus the tool calls for validation, evidence,
-continuity, and commit. The bounded writer brief supplies the active sealed contract and selected
+author sees complete prose before it is saved. One `writer_submit_active_beat` call performs the
+guarded open, write, validation, evidence, continuity, and commit transitions sequentially inside
+the harness. The bounded writer brief supplies the active sealed contract and selected
 story context alongside the normal conversation. The configured `story-spec` validator and all
 commit gates remain authoritative. Revisions and diagnostics stay visible, and the author can
 interrupt or redirect writing using Pi's normal controls.
@@ -410,6 +411,8 @@ execution—not every inactive preset—is ready. It refreshes on session start 
 | `writer_get_status` | None | Let the model inspect the legal active beat. |
 | `writer_get_context` | None | Let the model inspect the source-cited raw context snapshot. |
 | `writer_get_timeline` | None | Retrieve recent and query-matching continuity under the configured hard budget. |
+| `writer_submit_active_beat` | Target manuscript, ledger, optional continuity | Write one visible prose candidate, then validate, record all evidence and continuity, and commit through one guarded call. |
+| `writer_complete_active_beat` | Ledger, optional continuity | Validate and commit already-applied polish or line-edit prose with all evidence in one guarded call. |
 | `writer_manage_active_beat` | Run ledger | Open, validate, accept, or commit only the legal active beat. |
 | `writer_activate_revision` | Session selection only | Select a sealed immediate contract revision whose metadata, materialized spec, and selective ledger agree. |
 | `writer_begin_correction` | Exec, Gate metadata, Changes | Archive a passed checkpoint and open same-version revalidation. |

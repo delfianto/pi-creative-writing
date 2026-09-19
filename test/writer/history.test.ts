@@ -177,6 +177,22 @@ test("a successful commit discards earlier transaction payloads but retains the 
   );
 });
 
+test("batched beat submissions form the same successful commit boundary", () => {
+  const history = [
+    user("Draft this beat."),
+    assistant("VISIBLE_PROSE"),
+    assistant("", [{ id: "submit", name: "writer_submit_active_beat", arguments: {} }]),
+    {
+      ...result("submit", "Beat 1 committed."),
+      details: { beat: 1, complete: false, nextBeat: 2 },
+    } as Message,
+    user("Continue"),
+  ];
+  const selected = selectWriterHistory(history, config, "Beat 2 pending");
+  assert.doesNotMatch(JSON.stringify(selected.messages), /VISIBLE_PROSE/);
+  assert.match(JSON.stringify(selected.messages), /Draft this beat/);
+});
+
 test("a refused commit mislabeled by an older Pi runtime is not a cleanup boundary", () => {
   const history = [
     user("Draft the beat"),

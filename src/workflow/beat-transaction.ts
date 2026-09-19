@@ -1,5 +1,7 @@
 import { hasCurrentContinuity } from "../timeline/retrieval.js";
+import { recordBeatContinuity, type BeatContinuityInput } from "../timeline/continuity.js";
 import { readFile } from "node:fs/promises";
+import { replaceActiveBeat } from "./draft.js";
 import { beatCalloutGrammar, findBeatSpans } from "./markers.js";
 import { finishCorrection } from "./correction.js";
 import { loadSessionState, saveSessionState } from "../project/session.js";
@@ -7,7 +9,9 @@ import {
   allAcceptanceCriteriaMet,
   hasPassingValidation,
   loadBeatTargetWords,
+  loadLedgerBeatCheckpoint,
   loadLedgerAcceptanceCriteria,
+  invalidateBeatVerification,
   recordBeatValidation,
   recordCriterionEvidence,
   transitionLedgerBeat,
@@ -74,6 +78,97 @@ export async function acceptActiveBeat(
     evidence,
   );
   return { beat: transaction.beatIndex + 1, criterion: criterionNumber };
+}
+
+export interface BeatEvidenceInput {
+  criterion: number;
+  evidence: string;
+}
+
+function validateEvidence(evidence: BeatEvidenceInput[], criteriaCount: number): void {
+  const expected = Array.from({ length: criteriaCount }, (_, index) => index + 1);
+  const actual = evidence.map((item) => item.criterion).sort((left, right) => left - right);
+  if (
+    evidence.some((item) => !Number.isSafeInteger(item.criterion) || !item.evidence.trim()) ||
+    actual.length !== expected.length ||
+    actual.some((value, index) => value !== expected[index])
+  )
+    throw new Error(`Evidence must cover criteria 1-${criteriaCount} exactly once.`);
+}
+
+export async function completeActiveBeat(
+  root: string,
+  evidence: BeatEvidenceInput[],
+  continuity?: BeatContinuityInput,
+): Promise<{
+  beat: number;
+  complete: boolean;
+  nextBeat: number | null;
+  validation: ValidationRecord;
+}> {
+  const transaction = await loadActiveTransaction(root);
+  const criteria = (await loadLedgerBeatCheckpoint(transaction.ledger.path, transaction.beatIndex))
+    .criteria;
+  validateEvidence(evidence, criteria.length);
+  if (transaction.config.continuity.requireOnCommit && !continuity)
+    throw new Error("This project requires a continuity capsule before commit.");
+  const validated = await validateActiveBeat(root);
+  if (!validated.validation.ok)
+    throw new Error(
+      `Beat ${validated.beat} failed mechanical validation: ${validated.validation.errors.join(" | ")}`,
+    );
+  for (const item of [...evidence].sort((left, right) => left.criterion - right.criterion))
+    await acceptActiveBeat(root, item.criterion, item.evidence);
+  if (continuity) {
+    const current = await loadActiveTransaction(root);
+    await recordBeatContinuity({
+      root,
+      config: current.config,
+      target: current.spec.target,
+      beatIndex: current.beatIndex,
+      input: continuity,
+    });
+  }
+  return { ...(await commitActiveBeat(root)), validation: validated.validation };
+}
+
+export async function submitActiveBeat(
+  root: string,
+  input: {
+    location: string;
+    time: string;
+    prose: string;
+    evidence: BeatEvidenceInput[];
+    continuity?: BeatContinuityInput;
+  },
+): ReturnType<typeof completeActiveBeat> {
+  let transaction = await loadActiveTransaction(root);
+  const criteria = (await loadLedgerBeatCheckpoint(transaction.ledger.path, transaction.beatIndex))
+    .criteria;
+  validateEvidence(input.evidence, criteria.length);
+  if (transaction.config.continuity.requireOnCommit && !input.continuity)
+    throw new Error("This project requires a continuity capsule before commit.");
+  const state = transaction.ledger.states[transaction.beatIndex];
+  if (state === "pending") {
+    await openActiveBeat(root);
+    transaction = await loadActiveTransaction(root);
+  } else if (state === "validating" || state === "blocked") {
+    await invalidateBeatVerification(transaction.ledger.path, transaction.beatIndex);
+  } else if (state !== "drafting") {
+    throw new Error(
+      `Beat ${transaction.beatIndex + 1} cannot accept a prose submission from ${state}.`,
+    );
+  }
+  await replaceActiveBeat(
+    root,
+    transaction.spec.target,
+    transaction.beatIndex,
+    input.prose,
+    { location: input.location, time: input.time },
+    transaction.config.manuscript.template,
+    beatCalloutGrammar(transaction.config),
+  );
+  return completeActiveBeat(root, input.evidence, input.continuity);
 }
 
 export async function commitActiveBeat(

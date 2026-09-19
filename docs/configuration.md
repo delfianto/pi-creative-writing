@@ -70,7 +70,7 @@ workflow_prompts: {}
 
 profiles:
   spec:     { contract: false, prose: false, lore: true,  proseRules: false }
-  draft:    { contract: true,  prose: true,  lore: true,  proseRules: true  }
+  draft:    { contract: true,  prose: false, lore: false, proseRules: true  }
   validate: { contract: true,  prose: true,  lore: false, proseRules: false }
   accept:   { contract: true,  prose: true,  lore: false, proseRules: false }
   commit:   { contract: true,  prose: false, lore: false, proseRules: false }
@@ -235,7 +235,7 @@ objects, organizations, or plot threads.
 
 | Key | Default | Purpose |
 |---|---:|---|
-| `prompt.max_total_chars` | `40000` | Ceiling for the effective interactive system prompt plus its current writer brief. |
+| `prompt.max_total_chars` | `40000` | Ceiling for the base system prompt plus stable writer instructions and transient writer context. |
 | `prompt.max_injected_chars` | `12000` | Ceiling for the current interactive writer brief alone. |
 | `prompt.max_rule_chars` | `6000` | Ceiling for selected prompt-asset contents within that brief. |
 
@@ -244,8 +244,9 @@ The available writer-brief budget is the smaller of `max_injected_chars` and the
 manifest. If the effective system prompt leaves no room at all, the extension blocks the model turn
 instead of silently omitting the writer harness and prose rules. `/writer prompt` and `/writer
 debug` show the base, available, and injected character counts. These are deterministic character
-budgets; the displayed token count is only an estimate. The brief is added ephemerally to the
-current system prompt and is not stored as a session message.
+budgets; the displayed token count is only an estimate. Stable harness and rule instructions are
+appended to the system prompt. Beat-specific contract, prose, lore, and continuity are delivered as
+a hidden transient message so changing beats does not invalidate the stable system cache prefix.
 
 ## `conversation`
 
@@ -407,19 +408,18 @@ inherit the defaults shown in the complete example.
 | Flag | Adds when available |
 |---|---|
 | `contract` | Active beat contract from the sealed spec. |
-| `prose` | Preceding beat prose and active beat prose from the target manuscript. |
+| `prose` | Story text from the target manuscript: preceding-beat prose while drafting, or active-beat prose for later operations. |
 | `lore` | Lore files linked directly from the active beat contract. |
-| `proseRules` | Allows the prompt compiler's implicit fallback-rule resolution when no explicit asset list is supplied. |
+| `proseRules` | Global writing instructions listed under `style.rules`; these describe how to write and contain no manuscript prose. |
 
 Profiles control story context, while presets control instruction assets. They are separate
 mechanisms: a draft profile can allow lore while the preset determines which prose and system files
 instruct the model.
 
-The interactive extension currently supplies an explicit operation-resolved asset list to the
-compiler for both automatic turns and `/writer prompt`. Consequently, preset/fallback slot
-selection is authoritative there and changing only `profiles.<operation>.proseRules` does not remove
-those explicit assets. The flag remains part of the compiler API, but should not be treated as a
-runtime replacement for omitting a preset slot or clearing `style.rules`.
+`proseRules: false` removes global `style.rules` for that operation. It does not remove a preset's
+operation-specific `prose` asset: preset assets are an explicit loadout choice. Despite the similar
+names, the profile's `prose` flag controls manuscript context, while a preset's `assets.prose` is a
+writing-instruction file.
 
 ## `presets`
 
@@ -478,8 +478,8 @@ current model unchanged.
 
 When `system` is present, its contents replace Pi's existing base prompt for that turn. The
 extension then adds Pi's append-system text, the loadout's `append`, project context files such as
-`AGENTS.md`, loaded skills, and the current working directory. The bounded writer brief is appended
-ephemerally to the current system prompt and is not stored in session history. If a preset omits
+`AGENTS.md`, loaded skills, and the current working directory. Stable writer instructions follow
+those sources; beat-specific context is delivered separately as a hidden transient message. If a preset omits
 `system`, Pi's existing system prompt remains in place; an `append` asset can still be added.
 Duplicate append text is suppressed.
 

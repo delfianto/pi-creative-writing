@@ -1,15 +1,150 @@
 import { Type } from "@earendil-works/pi-ai";
-import { defineTool, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import {
+  defineTool,
+  type ExtensionAPI,
+  type ExtensionContext,
+} from "@earendil-works/pi-coding-agent";
 import { recordBeatContinuity } from "../../timeline/continuity.js";
+import { loadSessionState, saveSessionState } from "../../project/session.js";
 import { replaceActiveBeat } from "../../workflow/draft.js";
 import { beatCalloutGrammar } from "../../workflow/markers.js";
 import { invalidateBeatVerification } from "../../workflow/spec.js";
 import { loadActiveTransaction } from "../../workflow/transaction.js";
+import { completeActiveBeat, submitActiveBeat } from "../../workflow/beat-transaction.js";
 import { applyPolish } from "../../workflow/polish.js";
 import { applyLineEdit } from "../../workflow/line-edit.js";
 import { toolError } from "./result.js";
+import { executionCommitDisposition } from "./transaction.js";
+import { refreshWriterStatus } from "../ui.js";
+
+const strings = () => Type.Array(Type.String());
+const evidence = () =>
+  Type.Array(
+    Type.Object({
+      criterion: Type.Number({ description: "One-based acceptance criterion number." }),
+      evidence: Type.String({ description: "Specific evidence from the submitted prose." }),
+    }),
+  );
+const continuity = () =>
+  Type.Optional(
+    Type.Object({
+      chapter_summary: Type.String(),
+      summary: Type.String(),
+      story_time: Type.Optional(Type.String()),
+      changes: strings(),
+      threads: Type.Object({ opened: strings(), advanced: strings(), resolved: strings() }),
+      entities: strings(),
+      warnings: strings(),
+    }),
+  );
+
+const continuityInput = (value: {
+  chapter_summary: string;
+  summary: string;
+  story_time?: string;
+  changes: string[];
+  threads: { opened: string[]; advanced: string[]; resolved: string[] };
+  entities: string[];
+  warnings: string[];
+}) => ({
+  chapterSummary: value.chapter_summary,
+  summary: value.summary,
+  storyTime: value.story_time,
+  changes: value.changes,
+  threads: value.threads,
+  entities: value.entities,
+  warnings: value.warnings,
+});
+
+async function committedResult(
+  ctx: ExtensionContext,
+  result: { beat: number; complete: boolean; nextBeat: number | null },
+  session: Awaited<ReturnType<typeof loadSessionState>>,
+) {
+  if (session.executionScope !== "all" || result.complete)
+    await saveSessionState(ctx.cwd, {
+      ...(await loadSessionState(ctx.cwd)),
+      executionScope: undefined,
+    });
+  await refreshWriterStatus(ctx);
+  return executionCommitDisposition(
+    session.executionScope,
+    result,
+    !!session.correction,
+    !!session.lineEdit,
+  );
+}
 
 export function registerWriterWriteTools(pi: ExtensionAPI): void {
+  pi.registerTool(
+    defineTool({
+      name: "writer_submit_active_beat",
+      label: "Submit and verify active beat",
+      description:
+        "Submit the complete visible prose for the active beat with evidence for every acceptance criterion and optional continuity. The harness opens a pending beat when needed, writes only that canonical beat, validates it mechanically, records all evidence and continuity sequentially, and commits only when every gate passes.",
+      parameters: Type.Object({
+        location: Type.String(),
+        time: Type.String({ description: "Scene time in 24-hour HH:MM format." }),
+        prose: Type.String({ description: "Complete beat prose without its canonical callout." }),
+        evidence: evidence(),
+        continuity: continuity(),
+      }),
+      async execute(_id, params, _signal, _update, ctx) {
+        try {
+          const session = await loadSessionState(ctx.cwd);
+          const result = await submitActiveBeat(ctx.cwd, {
+            location: params.location,
+            time: params.time,
+            prose: params.prose,
+            evidence: params.evidence,
+            continuity: params.continuity ? continuityInput(params.continuity) : undefined,
+          });
+          const disposition = await committedResult(ctx, result, session);
+          return {
+            content: [
+              {
+                type: "text",
+                text: `Beat ${result.beat} passed mechanical validation, received complete acceptance evidence, and committed. ${disposition.text}`,
+              },
+            ],
+            details: result,
+            terminate: disposition.terminate,
+          };
+        } catch (error) {
+          return toolError(error);
+        }
+      },
+    }),
+  );
+
+  pi.registerTool(
+    defineTool({
+      name: "writer_complete_active_beat",
+      label: "Verify and commit active beat",
+      description:
+        "Finish a beat whose prose was already written or polished. The harness validates it mechanically, records the supplied evidence and optional continuity sequentially, and commits only when every gate passes.",
+      parameters: Type.Object({ evidence: evidence(), continuity: continuity() }),
+      async execute(_id, params, _signal, _update, ctx) {
+        try {
+          const session = await loadSessionState(ctx.cwd);
+          const result = await completeActiveBeat(
+            ctx.cwd,
+            params.evidence,
+            params.continuity ? continuityInput(params.continuity) : undefined,
+          );
+          const disposition = await committedResult(ctx, result, session);
+          return {
+            content: [{ type: "text", text: disposition.text }],
+            details: result,
+            terminate: disposition.terminate,
+          };
+        } catch (error) {
+          return toolError(error);
+        }
+      },
+    }),
+  );
+
   pi.registerTool(
     defineTool({
       name: "writer_apply_scene_line_edit",
@@ -38,7 +173,7 @@ export function registerWriterWriteTools(pi: ExtensionAPI): void {
             content: [
               {
                 type: "text",
-                text: `Prevalidated the scene-wide line edit for Beats ${result.changedBeats.join(", ")} and applied Beat ${result.currentBeat}. Record fresh acceptance evidence and required continuity, then commit. The harness will open and apply the next changed beat automatically until the scene pass is complete.`,
+                text: `Prevalidated the scene-wide line edit for Beats ${result.changedBeats.join(", ")} and applied Beat ${result.currentBeat}. Call writer_complete_active_beat once with fresh acceptance evidence and required continuity. The harness will open and apply the next changed beat automatically until the scene pass is complete.`,
               },
             ],
             details: result,
@@ -84,7 +219,7 @@ export function registerWriterWriteTools(pi: ExtensionAPI): void {
             content: [
               {
                 type: "text",
-                text: `Applied ${result.id} to Beat ${result.beat}; mechanical validation ${result.validation.status}, continuity ${result.continuity}. Record fresh acceptance evidence and required continuity, then commit. Renew the quality gate before completion.`,
+                text: `Applied ${result.id} to Beat ${result.beat}; mechanical validation ${result.validation.status}, continuity ${result.continuity}. Call writer_complete_active_beat once with fresh acceptance evidence and required continuity. Renew the quality gate before completion.`,
               },
             ],
             details: result,

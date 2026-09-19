@@ -37,6 +37,10 @@ test("compiles a bounded, source-cited writer brief", async () => {
   assert.match(result.text, /Mode: draft/);
   assert.match(result.text, /Avoid purple prose/);
   assert.match(result.text, /\[\[Mara\]\] arrives/);
+  assert.match(result.systemText, /Avoid purple prose/);
+  assert.doesNotMatch(result.systemText, /\[\[Mara\]\] arrives/);
+  assert.match(result.contextText, /\[\[Mara\]\] arrives/);
+  assert.doesNotMatch(result.contextText, /Avoid purple prose/);
   assert.match(result.text, /adult, violent, or otherwise graphic fiction/);
   assert.match(result.text, /Do not invent extra content restrictions/);
   assert.match(result.text, /Do your best to achieve the goal inside the specification/);
@@ -58,6 +62,30 @@ test("does not duplicate a prose rules file Pi already loaded", async () => {
   });
   assert.doesNotMatch(result.text, /Avoid purple prose/);
   assert.ok(!result.sources.includes("prose.md"));
+});
+
+test("keeps the system segment identical while beat context changes", async () => {
+  const { root, spec, target } = await fixture();
+  await writeFile(
+    spec,
+    "---\nstatus: sealed\nsealed: 2026-08-22\ntarget: Scenes/Chapter-01.md\n---\n\n### Beat 1: Arrival (~100 words)\n\nFirst contract.\n\n### Beat 2: Choice (~100 words)\n\nSecond contract.\n",
+  );
+  await writeFile(target, "> [!tip] Gate, 08:00\n\nFirst beat prose.\n");
+  const options = {
+    root,
+    config: { ...defaultConfig, style: { ...defaultConfig.style, rules: ["prose.md"] } },
+    mode: "draft" as const,
+    spec: { path: spec, target, sealed: true },
+    basePromptChars: 1_000,
+    operation: "draft" as const,
+  };
+  const first = await compileWriterPrompt({ ...options, beatIndex: 0 });
+  const second = await compileWriterPrompt({ ...options, beatIndex: 1 });
+  assert.equal(first.systemText, second.systemText);
+  assert.notEqual(first.contextText, second.contextText);
+  assert.doesNotMatch(first.systemText, /First contract|Second contract|First beat prose/);
+  assert.match(first.contextText, /First contract/);
+  assert.match(second.contextText, /Second contract|First beat prose/);
 });
 
 test("compiles active prose and prose rules for a polish operation", async () => {
@@ -147,6 +175,8 @@ test("blocks a model turn when the effective system leaves no writer-brief budge
         compilation: {
           operation: "draft",
           text: "",
+          systemText: "",
+          contextText: "",
           chars: 0,
           basePromptChars: 50_000,
           availableChars: 0,

@@ -17,7 +17,7 @@ export interface WriterTurnPrompt {
 }
 
 export function assertWriterBriefAvailable(turn: WriterTurnPrompt): void {
-  if (turn.compilation.text) return;
+  if (turn.compilation.systemText) return;
   throw new Error(
     `Effective system prompt (${turn.compilation.basePromptChars} chars) leaves no room beneath prompt.max_total_chars for the required writer harness and instruction assets. Increase prompt.max_total_chars or reduce Pi context files/skills.`,
   );

@@ -79,8 +79,8 @@ test("execute requests visible foreground writing without opening the beat in th
   assert.match(messages[0], /only Beat 1/);
   assert.match(messages[0], /main conversation/);
   assert.match(messages[0], /Show the complete beat prose in chat before saving it/);
-  assert.match(messages[0], /writer_replace_active_beat/);
-  assert.match(messages[0], /record specific evidence/);
+  assert.match(messages[0], /writer_submit_active_beat/);
+  assert.match(messages[0], /specific evidence/);
   assert.match(messages[0], /Stop immediately after this beat commits/);
   await assert.rejects(readFile(path.join(root, ".writer", "execution.json")), { code: "ENOENT" });
 });

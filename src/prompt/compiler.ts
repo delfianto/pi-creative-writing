@@ -8,6 +8,8 @@ import { type StorySpec } from "../workflow/spec.js";
 export interface PromptCompilation {
   operation: ContextOperation;
   text: string;
+  systemText: string;
+  contextText: string;
   chars: number;
   basePromptChars: number;
   availableChars: number;
@@ -89,9 +91,9 @@ export async function compileWriterPrompt(options: {
   const core = [
     "<writer-harness>",
     `Operation: ${operation}. Mode: ${options.mode}. Work on fiction as an assistant to the author; preserve author control and follow applicable provider policies. Write the material the sealed contract and active prose contract call for, including adult, violent, or otherwise graphic fiction those sources require.`,
-    "Use explicit story state. Never alter a sealed spec. For drafting, use writer_replace_active_beat only after the active beat is opened; validate, record bounded continuity when required, and record criterion evidence before commit.",
-    "If the active beat is validating or blocked, repair it in place with writer_replace_active_beat; do not try to reopen it. A repair clears stale validation and acceptance evidence, so validation and evidence must be recorded again.",
-    "For a new manuscript, the configured target may not exist yet. This is normal: do not read, touch, or create it with generic filesystem tools. Call writer_replace_active_beat, which safely creates the in-project target and its parent directories on the first draft.",
+    "Use explicit story state. Never alter a sealed spec. For drafting, show the complete prose to the author, then use writer_submit_active_beat to perform the guarded write, validation, evidence, continuity, and commit sequence.",
+    "If a submission fails validation, repair the prose and resubmit it through writer_submit_active_beat; do not try to reopen the beat.",
+    "For a new manuscript, the configured target may not exist yet. This is normal: do not read, touch, or create it with generic filesystem tools. writer_submit_active_beat safely creates the in-project target and its parent directories on the first draft.",
     "After the manuscript exists, generic edit may update or add valid YAML frontmatter only. The writer guard permits it only when the manuscript body after frontmatter remains byte-for-byte identical; prose changes require a writer-owned prose tool in an explicit transaction.",
     ...(operation === "polish"
       ? [
@@ -124,25 +126,28 @@ export async function compileWriterPrompt(options: {
   ]
     .filter(Boolean)
     .join("\n\n");
-  const proposed = [
-    core,
-    rules.text ? `PROSE RULES:\n${rules.text}` : "",
-    `WRITER CONTEXT:\n${context}`,
-  ]
+  const stable = [core, rules.text ? `PROSE RULES:\n${rules.text}` : ""]
     .filter(Boolean)
     .join("\n\n");
-  const capped = truncate(proposed, available);
+  const dynamic = context ? `<writer-context>\n${context}\n</writer-context>` : "";
+  const stableCapped = truncate(stable, available);
+  const dynamicCapped = truncate(dynamic, Math.max(0, available - stableCapped.text.length));
+  const text = [stableCapped.text, dynamicCapped.text].filter(Boolean).join("\n\n");
   return {
     operation,
-    text: capped.text,
-    chars: capped.text.length,
+    text,
+    systemText: stableCapped.text,
+    contextText: dynamicCapped.text,
+    chars: text.length,
     basePromptChars: options.basePromptChars,
     availableChars: available,
-    estimatedTokens: Math.ceil(capped.text.length / 4),
+    estimatedTokens: Math.ceil(text.length / 4),
     truncated:
-      capped.truncated ||
+      stableCapped.truncated ||
+      dynamicCapped.truncated ||
       rules.truncated ||
-      options.basePromptChars + proposed.length > options.config.prompt.maxTotalChars,
+      options.basePromptChars + stable.length + dynamic.length >
+        options.config.prompt.maxTotalChars,
     sources: [
       ...(profile.contract ? [path.relative(options.root, options.spec.path)] : []),
       ...(profile.lore ? snapshot.lore.map((item) => item.path) : []),

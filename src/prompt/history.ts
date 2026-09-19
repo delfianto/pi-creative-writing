@@ -48,18 +48,22 @@ function groups(messages: Message[]): Group[] {
     const bundled = messages
       .slice(i, end + 1)
       .filter((item) => item.role !== "toolResult" || callIds.has(item.toolCallId));
-    const committed = calls.some(
-      (call) =>
-        call.name === "writer_manage_active_beat" &&
-        call.arguments.action === "commit" &&
+    const committed = calls.some((call) => {
+      const commits =
+        (call.name === "writer_manage_active_beat" && call.arguments.action === "commit") ||
+        call.name === "writer_submit_active_beat" ||
+        call.name === "writer_complete_active_beat";
+      return (
+        commits &&
         bundled.some(
           (item) =>
             item.role === "toolResult" &&
             item.toolCallId === call.id &&
             !item.isError &&
             isCommitReceipt(item.details),
-        ),
-    );
+        )
+      );
+    });
     result.push({ start: i, end, messages: bundled, committed });
     i = end;
   }

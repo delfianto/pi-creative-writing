@@ -11,9 +11,9 @@ files for every command or tool call.
 Pi owns `AGENTS.md` discovery, loaded skills, and conversation context. The extension rewrites
 native Google/Vertex Gemini payloads to configure adjustable safety filters; model refusals and non-adjustable
 core-harm blocks remain with the provider. During an active writer operation, a selected `system`
-asset may replace Pi's base system prompt for that turn. The extension reconstructs Pi-managed project context and skills after the replacement, then
-injects one bounded `<writer-harness>` message during Pi's `before_agent_start` event. Dynamic story
-state is never appended to the system prompt. Pi may load instruction files from both an enclosing
+asset may replace Pi's base system prompt for that turn. The extension reconstructs Pi-managed project context and skills after the replacement, appends a stable `<writer-harness>` instruction block, and
+injects bounded dynamic story state as a hidden transient message during Pi's `before_agent_start`
+event. Dynamic story state is never appended to the system prompt. Pi may load instruction files from both an enclosing
 vault and the nested writing project; see [Pi context files and selective skills](pi-context.md) for
 the exact discovery order and lean-session flags.
 
@@ -225,17 +225,19 @@ Prompt construction happens in this order:
    content.
 3. Restore Pi-managed project context files, loaded skills, and the working directory after a true
    replacement.
-4. Build a short invariant writer-harness instruction block for the ephemeral turn system prompt.
+4. Build a short invariant writer-harness instruction block for the stable system prompt.
 5. Add only operation-specific preset assets after the global rules and exclude paths Pi already
    loaded.
-6. Truncate supplemental assets to `prompt.max_rule_chars` and add only context classes enabled by
-   the operation profile.
-7. Truncate the writer brief to both `max_injected_chars` and the room remaining beneath
+6. Truncate supplemental assets to `prompt.max_rule_chars`; append the harness and instructions to
+   the system prompt before any beat-specific material.
+7. Put only context classes enabled by the operation profile in a hidden transient message, then
+   truncate the combined writer material to both `max_injected_chars` and the room remaining beneath
    `max_total_chars` after the effective replaced/retained system prompt.
 
-The bounded brief is appended to the effective system prompt for the current interactive turn and
-is not written to Pi's session. The `context` hook removes legacy hidden writer messages created by
-older versions. This prevents stale beat briefs from accumulating in later requests.
+The system prompt therefore stays byte-identical across beats that use the same operation and
+loadout, allowing provider prefix caches to reuse it. The `context` hook retains only the newest
+hidden writer-context message in outgoing history, preventing stale beat briefs from reaching later
+requests.
 
 `/writer execute` sends a visible writing instruction to the main conversational agent loop and
 records the requested scope in `.writer/session.json`. Prose is shown in chat before it is saved
@@ -246,8 +248,9 @@ instantiate the legacy isolated execution controller or lock writer commands beh
 job. Normal Pi session controls and usage tracking apply.
 
 The `context` hook selects a bounded outgoing message list without mutating the session transcript.
-Fresh filesystem beat context and bounded verbatim author directions accompany the latest request
-and complete tool-call/result groups. Successful commits form cleanup boundaries. Selection is
+Fresh workflow state, checkpoint status, and bounded verbatim author directions accompany the
+latest request and complete tool-call/result groups. Story contract, prose, lore, and continuity
+remain in the operation-filtered system brief instead of being duplicated in history. Successful commits form cleanup boundaries. Selection is
 deterministic and uses no model-generated memory. The `before_provider_request` hook rewrites Gemini payloads so adjustable safety
 filters use the configured threshold (default `BLOCK_NONE`) on native Google/Vertex and so Flex capacity is requested
 (default `service_tier: flex`) on native Google/Vertex SDK requests and OpenRouter's

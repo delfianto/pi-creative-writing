@@ -8,9 +8,10 @@ import {
 } from "../project/gemini-request.js";
 import { applyGeminiSafetySettings, isGeminiModelId } from "../project/gemini-safety.js";
 import { loadSessionState } from "../project/session.js";
-import { assembleContext } from "../prompt/context.js";
 import { selectWriterHistory, serializedChars } from "../prompt/history.js";
 import { loadLedger, loadSpec, ledgerPathFor, loadLedgerBeatCheckpoint } from "../workflow/spec.js";
+
+export const writerContextType = "pi-creative-writing-context";
 
 const diagnostics = new Map<string, Record<string, unknown>>();
 const key = (ctx: ExtensionContext) =>
@@ -30,9 +31,6 @@ async function workingContext(root: string) {
     state.polish?.beat ??
     state.correction?.beat ??
     (ledger.activeBeat === null ? undefined : ledger.activeBeat + 1);
-  const snapshot = beat
-    ? await assembleContext({ root, config, spec, beatIndex: beat - 1 })
-    : undefined;
   const checkpoint = beat ? await loadLedgerBeatCheckpoint(ledger.path, beat - 1) : undefined;
   return {
     config,
@@ -52,7 +50,6 @@ async function workingContext(root: string) {
         instruction: state.correction.instruction,
       },
       checkpoint,
-      context: snapshot,
     }),
   };
 }
@@ -82,16 +79,25 @@ export function registerConversationHooks(pi: ExtensionAPI): void {
     }
   });
   pi.on("context", async (event, ctx) => {
+    const withoutWriterContexts = event.messages.filter(
+      (message) => !(message.role === "custom" && message.customType === writerContextType),
+    );
+    const latestWriterContext = event.messages.findLastIndex(
+      (message) => message.role === "custom" && message.customType === writerContextType,
+    );
     const messages = event.messages.filter(
-      (message) =>
-        !(message.role === "custom" && message.customType === "pi-creative-writing-context"),
+      (message, index) =>
+        !(message.role === "custom" && message.customType === writerContextType) ||
+        index === latestWriterContext,
     );
     try {
       const working = await workingContext(ctx.cwd);
       if (!working) {
         diagnostics.delete(key(ctx));
         ctx.ui.setStatus("writer-context", undefined);
-        return messages.length === event.messages.length ? undefined : { messages };
+        return withoutWriterContexts.length === event.messages.length
+          ? undefined
+          : { messages: withoutWriterContexts };
       }
       const selected = selectWriterHistory(messages, working.config.conversation, working.text);
       diagnostics.set(key(ctx), {

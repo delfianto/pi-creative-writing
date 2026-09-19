@@ -111,7 +111,7 @@ const operations: ContextOperation[] = [
 ];
 const defaultProfiles: Record<ContextOperation, PromptProfile> = {
   spec: { contract: false, prose: false, lore: true, proseRules: false },
-  draft: { contract: true, prose: true, lore: true, proseRules: true },
+  draft: { contract: true, prose: false, lore: false, proseRules: true },
   validate: { contract: true, prose: true, lore: false, proseRules: false },
   accept: { contract: true, prose: true, lore: false, proseRules: false },
   commit: { contract: true, prose: false, lore: false, proseRules: false },
@@ -483,10 +483,11 @@ export function resolvePromptAssets(
   const preset = presetName ? config.presets[presetName] : undefined;
   if (presetName && !preset) throw new WriterConfigError(`Unknown writer preset: ${presetName}.`);
   const globalRules =
-    operation === "draft" ||
-    operation === "review" ||
-    operation === "polish" ||
-    operation === "line-edit"
+    config.profiles[operation].proseRules &&
+    (operation === "draft" ||
+      operation === "review" ||
+      operation === "polish" ||
+      operation === "line-edit")
       ? config.style.rules
       : [];
   if (!preset)

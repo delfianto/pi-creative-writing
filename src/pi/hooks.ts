@@ -18,7 +18,11 @@ import { refreshWriterStatus } from "./ui.js";
 import { guardWriterMutation } from "./mutation-guard.js";
 import { applyPresetModel } from "./preset.js";
 import { appendSystemInstruction } from "../prompt/system.js";
-import { registerConversationHooks } from "./conversation.js";
+import { registerConversationHooks, writerContextType } from "./conversation.js";
+
+function writerContextMessage(content: string) {
+  return { customType: writerContextType, content, display: false } as const;
+}
 
 export function writerFailurePrompt(message: string): string {
   return [
@@ -102,7 +106,10 @@ export function registerWriterHooks(
         });
         assertWriterBriefAvailable(turn);
         return {
-          systemPrompt: appendSystemInstruction(turn.systemPrompt, turn.compilation.text),
+          systemPrompt: appendSystemInstruction(turn.systemPrompt, turn.compilation.systemText),
+          ...(turn.compilation.contextText
+            ? { message: writerContextMessage(turn.compilation.contextText) }
+            : {}),
         };
       }
       if (state.polish) {
@@ -120,7 +127,10 @@ export function registerWriterHooks(
         });
         assertWriterBriefAvailable(turn);
         return {
-          systemPrompt: appendSystemInstruction(turn.systemPrompt, turn.compilation.text),
+          systemPrompt: appendSystemInstruction(turn.systemPrompt, turn.compilation.systemText),
+          ...(turn.compilation.contextText
+            ? { message: writerContextMessage(turn.compilation.contextText) }
+            : {}),
         };
       }
       if (ledger.activeBeat === null) {
@@ -150,7 +160,10 @@ export function registerWriterHooks(
       });
       assertWriterBriefAvailable(turn);
       return {
-        systemPrompt: appendSystemInstruction(turn.systemPrompt, turn.compilation.text),
+        systemPrompt: appendSystemInstruction(turn.systemPrompt, turn.compilation.systemText),
+        ...(turn.compilation.contextText
+          ? { message: writerContextMessage(turn.compilation.contextText) }
+          : {}),
       };
     } catch (error) {
       const message = (error as Error).message;

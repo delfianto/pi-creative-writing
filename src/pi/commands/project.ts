@@ -41,14 +41,17 @@ function debugYamlSection(label: string, value: Record<string, unknown>): string
 function formatDebugYaml(
   summary: Record<string, unknown>,
   systemPrompt: string,
+  contextMessage: string,
   userPrompt: string,
 ): string {
   return `${[
     stringify(summary, { lineWidth: 0 }).trimEnd(),
-    debugYamlSection(
-      "EFFECTIVE SYSTEM PROMPT — WRITER BRIEF IS EPHEMERAL AND NOT STORED IN SESSION HISTORY",
-      { systemPrompt },
-    ),
+    debugYamlSection("STABLE SYSTEM PROMPT — CACHEABLE FOR THE ACTIVE OPERATION AND LOADOUT", {
+      systemPrompt,
+    }),
+    debugYamlSection("TRANSIENT WRITER CONTEXT — REFRESHED FROM FILES FOR THIS TURN", {
+      contextMessage,
+    }),
     debugYamlSection("SIMULATED USER PROMPT — OPTIONAL DEBUG INPUT; NO MODEL TURN WAS SENT", {
       userPrompt,
     }),
@@ -227,8 +230,9 @@ export const projectCommands = [
           baseSystemPrompt: piContext.systemPrompt,
           systemPromptOptions: piContext.options,
         }));
-      const contextMessage = turn?.compilation.text ?? "";
-      const effectiveSystemPrompt = appendSystemInstruction(systemPrompt, contextMessage);
+      const stableWriterInstruction = turn?.compilation.systemText ?? "";
+      const contextMessage = turn?.compilation.contextText ?? "";
+      const effectiveSystemPrompt = appendSystemInstruction(systemPrompt, stableWriterInstruction);
       const writerAvailable =
         turn?.compilation.availableChars ??
         Math.max(
@@ -249,13 +253,21 @@ export const projectCommands = [
               ? "compiled for the active beat"
               : "omitted because no active spec is selected",
             routing: {
-              effectiveSystemPrompt: {
+              stableSystemPrompt: {
                 delivery: "system",
                 chars: effectiveSystemPrompt.length,
                 containsWriterHarness: effectiveSystemPrompt.includes("<writer-harness>"),
                 containsBeatProse:
                   effectiveSystemPrompt.includes("PRECEDING BEAT PROSE") ||
                   effectiveSystemPrompt.includes("ACTIVE BEAT PROSE"),
+              },
+              transientWriterContext: {
+                delivery: "hidden custom message converted by Pi to user-role context",
+                chars: contextMessage.length,
+                containsWriterHarness: contextMessage.includes("<writer-harness>"),
+                containsBeatProse:
+                  contextMessage.includes("PRECEDING BEAT PROSE") ||
+                  contextMessage.includes("ACTIVE BEAT PROSE"),
               },
             },
             assets: {
@@ -266,7 +278,9 @@ export const projectCommands = [
             chars: {
               baseSystem: systemPrompt.length,
               writerAvailable,
-              writerInjected: contextMessage.length,
+              writerInjected: turn?.compilation.chars ?? 0,
+              writerSystem: stableWriterInstruction.length,
+              writerContext: contextMessage.length,
               effectiveSystem: effectiveSystemPrompt.length,
               user: userPrompt.length,
               estimatedSystemTokens: Math.ceil(effectiveSystemPrompt.length / 4),
@@ -294,6 +308,7 @@ export const projectCommands = [
             manifest: turn?.compilation.manifest ?? [],
           },
           debugText(effectiveSystemPrompt),
+          debugText(contextMessage),
           debugText(userPrompt),
         ),
         "info",
