@@ -6,6 +6,7 @@ import {
   isolatedGeminiRequestOptions,
   vertexServiceTierHeaders,
 } from "../../src/project/gemini-request.js";
+import { geminiPassthroughSafetySettings } from "../../src/project/gemini-safety.js";
 
 test("pins Flex on native Google SDK and OpenRouter Gemini payloads", () => {
   const abortSignal = new AbortController().signal;
@@ -80,4 +81,23 @@ test("request policy applies safety and Flex together", () => {
   ) as { config: { serviceTier: string; safetySettings: { threshold: string }[] } };
   assert.equal(rewritten.config.serviceTier, "flex");
   assert.equal(rewritten.config.safetySettings[0]?.threshold, "BLOCK_NONE");
+});
+
+test("request policy routes OpenRouter Gemini safety settings and Flex together", () => {
+  const rewritten = applyGeminiRequestPolicy(
+    { model: "google/gemini-3.8-flash", messages: [], stream: true },
+    { safetyThreshold: "OFF", serviceTier: "flex" },
+    "openrouter",
+  ) as { stream: boolean; service_tier: string; safety_settings: { threshold: string }[] };
+  assert.equal(rewritten.stream, true);
+  assert.equal(rewritten.service_tier, "flex");
+  assert.deepEqual(rewritten.safety_settings, geminiPassthroughSafetySettings("OFF"));
+});
+
+test("non-passthrough providers keep chat-compatible safety fields untouched", () => {
+  const payload = { model: "google/gemini-3.8-flash", messages: [] };
+  assert.equal(
+    applyGeminiRequestPolicy(payload, { safetyThreshold: "OFF", serviceTier: "inherit" }, "openai"),
+    payload,
+  );
 });

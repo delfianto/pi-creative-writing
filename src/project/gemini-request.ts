@@ -42,9 +42,13 @@ export function applyGeminiServiceTier(payload: unknown, tier: GeminiServiceTier
   return payload;
 }
 
-export function applyGeminiRequestPolicy(payload: unknown, policy: GeminiRequestPolicy): unknown {
+export function applyGeminiRequestPolicy(
+  payload: unknown,
+  policy: GeminiRequestPolicy,
+  provider?: string,
+): unknown {
   return applyGeminiServiceTier(
-    applyGeminiSafetySettings(payload, policy.safetyThreshold),
+    applyGeminiSafetySettings(payload, policy.safetyThreshold, provider),
     policy.serviceTier,
   );
 }
@@ -70,7 +74,7 @@ export function isolatedGeminiRequestOptions(
   headers?: Record<string, string>;
 } {
   return {
-    onPayload: (payload) => applyGeminiRequestPolicy(payload, policy),
+    onPayload: (payload) => applyGeminiRequestPolicy(payload, policy, provider),
     ...(provider === "google-vertex"
       ? { headers: vertexServiceTierHeaders(policy.serviceTier) }
       : {}),

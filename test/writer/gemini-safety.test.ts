@@ -7,6 +7,7 @@ import { stream } from "@earendil-works/pi-ai/api/google-generative-ai";
 import { applyGeminiRequestPolicy } from "../../src/project/gemini-request.js";
 import {
   applyGeminiSafetySettings,
+  geminiPassthroughSafetySettings,
   geminiSafetySettings,
 } from "../../src/project/gemini-safety.js";
 import { createPiTimelineAnalyzer } from "../../src/timeline/bootstrap/analyzer.js";
@@ -85,7 +86,7 @@ test("rewrites native Google and Vertex SDK payloads without dropping abortSigna
   assert.deepEqual(next.config.safetySettings, settings);
 });
 
-test("leaves OpenRouter safety settings to the gateway", () => {
+test("leaves unrouted chat-compatible Gemini payloads to the gateway", () => {
   const payload = {
     model: "google/gemini-2.5-flash",
     messages: [{ role: "user", content: "write" }],
@@ -93,6 +94,29 @@ test("leaves OpenRouter safety settings to the gateway", () => {
     temperature: 0.8,
   };
   assert.equal(applyGeminiSafetySettings(payload, "BLOCK_NONE"), payload);
+  assert.equal(applyGeminiSafetySettings(payload, "BLOCK_NONE", "openai"), payload);
+});
+
+test("passes safety settings through OpenRouter's documented Gemini envelope", () => {
+  const payload = {
+    model: "google/gemini-3.1-pro-preview",
+    messages: [{ role: "user", content: "write" }],
+    stream: true,
+    temperature: 0.8,
+  };
+  const next = applyGeminiSafetySettings(payload, "OFF", "openrouter") as typeof payload & {
+    safety_settings: { category: string; threshold: string }[];
+  };
+  assert.notEqual(next, payload);
+  assert.equal(next.stream, true);
+  assert.equal(next.temperature, 0.8);
+  assert.deepEqual(next.safety_settings, [
+    { category: "HARM_CATEGORY_HARASSMENT", threshold: "OFF" },
+    { category: "HARM_CATEGORY_HATE_SPEECH", threshold: "OFF" },
+    { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "OFF" },
+    { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "OFF" },
+    { category: "HARM_CATEGORY_CIVIC_INTEGRITY", threshold: "OFF" },
+  ]);
 });
 
 test("does not inject or replace vendor fields in Google-compatible chat requests", () => {
@@ -103,6 +127,7 @@ test("does not inject or replace vendor fields in Google-compatible chat request
     safety_settings: [{ category: "HARM_CATEGORY_HATE_SPEECH", threshold: "BLOCK_ONLY_HIGH" }],
   };
   assert.equal(applyGeminiSafetySettings(payload, "OFF"), payload);
+  assert.equal(applyGeminiSafetySettings(payload, "OFF", "openrouter"), payload);
 });
 
 test("leaves non-Gemini payloads and inherit mode unchanged", () => {
@@ -126,6 +151,12 @@ test("does not clone a payload that already has the requested settings", () => {
     config: { safetySettings: settings },
   };
   assert.equal(applyGeminiSafetySettings(payload, "BLOCK_NONE"), payload);
+  const routed = {
+    model: "google/gemini-2.5-flash",
+    messages: [],
+    safety_settings: geminiPassthroughSafetySettings("BLOCK_NONE"),
+  };
+  assert.equal(applyGeminiSafetySettings(routed, "BLOCK_NONE", "openrouter"), routed);
 });
 
 test("timeline analyzer applies the rewriter on isolated complete payloads", async () => {

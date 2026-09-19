@@ -368,7 +368,7 @@ See [Google's safety settings](https://ai.google.dev/gemini-api/docs/safety-sett
 
 | Key | Default | Meaning |
 |---|---|---|
-| `provider.gemini.safety_threshold` | `BLOCK_NONE` | Native Google/Vertex threshold for harassment, hate speech, sexually explicit, and dangerous content. |
+| `provider.gemini.safety_threshold` | `BLOCK_NONE` | Adjustable threshold for harassment, hate speech, sexually explicit, and dangerous content. Applies to native Google/Vertex and OpenRouter Gemini requests; other chat-compatible gateways keep their own settings. |
 | `provider.gemini.service_tier` | `flex` | Capacity tier used to cut Gemini token cost. `flex` is 50% of standard rates. |
 
 Safety legal values are `BLOCK_NONE`, `OFF`, `BLOCK_ONLY_HIGH`, `BLOCK_MEDIUM_AND_ABOVE`,
@@ -388,10 +388,14 @@ The rewriter detects the payload shape rather than the Pi provider name:
   and `config.serviceTier`;
 - native Vertex Gemini requests also get `X-Vertex-AI-LLM-Shared-Request-Type: flex` (and
   `X-Vertex-AI-LLM-Request-Type: shared` so Provisioned Throughput is not used first);
-- OpenRouter and other OpenAI-compatible Gemini requests (`messages`, model id matching `gemini`)
-  receive top-level `service_tier`. Safety fields are left unchanged: these chat endpoints do not
-  share a documented safety-settings contract. Use native Google/Vertex for explicit thresholds.
-  Google's `extra_body` feature envelope is not a portable OpenRouter parameter.
+- OpenRouter Gemini requests (`messages`, model id matching `gemini`, provider `openrouter`)
+  receive top-level `service_tier` and top-level `safety_settings`, the envelope OpenRouter
+  forwards to Google (mirroring SillyTavern's pass-through, including the civic-integrity
+  category);
+- other OpenAI-compatible Gemini requests receive top-level `service_tier` only: their
+  chat endpoints do not share a documented safety-settings contract, so safety fields are
+  left unchanged and native Google/Vertex is the only path with explicit thresholds there.
+  Google's `extra_body` feature envelope is not a portable parameter.
 
 Existing `service_tier` / `serviceTier` values are left unchanged so a later payload rewrite cannot
 override an explicit request. Interactive Vertex header defaults preserve existing headers

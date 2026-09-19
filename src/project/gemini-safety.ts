@@ -5,6 +5,16 @@ export const geminiHarmCategories = [
   "HARM_CATEGORY_DANGEROUS_CONTENT",
 ] as const;
 
+// OpenRouter forwards top-level snake_case `safety_settings` to Google for its Gemini
+// models and also accepts the civic-integrity category there.
+export const geminiPassthroughHarmCategories = [
+  ...geminiHarmCategories,
+  "HARM_CATEGORY_CIVIC_INTEGRITY",
+] as const;
+
+// Chat-compatible gateways with a proven Gemini safety-settings pass-through contract.
+export const geminiSafetyPassthroughProviders = ["openrouter"] as const;
+
 export const geminiSafetyThresholds = [
   "BLOCK_NONE",
   "OFF",
@@ -15,9 +25,14 @@ export const geminiSafetyThresholds = [
 ] as const;
 
 export type GeminiHarmCategory = (typeof geminiHarmCategories)[number];
+export type GeminiPassthroughHarmCategory = (typeof geminiPassthroughHarmCategories)[number];
 export type GeminiSafetyThreshold = (typeof geminiSafetyThresholds)[number];
 export type GeminiSafetySetting = {
   category: GeminiHarmCategory;
+  threshold: Exclude<GeminiSafetyThreshold, "inherit">;
+};
+export type GeminiPassthroughSafetySetting = {
+  category: GeminiPassthroughHarmCategory;
   threshold: Exclude<GeminiSafetyThreshold, "inherit">;
 };
 
@@ -27,6 +42,12 @@ export function geminiSafetySettings(
   threshold: Exclude<GeminiSafetyThreshold, "inherit">,
 ): GeminiSafetySetting[] {
   return geminiHarmCategories.map((category) => ({ category, threshold }));
+}
+
+export function geminiPassthroughSafetySettings(
+  threshold: Exclude<GeminiSafetyThreshold, "inherit">,
+): GeminiPassthroughSafetySetting[] {
+  return geminiPassthroughHarmCategories.map((category) => ({ category, threshold }));
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -39,6 +60,13 @@ export function isGeminiModelId(model: unknown): boolean {
 
 export function isGeminiSafetyThreshold(value: unknown): value is GeminiSafetyThreshold {
   return typeof value === "string" && (geminiSafetyThresholds as readonly string[]).includes(value);
+}
+
+export function isGeminiSafetyPassthroughProvider(value: unknown): boolean {
+  return (
+    typeof value === "string" &&
+    (geminiSafetyPassthroughProviders as readonly string[]).includes(value)
+  );
 }
 
 function sameSettings(value: unknown, settings: GeminiSafetySetting[]): boolean {
@@ -60,6 +88,7 @@ export { isRecord as isGeminiPayloadRecord };
 export function applyGeminiSafetySettings(
   payload: unknown,
   threshold: GeminiSafetyThreshold,
+  provider?: string,
 ): unknown {
   if (threshold === "inherit" || !isRecord(payload) || !isGeminiModelId(payload.model))
     return payload;
@@ -71,7 +100,12 @@ export function applyGeminiSafetySettings(
       config: { ...payload.config, safetySettings: settings },
     };
   }
-  // Chat-compatible gateways do not share a documented safety-settings contract.
-  // Only the native Google/Vertex SDK shape supports this policy here.
+  // OpenRouter forwards top-level snake_case safety_settings to Google for Gemini models.
+  // Other chat-compatible gateways do not share a documented safety-settings contract;
+  // only the native Google/Vertex SDK shape supports this policy there.
+  if (isOpenAICompatPayload(payload) && isGeminiSafetyPassthroughProvider(provider)) {
+    if (payload.safety_settings != null) return payload;
+    return { ...payload, safety_settings: geminiPassthroughSafetySettings(threshold) };
+  }
   return payload;
 }

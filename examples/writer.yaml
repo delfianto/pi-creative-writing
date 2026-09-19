@@ -43,9 +43,10 @@ prompt:
   max_rule_chars: 6000
 provider:
   gemini:
-    # BLOCK_NONE disables adjustable probability blocking on native Google/Vertex.
-    # Chat-compatible gateways retain their own settings. inherit leaves provider defaults.
-    # Model refusals and non-adjustable blocks still apply.
+    # BLOCK_NONE/OFF disables adjustable probability blocking on native Google/Vertex.
+    # OpenRouter forwards the same settings to Google for its Gemini models. Other
+    # chat-compatible gateways retain their own settings. inherit leaves provider defaults.
+    # Model refusals and non-adjustable blocks (e.g. PROHIBITED_CONTENT) still apply.
     safety_threshold: BLOCK_NONE
     # flex is 50% of standard Gemini rates on OpenRouter, Google AI Studio, and Vertex.
     # Expect extra latency; inherit or standard leaves the provider's tier selection unchanged.
