@@ -2,12 +2,25 @@
   "name": "pi-creative-writing",
   "version": "0.1.0",
   "description": "A structured-fiction writing harness for Pi.",
-  "keywords": ["pi-package", "pi", "creative-writing", "fiction"],
+  "keywords": [
+    "pi-package",
+    "pi",
+    "creative-writing",
+    "fiction"
+  ],
   "repository": "https://github.com/delfianto/pi-creative-writing.git",
   "type": "module",
-  "files": ["src", "examples", "docs", "README.md", "LICENSE"],
+  "files": [
+    "src",
+    "examples",
+    "docs",
+    "README.md",
+    "LICENSE"
+  ],
   "pi": {
-    "extensions": ["./src/index.ts"]
+    "extensions": [
+      "./src/index.ts"
+    ]
   },
   "scripts": {
     "build": "bun build src/index.ts --outdir dist --target node --external @earendil-works/pi-ai --external @earendil-works/pi-coding-agent",
@@ -29,9 +42,9 @@
     "@earendil-works/pi-coding-agent": "*"
   },
   "devDependencies": {
-    "@earendil-works/pi-ai": "^0.85.1",
-    "@earendil-works/pi-coding-agent": "^0.85.1",
-    "@types/node": "^26.5.1",
+    "@earendil-works/pi-ai": "^0.87.1",
+    "@earendil-works/pi-coding-agent": "^0.87.1",
+    "@types/node": "^26.6.3",
     "typescript": "^7.0.2"
   }
 }

@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import {
   type AssistantMessage,
   type Context,
+  type JsonObject,
   type Model,
   type SimpleStreamOptions,
 } from "@earendil-works/pi-ai";
@@ -38,7 +39,7 @@ interface OpenAIResponse {
       reasoning_content?: string | null;
       tool_calls?: Array<{
         id?: string;
-        function?: { name?: string; arguments?: string | Record<string, unknown> };
+        function?: { name?: string; arguments?: string | JsonObject };
       }>;
     };
   }>;
@@ -244,7 +245,7 @@ function contentFromResponse(response: OpenAIResponse): AssistantMessage["conten
       type: "toolCall",
       id: call.id ?? `llama-call-${index + 1}`,
       name,
-      arguments: argumentsValue as Record<string, unknown>,
+      arguments: argumentsValue as JsonObject,
     });
   }
   return content;

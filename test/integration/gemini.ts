@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
-import { Type, type Model, type Message } from "@earendil-works/pi-ai";
+import { Type, type Model, type Message, normalizeContext } from "@earendil-works/pi-ai";
 import { stream } from "@earendil-works/pi-ai/api/google-generative-ai";
 import { stream as routerStream } from "@earendil-works/pi-ai/api/openai-completions";
 import { defaultConfig } from "../../src/project/config.js";
@@ -77,18 +77,14 @@ async function request(label: string, messages: Message[], applyPolicy: boolean,
             api: "openai-completions",
             baseUrl: "https://openrouter.ai/api/v1",
           },
-          { messages, tools },
+          normalizeContext({ messages, tools }),
           { ...options, toolChoice: call ? "required" : "none", reasoningEffort: reasoning },
         )
-      : stream(
-          model,
-          { messages, tools },
-          {
-            ...options,
-            toolChoice: call ? "any" : "none",
-            thinking: { enabled: true, level: reasoning === "high" ? "HIGH" : "LOW" },
-          },
-        )
+      : stream(model, normalizeContext({ messages, tools }), {
+          ...options,
+          toolChoice: call ? "any" : "none",
+          thinking: { enabled: true, level: reasoning === "high" ? "HIGH" : "LOW" },
+        })
   ).result();
   // Never print credentials, signatures, or raw payloads.
   console.log(

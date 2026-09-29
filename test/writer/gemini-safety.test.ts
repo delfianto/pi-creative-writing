@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createServer } from "node:http";
 import { once } from "node:events";
-import { type AssistantMessage } from "@earendil-works/pi-ai";
+import { type AssistantMessage, normalizeContext } from "@earendil-works/pi-ai";
 import { stream } from "@earendil-works/pi-ai/api/google-generative-ai";
 import { applyGeminiRequestPolicy } from "../../src/project/gemini-request.js";
 import {
@@ -47,7 +47,7 @@ test("native Google adapter serializes safety and Flex into the actual HTTP body
         contextWindow: 128_000,
         maxTokens: 100,
       },
-      { messages: [{ role: "user", content: "Hello", timestamp: 1 }] },
+      normalizeContext({ messages: [{ role: "user", content: "Hello", timestamp: 1 }] }),
       {
         apiKey: "test-key",
         maxRetries: 0,

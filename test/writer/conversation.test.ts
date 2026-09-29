@@ -14,7 +14,7 @@ import {
   geminiSafetySettings,
 } from "../../src/project/gemini-safety.js";
 import { stream } from "@earendil-works/pi-ai/api/openai-completions";
-import { type Model } from "@earendil-works/pi-ai";
+import { type Model, normalizeContext } from "@earendil-works/pi-ai";
 
 async function project() {
   const root = await mkdtemp(path.join(os.tmpdir(), "writer-conversation-"));
@@ -308,7 +308,7 @@ test("OpenAI-compatible adapter sends the OpenRouter tier and safety envelope", 
   };
   await stream(
     model,
-    { messages: [{ role: "user", content: "write", timestamp: 1 }] },
+    normalizeContext({ messages: [{ role: "user", content: "write", timestamp: 1 }] }),
     {
       apiKey: "test-key",
       maxRetries: 0,
@@ -359,10 +359,10 @@ test("OpenAI-compatible provider adapter does not dispatch an oversized request 
   };
   const response = await stream(
     model,
-    {
+    normalizeContext({
       systemPrompt: "x".repeat(170_000),
       messages: [{ role: "user", content: "write", timestamp: 1 }],
-    },
+    }),
     {
       apiKey: "test-key",
       signal: h.controller.signal,
