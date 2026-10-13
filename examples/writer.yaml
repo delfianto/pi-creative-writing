@@ -59,6 +59,7 @@ provider:
     # genuinely forwarded by OpenRouter to Google.
     service_tier: inherit
     or_service_tier: flex
+thinking_level: medium
 logs:
   # What the writer writes to .pi/logs (readable daily files, one line per event):
   #   off     - nothing

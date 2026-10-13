@@ -35,11 +35,15 @@ async function activatePreset(
   }
   const preset = config.presets[name];
   if (!preset) throw new Error(`Unknown writer preset: ${name}`);
-  await applyPresetModel(pi, ctx, name, preset.model);
+  await applyPresetModel(pi, ctx, name, preset, config.thinkingLevel);
   const state = await loadSessionState(ctx.cwd);
   await saveSessionState(ctx.cwd, { ...state, activePreset: name });
   await refreshWriterStatus(ctx);
-  ctx.ui.notify(`Writer preset: ${name}${preset.model ? ` (${preset.model})` : ""}`, "info");
+  const thinking = preset.thinkingLevel ?? config.thinkingLevel;
+  ctx.ui.notify(
+    `Writer preset: ${name}${preset.model ? ` (${preset.model})` : ""} · thinking ${thinking}`,
+    "info",
+  );
 }
 
 export const selectionCommands = [

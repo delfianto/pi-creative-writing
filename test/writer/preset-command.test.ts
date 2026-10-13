@@ -16,7 +16,7 @@ async function project(): Promise<string> {
 
 function environment(root: string): WriterCommandEnvironment {
   return {
-    pi: { async setModel() {} },
+    pi: { async setModel() {}, setThinkingLevel() {} },
     ctx: {
       cwd: root,
       ui: {

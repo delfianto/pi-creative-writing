@@ -36,6 +36,25 @@ test("uses defaults when writer.yaml is absent", async () => {
       openrouterServiceTier: "flex",
     },
   });
+  assert.equal(config.thinkingLevel, "medium");
+});
+
+test("loads thinking_level and optional per-preset overrides", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "pi-creative-writing-"));
+  await mkdir(path.join(root, ".pi"));
+  await writeFile(
+    path.join(root, ".pi", "writer.yaml"),
+    "thinking_level: high\npresets:\n  literary:\n    thinking_level: low\n    assets: {}\n",
+  );
+  const config = await loadConfig(root);
+  assert.equal(config.thinkingLevel, "high");
+  assert.equal(config.presets.literary.thinkingLevel, "low");
+
+  await writeFile(path.join(root, ".pi", "writer.yaml"), "thinking_level: nope\n");
+  await assert.rejects(
+    () => loadConfig(root),
+    /thinking_level must be one of: off, minimal, low, medium, high, xhigh, max/,
+  );
 });
 
 test("loads and validates Gemini safety settings", async () => {

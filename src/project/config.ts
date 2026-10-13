@@ -45,8 +45,19 @@ export interface PromptProfile {
   proseRules: boolean;
 }
 export type AssetSlot = "system" | "append" | "prose" | "spec" | "review" | "lore";
+export const writerThinkingLevels = [
+  "off",
+  "minimal",
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+  "max",
+] as const;
+export type WriterThinkingLevel = (typeof writerThinkingLevels)[number];
 export interface WriterPreset {
   model?: string;
+  thinkingLevel?: WriterThinkingLevel;
   assets: Partial<Record<AssetSlot, string>>;
 }
 export interface WriterExecutionConfig {
@@ -104,6 +115,7 @@ export interface WriterConfig {
   logs: { level: WriterLogLevel };
   workflowPrompts: WorkflowPrompts;
   profiles: Record<ContextOperation, PromptProfile>;
+  thinkingLevel: WriterThinkingLevel;
   presets: Record<string, WriterPreset>;
   spec: {
     requireSealed: boolean;
@@ -167,6 +179,7 @@ export const defaultConfig: WriterConfig = {
   },
   logs: { level: defaultWriterLogLevel },
   workflowPrompts: defaultWorkflowPrompts,
+  thinkingLevel: "medium",
   presets: {},
   spec: { requireSealed: true, validator: null, calloutType: "tip", calloutSeparator: ", " },
 };
@@ -269,6 +282,34 @@ function profiles(value: unknown): Record<ContextOperation, PromptProfile> {
   ) as Record<ContextOperation, PromptProfile>;
 }
 
+function isWriterThinkingLevel(value: unknown): value is WriterThinkingLevel {
+  return (
+    typeof value === "string" &&
+    (writerThinkingLevels as readonly string[]).includes(value)
+  );
+}
+
+function parseThinkingLevel(
+  value: unknown,
+  field: string,
+  fallback: WriterThinkingLevel,
+): WriterThinkingLevel {
+  if (value === undefined) return fallback;
+  if (!isWriterThinkingLevel(value))
+    throw new WriterConfigError(`${field} must be one of: ${writerThinkingLevels.join(", ")}.`);
+  return value;
+}
+
+function parseOptionalThinkingLevel(
+  value: unknown,
+  field: string,
+): WriterThinkingLevel | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (!isWriterThinkingLevel(value))
+    throw new WriterConfigError(`${field} must be one of: ${writerThinkingLevels.join(", ")}.`);
+  return value;
+}
+
 function presets(root: string, value: unknown): Record<string, WriterPreset> {
   if (value === undefined) return {};
   const source = object(value, "presets");
@@ -291,6 +332,10 @@ function presets(root: string, value: unknown): Record<string, WriterPreset> {
             typeof preset.model === "string" && preset.model.trim()
               ? preset.model.trim()
               : undefined,
+          thinkingLevel: parseOptionalThinkingLevel(
+            preset.thinking_level,
+            `presets.${name}.thinking_level`,
+          ),
           assets: Object.fromEntries(entries),
         },
       ];
@@ -537,6 +582,11 @@ export async function loadConfig(root: string): Promise<WriterConfig> {
     provider: providerConfig(source.provider),
     logs: logsConfig(source.logs),
     workflowPrompts: parseWorkflowPrompts(source.workflow_prompts),
+    thinkingLevel: parseThinkingLevel(
+      source.thinking_level,
+      "thinking_level",
+      defaultConfig.thinkingLevel,
+    ),
     presets: presetConfig,
     spec: {
       requireSealed:

@@ -68,6 +68,8 @@ provider:
     service_tier: inherit
     or_service_tier: flex
 
+thinking_level: medium
+
 workflow_prompts: {}
 
 profiles:
@@ -462,6 +464,15 @@ operation-specific `prose` asset: preset assets are an explicit loadout choice. 
 names, the profile's `prose` flag controls manuscript context, while a preset's `assets.prose` is a
 writing-instruction file.
 
+## `thinking_level`
+
+`thinking_level` is the writing default for Pi's reasoning effort. Allowed values are `off`,
+`minimal`, `low`, `medium`, `high`, `xhigh`, and `max`. The default is `medium`. Pi clamps the
+value to a level the active model supports.
+
+Activating a preset, or restoring one on session start, applies this level. A preset may override
+it with its own `thinking_level`.
+
 ## `presets`
 
 A preset is a named loadout containing an optional Pi model ID and zero or more instruction assets.
@@ -490,6 +501,7 @@ to supply `AGENTS.md`, loaded skills, append-system configuration, and the worki
 presets:
   literary-draft:
     model: provider/model-id
+    thinking_level: medium
     assets:
       system: .pi/presets/common/system.md
       append: .pi/presets/literary/append.md
@@ -502,7 +514,8 @@ presets:
 also asks Pi to switch models; activation fails atomically if that provider/model is unavailable or
 unauthenticated. On session start, the extension also restores the configured model for the active
 preset when Pi has started with a different model. A missing, `null`, or blank model leaves Pi's
-current model unchanged.
+current model unchanged. Activation always applies `thinking_level` (preset override, else the
+project default).
 
 ### Asset slots by operation
 

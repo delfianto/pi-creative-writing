@@ -186,7 +186,8 @@ export function registerWriterHooks(
           pi,
           ctx,
           state.activePreset,
-          config.presets[state.activePreset]?.model,
+          config.presets[state.activePreset],
+          config.thinkingLevel,
         );
       }
     } catch (error) {

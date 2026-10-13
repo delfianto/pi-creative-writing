@@ -26,6 +26,7 @@ function harness() {
   const tools: CapturedTool[] = [];
   const hooks = new Map<string, Hook>();
   const selectedModels: unknown[] = [];
+  const thinkingLevels: unknown[] = [];
   const api = {
     registerCommand(name: string, command: CapturedCommand) {
       commands.set(name, command);
@@ -40,9 +41,12 @@ function harness() {
       selectedModels.push(model);
       return true;
     },
+    setThinkingLevel(level: unknown) {
+      thinkingLevels.push(level);
+    },
   } as unknown as ExtensionAPI;
   writerExtension(api);
-  return { commands, tools, hooks, selectedModels };
+  return { commands, tools, hooks, selectedModels, thinkingLevels };
 }
 
 function context(root: string) {
@@ -144,6 +148,7 @@ test("session start restores the active preset model when Pi starts with another
   );
 
   assert.deepEqual(registered.selectedModels, [presetModel]);
+  assert.deepEqual(registered.thinkingLevels, ["medium"]);
 });
 
 test("session start does not reselect an already restored preset model", async () => {
@@ -175,6 +180,7 @@ test("session start does not reselect an already restored preset model", async (
   );
 
   assert.deepEqual(registered.selectedModels, []);
+  assert.deepEqual(registered.thinkingLevels, ["medium"]);
 });
 
 test("writer command routes help and reports unknown commands through one error boundary", async () => {
