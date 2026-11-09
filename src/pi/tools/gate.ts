@@ -1,4 +1,5 @@
-import { StringEnum, Type } from "@earendil-works/pi-ai";
+import { Type } from "typebox";
+import { StringEnum } from "./schema.js";
 import { defineTool, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { finalizeExecution, recordGate } from "../../workflow/gate.js";
 import { refreshWriterStatus } from "../ui.js";

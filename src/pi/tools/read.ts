@@ -1,5 +1,5 @@
 import path from "node:path";
-import { Type } from "@earendil-works/pi-ai";
+import { Type } from "typebox";
 import { defineTool, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { assembleContext } from "../../prompt/context.js";
 import { loadConfig } from "../../project/config.js";

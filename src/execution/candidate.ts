@@ -1,10 +1,10 @@
 import {
-  Type,
   type AssistantMessage,
   type TextContent,
   type Tool,
   type ToolCall,
 } from "@earendil-works/pi-ai";
+import { Type } from "typebox";
 import { type WriterBeatCandidate, type WriterContinuityCandidate } from "./types.js";
 
 const stringArray = () => Type.Array(Type.String());

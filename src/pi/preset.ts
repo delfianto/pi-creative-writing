@@ -1,8 +1,5 @@
 import { type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
-import {
-  type WriterPreset,
-  type WriterThinkingLevel,
-} from "../project/config.js";
+import { type WriterPreset, type WriterThinkingLevel } from "../project/config.js";
 
 type PresetModelContext = Pick<ExtensionContext, "model" | "modelRegistry">;
 

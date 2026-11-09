@@ -283,10 +283,7 @@ function profiles(value: unknown): Record<ContextOperation, PromptProfile> {
 }
 
 function isWriterThinkingLevel(value: unknown): value is WriterThinkingLevel {
-  return (
-    typeof value === "string" &&
-    (writerThinkingLevels as readonly string[]).includes(value)
-  );
+  return typeof value === "string" && (writerThinkingLevels as readonly string[]).includes(value);
 }
 
 function parseThinkingLevel(

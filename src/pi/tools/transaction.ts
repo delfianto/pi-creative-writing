@@ -1,4 +1,5 @@
-import { StringEnum, Type } from "@earendil-works/pi-ai";
+import { Type } from "typebox";
+import { StringEnum } from "./schema.js";
 import { defineTool, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { activateNextRevision } from "../../project/revision.js";
 import {
